@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CASILLERO_ACTIVO } from '@/lib/casilleroActivo';
 import { Link, useLocation } from 'wouter';
 import {
   LogOut, Package, FileText, CalendarClock, Users, TrendingUp,
@@ -1267,7 +1268,7 @@ export default function Dashboard() {
             ? (language === 'es' ? 'Vista general de tus clientes.' : 'Overview of your clients.')
             : (language === 'es' ? 'Así va tu expansión.' : "Here's how your expansion is going.")}
         </p>
-        <AccesoCasillero equipo={profile?.role === 'vendedor'} es={language === 'es'} />
+        {CASILLERO_ACTIVO && <AccesoCasillero equipo={profile?.role === 'vendedor'} es={language === 'es'} />}
         {profile?.role === 'vendedor' ? <VendedorDashboard /> : <ClienteDashboard />}
         <div className="mt-6">
           <MfaSetup />

@@ -35,6 +35,7 @@ const AnalizarProducto = lazy(() => import("./pages/AnalizarProducto"));
 const ChatbotWidget = lazy(() => import("./components/ChatbotWidget"));
 import ScrollProgress from "./components/ScrollProgress";
 import { useIdleMount } from "./lib/useIdleMount";
+import { CASILLERO_ACTIVO } from "./lib/casilleroActivo";
 
 function PageFallback() {
   return <div className="min-h-screen bg-white" />;
@@ -178,6 +179,9 @@ function Router() {
               <AdminRevendedores />
             </Suspense>
           </Route>
+          {/* El Casillero, sólo si está prendido (lib/casilleroActivo). */}
+          {CASILLERO_ACTIVO && (
+            <>
           <Route path={"/casillero/registro"}>
             <Suspense fallback={<PageFallback />}>
               <CasilleroRegistro />
@@ -198,6 +202,8 @@ function Router() {
               <Casillero />
             </Suspense>
           </Route>
+            </>
+          )}
           <Route path={"/404"} component={NotFound} />
           {/* Final fallback route */}
           <Route component={NotFound} />

@@ -71,8 +71,12 @@ async function startServer() {
   app.use("/api", htsRouter);
   app.use("/api", enviosRouter);
   app.use("/api", destinosRouter);
-  app.use("/api", casilleroRouter);
-  app.use("/api", inventarioRouter);
+  // El Casillero está en desarrollo, en su propio servicio y su propia
+  // base: acá sólo se monta si está prendido (client/src/lib/casilleroActivo.ts).
+  if (String(process.env.VITE_CASILLERO_ACTIVO ?? "").toLowerCase() === "true") {
+    app.use("/api", casilleroRouter);
+    app.use("/api", inventarioRouter);
+  }
   // Anything under /api that no router claimed is a 404, never the SPA shell.
   app.use("/api", (_req, res) => res.status(404).json({ error: "Not found" }));
 
