@@ -131,9 +131,14 @@ def esperar(segundos):
     if LIMITE and time.time() + segundos > LIMITE: raise SinTiempo()
     time.sleep(segundos)
 
+# Los tokens que la base nunca gasta: quedan para las búsquedas en vivo
+# de los clientes en el sitio (una cuesta 10). La cuenta junta hasta 60.
+RESERVA = int(os.environ.get('RESERVA_TOKENS', '20'))
+
 def pedir(ruta_api, costo, **p):
-    # Pedir sin tokens da error y no adelanta nada: se espera la recarga.
-    while ultimo['tokensLeft'] < costo:
+    # Pedir sin tokens da error y no adelanta nada: se espera la recarga,
+    # dejando siempre la reserva para el sitio.
+    while ultimo['tokensLeft'] < costo + RESERVA:
         esperar(max(5, (ultimo.get('refillIn') or 60000) / 1000 + 1))
         r = llamar('token')
         ultimo.update({k: r.get(k, 0) for k in ('tokensLeft', 'refillIn')})
