@@ -13,35 +13,35 @@
    "nombre": "Chocolates y dulces",
    "nombreEn": "Chocolate candy",
    "nodo": 23759922011,
-   "productos": 0
+   "productos": 30
   },
   {
    "id": "snacks",
    "nombre": "Snacks",
    "nombreEn": "Snack foods",
    "nodo": 16322721,
-   "productos": 0
+   "productos": 30
   },
   {
    "id": "salsas",
    "nombre": "Salsas y condimentos",
    "nombreEn": "Sauces",
    "nodo": 6502775011,
-   "productos": 0
+   "productos": 30
   },
   {
    "id": "suplementos",
    "nombre": "Vitaminas y suplementos",
    "nombreEn": "Vitamins & supplements",
    "nodo": 23675621011,
-   "productos": 0
+   "productos": 30
   },
   {
    "id": "piel",
    "nombre": "Cuidado de la piel",
    "nombreEn": "Skin care",
    "nodo": 11060451,
-   "productos": 0
+   "productos": 10
   },
   {
    "id": "cabello",
@@ -212,7 +212,7 @@
    "productos": 0
   }
  ],
- "productos": 30,
+ "productos": 160,
  "actualizado": "2026-11-29",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
