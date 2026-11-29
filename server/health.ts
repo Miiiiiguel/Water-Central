@@ -1,7 +1,10 @@
 import express from 'express';
 import { getProfileFromRequest, getUserFromRequest } from './supabaseAdmin';
 import { isConfigured as kalodataConfigured } from './kalodata';
-import { isConfigured as amazonConfigured, probarAmazon } from './junglescout';
+import { isConfigured as jungleConfigured, probarAmazon } from './junglescout';
+import { isConfigured as datosConfigured, probar as probarDatos } from './amazon/fuente';
+
+const amazonConfigured = () => jungleConfigured() || datosConfigured();
 import { esCuentaMaestra } from './maestros';
 import { configurado as fedexConfigurado } from './fedex/cliente';
 import { configurado as uspsConfigurado } from './usps/cliente';
@@ -85,5 +88,6 @@ healthRouter.get('/health/amazon', async (req, res) => {
   if (!permitido) {
     return res.status(403).json({ error: 'forbidden' });
   }
-  res.json(await probarAmazon());
+  // La fuente que esté en uso (ver server/connectors.ts).
+  res.json(jungleConfigured() ? await probarAmazon() : await probarDatos());
 });

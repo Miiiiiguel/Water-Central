@@ -10,7 +10,7 @@ import { toResult } from './kalodata';
 // cliente lee entero, y estaba nombrando al proveedor en cada consulta
 // que funcionaba.
 
-const PROHIBIDOS = [/kalodata/i, /sicex/i];
+const PROHIBIDOS = [/kalodata/i, /sicex/i, /keepa/i, /jungle/i];
 
 const payload = {
   total: 40,

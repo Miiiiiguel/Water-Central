@@ -19,7 +19,15 @@
 //                      exponga una API HTTP directa.
 
 import { isConfigured as kalodataConfigured, missingConfig as kalodataMissing, runKalodata as kalodataQuery, type Kind } from './kalodata';
-import { isConfigured as amazonConfigured, missingConfig as amazonMissing, runJungleScout } from './junglescout';
+import { isConfigured as jungleConfigured, missingConfig as jungleMissing, runJungleScout } from './junglescout';
+import { isConfigured as datosConfigured, missingConfig as datosMissing, runAmazonDatos } from './amazon/fuente';
+
+// Amazon tiene dos fuentes posibles: la de ventas estimadas por marca
+// (server/junglescout.ts) y la de datos de producto con la base guardada
+// (server/amazon/fuente.ts). Se usa la primera si está configurada; si
+// no, la segunda. Para el cliente las dos son "Amazon".
+const amazonConfigured = () => jungleConfigured() || datosConfigured();
+const amazonMissing = () => (amazonConfigured() ? [] : [...jungleMissing(), ...datosMissing()]);
 
 export interface ResearchRow {
   label: string;
@@ -186,7 +194,7 @@ export function runKalodata(query: string, country?: string, kind?: Kind): Promi
 
 // Amazon: ventas estimadas por marca y producto (server/junglescout.ts).
 export function runAmazon(query: string, country?: string): Promise<ResearchResult> {
-  return runJungleScout(query, country);
+  return jungleConfigured() ? runJungleScout(query, country) : runAmazonDatos(query, country);
 }
 
 export function runSicex(query: string, country?: string): Promise<ResearchResult> {

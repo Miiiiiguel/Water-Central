@@ -24,4 +24,11 @@ for (const archivo of readdirSync('server/aranceles').filter((f) => /^arancel-.+
   copyFileSync(join('server/aranceles', archivo), join(hasta, archivo));
   copiados++;
 }
+// La base de productos de Amazon (server/amazon/base-amazon.*), si ya se armó.
+for (const archivo of ['base-amazon.ndjson.gz', 'base-amazon.meta.json']) {
+  if (existsSync(join('server/amazon', archivo))) {
+    copyFileSync(join('server/amazon', archivo), join(hasta, archivo));
+    copiados++;
+  }
+}
 console.log(`arancel: ${copiados} archivos copiados a ${hasta}/`);
