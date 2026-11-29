@@ -117,7 +117,12 @@ export function fila(p: ProductoAmazon): ResearchRow {
     p.vendedores !== null ? `${p.vendedores} vendedor${p.vendedores === 1 ? '' : 'es'}` : null,
     p.rank !== null ? `puesto #${entero(p.rank)} en ventas` : null,
   ].filter(Boolean);
-  return { label: p.titulo.slice(0, 80) || p.asin, value: datos.join(' · ') || '—' };
+  return {
+    label: p.titulo.slice(0, 80) || p.asin,
+    value: datos.join(' · ') || '—',
+    ...(p.imagen ? { imagen: p.imagen } : {}),
+    url: `https://www.amazon.com/dp/${p.asin}`,
+  };
 }
 
 export function resultado(consulta: string, productos: ProductoAmazon[], enVivo: boolean, actualizado: string | null): ResearchResult {
@@ -128,14 +133,15 @@ export function resultado(consulta: string, productos: ProductoAmazon[], enVivo:
   const precios = productos.map((p) => p.precio).filter((x): x is number => x !== null).sort((a, b) => a - b);
   const extra: ResearchRow[] = [];
   if (precios.length >= 3) {
-    extra.push({ label: 'Rango de precios', value: `${usd(precios[0])} a ${usd(precios[precios.length - 1])} · la mitad cuesta hasta ${usd(precios[Math.floor((precios.length - 1) / 2)])}` });
+    extra.push({ tipo: 'resumen', label: 'Precios', value: `${usd(precios[0])} – ${usd(precios[precios.length - 1])}` });
+    extra.push({ tipo: 'resumen', label: 'Precio típico', value: usd(precios[Math.floor((precios.length - 1) / 2)]) });
   }
   if (conVentas.length) {
-    extra.push({ label: 'Compras al mes (suma)', value: `${entero(conVentas.reduce((s, p) => s + (p.ventasMes ?? 0), 0))}+ entre los ${conVentas.length} que lo muestran` });
+    extra.push({ tipo: 'resumen', label: 'Compras al mes', value: `${entero(conVentas.reduce((s, p) => s + (p.ventasMes ?? 0), 0))}+` });
   }
-  const cuando = enVivo ? 'de hoy' : actualizado ? `del ${actualizado}` : 'guardados';
+  const cuando = enVivo ? 'de hoy' : actualizado ? `del ${actualizado.split('-').reverse().join('/')}` : 'guardados';
   return {
-    summary: `Amazon US: ${productos.length} de los productos que más venden para "${consulta}" (datos ${cuando}). "Compras al mes" es lo que Amazon muestra como comprado el último mes; el puesto es el ranking de ventas de su categoría.`,
+    summary: `Los más vendidos en Amazon EE. UU. · datos ${cuando}. "Compras al mes" es lo que Amazon muestra como comprado el último mes.`,
     rows: [...productos.map(fila), ...extra],
     total: productos.length,
   };

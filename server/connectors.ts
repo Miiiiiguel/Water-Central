@@ -32,6 +32,12 @@ const amazonMissing = () => (amazonConfigured() ? [] : [...jungleMissing(), ...d
 export interface ResearchRow {
   label: string;
   value: string;
+  /** Foto del producto, si la fuente la trae. */
+  imagen?: string;
+  /** Dónde verlo (la página del producto en el marketplace). */
+  url?: string;
+  /** 'resumen': un dato del conjunto (rango de precios, total), no un producto. */
+  tipo?: 'resumen';
 }
 
 export interface ResearchResult {

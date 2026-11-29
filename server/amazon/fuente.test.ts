@@ -57,7 +57,7 @@ describe('la base de Amazon', () => {
 describe('lo que lee el cliente', () => {
   it('cada producto con precio, compras al mes, estrellas y puesto; sin nombrar a la fuente de datos', () => {
     const r = resultado('café', BASE.slice(0, 2), false, '2026-11-29');
-    expect(r.summary).toContain('Amazon US');
+    expect(r.summary).toContain('Amazon EE. UU.');
     expect(r.rows[0].value).toContain('US$24,99');
     expect(r.rows[0].value).toContain('3.000+ compras al mes');
     expect(r.rows[0].value).toContain('★ 4,6 (8.100 reseñas)');

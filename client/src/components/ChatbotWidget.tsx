@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { scrollToAnchor } from '@/lib/scrollToAnchor';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X, Send, Mic, MicOff, Volume2, VolumeX, Trash2, MessageCircle, Search, Sparkles, Settings2, Play, Camera } from 'lucide-react';
+import { X, Send, Mic, MicOff, Volume2, VolumeX, Trash2, MessageCircle, Sparkles, Settings2, Play, Camera } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { matchKnowledge, followUpsFor, MARCO_POLO, type SectionAction } from '@/lib/chatbotKnowledge';
 import { aConsulta, detectResearch } from '@/lib/researchIntent';
@@ -21,7 +21,8 @@ import {
 } from '@/lib/voice';
 import MarcoPoloAvatar from './MarcoPoloAvatar';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchQuota, runResearch, formatResult, consumePendingResearch, SOURCE_LABEL, SOURCE_BLURB, RESEARCH_EVENT, type ResearchKind, type ResearchQuota, type ResearchRequest, type ResearchSource } from '@/lib/research';
+import ResultadoInvestigacion, { SelectorFuente } from '@/components/research/ResultadoInvestigacion';
+import { fetchQuota, runResearch, cuotaTexto, consumePendingResearch, SOURCE_LABEL, SOURCE_BLURB, RESEARCH_EVENT, type ResearchKind, type ResearchOk, type ResearchQuota, type ResearchRequest, type ResearchSource } from '@/lib/research';
 import { analizarFoto, estadoDelLector, pedirPartidas, prepararFoto, reinterpretar, type Analisis, type Respuestas } from '@/lib/etiqueta';
 import { leerChip, textoDePartidas, turnoDe, type Turno } from '@/lib/etiquetaChat';
 import { fabricantesSugeridos, type Fabricante } from '@/lib/fabricantes';
@@ -34,6 +35,8 @@ interface ChatMessage {
   quickReplies?: { label: string; value: string }[];
   /** Fabricantes patrocinados que pueden hacer lo que se investigó. */
   fabricantes?: { lista: Fabricante[]; contexto: string };
+  /** El resultado de una consulta, que se pinta como tarjeta. */
+  investigacion?: { resultado: ResearchOk; consulta: string; cuota: string };
 }
 
 const STORAGE_KEY = 'mp_chat_v1';
@@ -45,7 +48,7 @@ function menuQuickReplies(language: string) {
     { label: language === 'es' ? '¿Cómo empiezo?' : 'How do I start?', value: language === 'es' ? 'como empiezo' : 'how do i start' },
     { label: language === 'es' ? '¿Cuánto cuesta?' : 'How much is it?', value: language === 'es' ? 'cuanto cuesta' : 'how much does it cost' },
     { label: language === 'es' ? 'Tendencias en TikTok Shop' : 'TikTok Shop trends', value: '__research:tiktok__' },
-    { label: language === 'es' ? 'Ventas por marca en Amazon' : 'Amazon sales by brand', value: '__research:amazon__' },
+    { label: language === 'es' ? 'Lo más vendido en Amazon' : 'Top sellers on Amazon', value: '__research:amazon__' },
     { label: language === 'es' ? 'Datos de comercio exterior' : 'Foreign trade data', value: '__research:aduanas__' },
     { label: language === 'es' ? 'Analizar producto' : 'Analyze a product', value: '__analizar__' },
     { label: language === 'es' ? 'Calcular un flete' : 'Freight quote', value: language === 'es' ? 'flete' : 'freight' },
@@ -342,12 +345,16 @@ export default function ChatbotWidget() {
     if (outcome.kind === 'ok') {
       setQuota(outcome.quota);
       recordarPendiente(null);
-      pushBot(formatResult(outcome, language), {
-        quickReplies: [
-          { label: language === 'es' ? 'Otra consulta' : 'Another lookup', value: `__research:${source}__` },
-          { label: language === 'es' ? 'Hablar con una persona' : 'Talk to a person', value: '__human__' },
-        ],
-      });
+      const hay = outcome.rows.some((r) => r.tipo !== 'resumen');
+      pushBot(
+        hay
+          ? language === 'es' ? `Esto encontré para «${term}»:` : `Here is what I found for «${term}»:`
+          : language === 'es' ? `No encontré resultados para «${term}». Prueba con otra palabra o con el nombre en inglés, o búscalo en otra fuente:` : `No results for «${term}». Try another word or the English name, or search another source:`,
+        {
+          investigacion: { resultado: outcome, consulta: term, cuota: cuotaTexto(outcome.quota, language) },
+          quickReplies: [{ label: language === 'es' ? 'Hablar con una persona' : 'Talk to a person', value: '__human__' }],
+        }
+      );
       // Si hay fabricantes con pauta para lo que se investigó, se ofrecen
       // después del resultado (nunca mezclados con los datos).
       void fabricantesSugeridos({ q: term, lugar: 'chat' }).then((lista) => {
@@ -980,7 +987,7 @@ export default function ChatbotWidget() {
               {messages.map((m, i) => (
                 <div key={m.at + '-' + i} className={`flex gap-2 ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
                   {m.role === 'bot' && <MarcoPoloAvatar size={28} className="mt-1" />}
-                  <div className={`flex flex-col max-w-[82%] ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                  <div className={`flex flex-col ${m.investigacion ? 'w-full min-w-0' : 'max-w-[82%]'} ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                     <div
                       className={`px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed ${
                         m.role === 'user'
@@ -990,6 +997,21 @@ export default function ChatbotWidget() {
                     >
                       <span className="whitespace-pre-line">{m.content}</span>
                     </div>
+                    {m.investigacion && (
+                      <div className="mt-2 w-full">
+                        <ResultadoInvestigacion
+                          es={language === 'es'}
+                          resultado={m.investigacion.resultado}
+                          consulta={m.investigacion.consulta}
+                          cuota={m.investigacion.cuota}
+                          onBuscar={(f, q) => {
+                            setMessages((prev) => [...prev, { role: 'user', content: `${SOURCE_LABEL[f]}: ${q}`, at: Date.now() }]);
+                            void doResearch(f, q);
+                          }}
+                          onNueva={(f) => sendMessage(`__research:${f}__`)}
+                        />
+                      </div>
+                    )}
                     {m.fabricantes && (
                       <div className="mt-2 w-full">
                         <ListaFabricantes fabricantes={m.fabricantes.lista} es={language === 'es'} contexto={m.fabricantes.contexto} lugar="chat" />
@@ -1040,18 +1062,7 @@ export default function ChatbotWidget() {
               </div>
             )}
             {researchMode && (
-              <div className="flex items-center justify-between gap-2 px-4 py-1.5 bg-primary text-white text-[11px] font-semibold flex-shrink-0">
-                <span className="flex items-center gap-1.5">
-                  <Search size={12} />
-                  {language === 'es' ? `Buscando en ${SOURCE_LABEL[researchMode]}` : `Searching ${SOURCE_LABEL[researchMode]}`}
-                </span>
-                <button
-                  onClick={() => setResearchMode(null)}
-                  className="tap-scale-sm text-white/80 hover:text-white bg-transparent border-0 cursor-pointer"
-                >
-                  {language === 'es' ? 'Cancelar' : 'Cancel'}
-                </button>
-              </div>
+              <SelectorFuente es={language === 'es'} actual={researchMode} onCambiar={setResearchMode} onCancelar={() => setResearchMode(null)} />
             )}
             <input
               ref={camaraRef}

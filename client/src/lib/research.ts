@@ -53,6 +53,12 @@ export function consumePendingResearch(): ResearchRequest | null {
 export interface ResearchRow {
   label: string;
   value: string;
+  /** Foto del producto, si la fuente la trae. */
+  imagen?: string;
+  /** Dónde verlo (la página del producto en el marketplace). */
+  url?: string;
+  /** 'resumen': un dato del conjunto (rango de precios, total), no un producto. */
+  tipo?: 'resumen';
 }
 
 export interface ResearchQuota {
@@ -117,8 +123,8 @@ export const SOURCE_BLURB: Record<ResearchSource, { es: string; en: string }> = 
     en: 'real import and export records by country and product',
   },
   amazon: {
-    es: 'cuánto vende cada marca y cada producto (estimado, últimos 30 días)',
-    en: 'how much each brand and product sells (estimated, last 30 days)',
+    es: 'los productos que más venden en Amazon EE. UU., con precio, compras al mes, estrellas y cuántos vendedores compiten',
+    en: 'the best-selling products on Amazon US, with price, monthly purchases, stars and how many sellers compete',
   },
 };
 
@@ -192,6 +198,21 @@ export async function runResearch(
   } catch {
     return { kind: 'failed', message: 'No hubo conexión con el servidor.' };
   }
+}
+
+/** Cuántas consultas le quedan, en una línea. */
+export function cuotaTexto(quota: ResearchQuota, language: 'es' | 'en'): string {
+  return quota.unlimited
+    ? language === 'es'
+      ? 'Cuenta maestra: consultas sin límite.'
+      : 'Master account: unlimited lookups.'
+    : quota.freeRemaining > 0
+      ? language === 'es'
+        ? quota.freeRemaining === 1 ? 'Te queda 1 consulta gratis hoy.' : `Te quedan ${quota.freeRemaining} consultas gratis hoy.`
+        : `${quota.freeRemaining} free lookup${quota.freeRemaining === 1 ? '' : 's'} left today.`
+      : language === 'es'
+        ? `Usaste un crédito. Te quedan ${quota.credits}.`
+        : `Used a credit. ${quota.credits} left.`;
 }
 
 /** Renders a result as chat text — no numbers are added here. */
