@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { armar, buscarEnBase, usarBase, type ProductoAmazon } from './base';
 import { fechaDe, normalizar, resultado, runAmazonDatos } from './fuente';
+import { claveDe, olvidarGuardadas } from './guardadas';
 
 const prod = (x: Partial<ProductoAmazon>): ProductoAmazon => ({
   asin: 'B000', cat: 'cafe', titulo: '', marca: null, precio: null, precio90: null, rank: null, rank90: null, ventasMes: null,
@@ -29,7 +30,10 @@ const sinRed = (async () => {
   throw new Error('no debería llamar a la red');
 }) as unknown as typeof fetch;
 
-afterEach(() => usarBase(null));
+afterEach(() => {
+  usarBase(null);
+  olvidarGuardadas();
+});
 
 describe('la base de Amazon', () => {
   it('busca en español: "café" encuentra los de coffee, el que más vende primero', () => {
@@ -63,7 +67,7 @@ describe('lo que lee el cliente', () => {
 
   it('con suficientes productos guardados no gasta la API', async () => {
     usarBase(armar([...BASE, ...[4, 5, 6].map((n) => prod({ asin: `C${n}`, titulo: `Ground Coffee ${n}`, rank: 500 + n }))], META));
-    const r = await runAmazonDatos('café', 'US', sinRed, { KEEPA_API_KEY: 'x' } as NodeJS.ProcessEnv);
+    const r = await runAmazonDatos('café', 'US', sinRed, { KEEPA_API_KEY: 'x' } as NodeJS.ProcessEnv, null);
     expect(r.rows.length).toBeGreaterThanOrEqual(5);
   });
 
@@ -77,7 +81,7 @@ describe('lo que lee el cliente', () => {
         : { products: [{ asin: 'B9', title: 'Organic Coffee Beans', brand: 'Lifeboost', monthlySold: 2000, stats: { current: [-1, 2999, -1, 50], buyBoxPrice: 2999 } }, { asin: 'B2', title: 'dup' }] };
       return new Response(JSON.stringify(cuerpo), { status: 200 });
     }) as unknown as typeof fetch;
-    const r = await runAmazonDatos('café', 'US', red, { KEEPA_API_KEY: 'x' } as NodeJS.ProcessEnv);
+    const r = await runAmazonDatos('café', 'US', red, { KEEPA_API_KEY: 'x' } as NodeJS.ProcessEnv, null);
     expect(llamadas).toEqual(['https://api.keepa.com/token', 'https://api.keepa.com/search']);
     const titulos = r.rows.map((x) => x.label);
     expect(titulos).toContain('Organic Coffee Beans');
@@ -87,12 +91,12 @@ describe('lo que lee el cliente', () => {
   it('sin tokens, responde con lo guardado', async () => {
     usarBase(armar(BASE, META));
     const red = (async () => new Response(JSON.stringify({ tokensLeft: 2, refillRate: 1 }), { status: 200 })) as unknown as typeof fetch;
-    const r = await runAmazonDatos('café', 'US', red, { KEEPA_API_KEY: 'x' } as NodeJS.ProcessEnv);
+    const r = await runAmazonDatos('café', 'US', red, { KEEPA_API_KEY: 'x' } as NodeJS.ProcessEnv, null);
     expect(r.rows[0].label).toContain('Coffee Pods');
   });
 
   it('otros mercados todavía no', async () => {
-    const r = await runAmazonDatos('café', 'MX', sinRed, {} as NodeJS.ProcessEnv);
+    const r = await runAmazonDatos('café', 'MX', sinRed, {} as NodeJS.ProcessEnv, null);
     expect(r.rows).toEqual([]);
     expect(r.summary).toContain('EE. UU.');
   });
@@ -100,8 +104,8 @@ describe('lo que lee el cliente', () => {
   it('un error de la API no deja ver la llave', async () => {
     usarBase(armar([], META));
     const red = (async () => new Response('{}', { status: 402 })) as unknown as typeof fetch;
-    await expect(runAmazonDatos('café', 'US', red, { KEEPA_API_KEY: 'secreta123' } as NodeJS.ProcessEnv)).rejects.toThrow(/402/);
-    await expect(runAmazonDatos('café', 'US', red, { KEEPA_API_KEY: 'secreta123' } as NodeJS.ProcessEnv)).rejects.not.toThrow(/secreta123/);
+    await expect(runAmazonDatos('café', 'US', red, { KEEPA_API_KEY: 'secreta123' } as NodeJS.ProcessEnv, null)).rejects.toThrow(/402/);
+    await expect(runAmazonDatos('café', 'US', red, { KEEPA_API_KEY: 'secreta123' } as NodeJS.ProcessEnv, null)).rejects.not.toThrow(/secreta123/);
   });
 });
 
@@ -114,5 +118,55 @@ describe('los datos de la API', () => {
     });
     expect(p).toMatchObject({ precio: 42, precio90: 41.5, rank: 3, calificacion: 4.8, resenas: 16562, ventasMes: 40000, vendedores: 2, feeFba: 6.72, pesoG: 549, imagen: 'https://m.media-amazon.com/images/I/41R.jpg' });
     expect(fechaDe(3563040)).toBe('2017-10-10');
+  });
+});
+
+describe('las búsquedas en vivo se guardan y se reutilizan', () => {
+  const vivo = { products: [{ asin: 'H1', title: 'Double Hammock with Stand', brand: 'Suncreat', monthlySold: 1000, stats: { current: [-1, 12789, -1, 3090] } }] };
+  const contar = () => {
+    const llamadas: string[] = [];
+    const red = (async (url: string) => {
+      llamadas.push(url.split('?')[0].replace('https://api.keepa.com/', ''));
+      return new Response(JSON.stringify(url.includes('/token') ? { tokensLeft: 50, refillRate: 1 } : vivo), { status: 200 });
+    }) as unknown as typeof fetch;
+    return { llamadas, red };
+  };
+
+  it('la segunda vez no gasta tokens, aunque cambie el orden o las tildes', async () => {
+    usarBase(armar([], META));
+    const { llamadas, red } = contar();
+    const env = { KEEPA_API_KEY: 'x' } as NodeJS.ProcessEnv;
+    const a = await runAmazonDatos('hamaca doble', 'US', red, env, null);
+    const b = await runAmazonDatos('doble hamaca', 'US', red, env, null);
+    expect(llamadas).toEqual(['token', 'search']);
+    expect(b.rows[0].label).toBe(a.rows[0].label);
+    expect(claveDe('Hamaca  DOBLE')).toBe(claveDe('doble hamaca'));
+  });
+
+  it('se guarda en la base de datos y se lee de ahí en otro arranque', async () => {
+    usarBase(armar([], META));
+    const tablas: Record<string, Map<string, Record<string, unknown>>> = { amazon_busquedas: new Map(), amazon_productos: new Map() };
+    const llave = (t: string) => (t === 'amazon_busquedas' ? 'clave' : 'asin');
+    const db = {
+      from: (t: string) => ({
+        upsert: async (filas: Record<string, unknown> | Record<string, unknown>[]) => {
+          for (const f of Array.isArray(filas) ? filas : [filas]) tablas[t].set(String(f[llave(t)]), f);
+          return { error: null };
+        },
+        select: () => ({
+          eq: (_c: string, v: string) => ({ maybeSingle: async () => ({ data: tablas[t].get(v) ?? null, error: null }) }),
+          in: async (_c: string, vs: string[]) => ({ data: vs.map((v) => tablas[t].get(v)).filter(Boolean), error: null }),
+        }),
+      }),
+    } as unknown as Parameters<typeof runAmazonDatos>[4];
+    const env = { KEEPA_API_KEY: 'x' } as NodeJS.ProcessEnv;
+    const primero = contar();
+    await runAmazonDatos('hamaca', 'US', primero.red, env, db);
+    expect(tablas.amazon_productos.has('H1')).toBe(true);
+    olvidarGuardadas(); // otro arranque: la memoria vacía, la base de datos no
+    const segundo = contar();
+    const r = await runAmazonDatos('hamaca', 'US', segundo.red, env, db);
+    expect(segundo.llamadas).toEqual([]);
+    expect(r.rows[0].label).toBe('Double Hammock with Stand');
   });
 });

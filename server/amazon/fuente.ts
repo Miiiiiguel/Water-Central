@@ -1,6 +1,9 @@
 import type { ResearchResult, ResearchRow } from '../connectors';
 import { buscarEnBase, cargarBase, type ProductoAmazon } from './base';
 import { palabraClave } from '../junglescout';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSupabaseAdmin } from '../supabaseAdmin';
+import { guardar, leerGuardada } from './guardadas';
 
 // La inteligencia de Amazon EE. UU. con la API de datos de Amazon que
 // tiene contratada Easycomex (llave en KEEPA_API_KEY). Este archivo es el
@@ -138,33 +141,52 @@ export function resultado(consulta: string, productos: ProductoAmazon[], enVivo:
   };
 }
 
+/** Une lo de la base con lo de otra fuente, sin repetir, el que más vende primero. */
+function unir(a: ProductoAmazon[], b: ProductoAmazon[]): ProductoAmazon[] {
+  const vistos = new Set(a.map((p) => p.asin));
+  return [...a, ...b.filter((p) => !vistos.has(p.asin))].sort((x, y) => (x.rank ?? Infinity) - (y.rank ?? Infinity)).slice(0, 10);
+}
+
 /**
- * La búsqueda que ve el cliente. Sólo Amazon EE. UU. por ahora. Falla con
- * el detalle para el log; el mensaje al cliente lo arma quien llama.
+ * La búsqueda que ve el cliente. Sólo Amazon EE. UU. por ahora. Busca en
+ * este orden, del que no gasta nada al que gasta tokens:
+ *   1. la base guardada con la app;
+ *   2. una búsqueda en vivo que alguien ya hizo (guardada 30 días);
+ *   3. en vivo, si hay tokens, y se guarda para la próxima.
+ * Falla con el detalle para el log; el mensaje al cliente lo arma quien llama.
  */
-export async function runAmazonDatos(consulta: string, pais?: string, hacer: Fetch = fetch, env: NodeJS.ProcessEnv = process.env): Promise<ResearchResult> {
+export async function runAmazonDatos(
+  consulta: string,
+  pais?: string,
+  hacer: Fetch = fetch,
+  env: NodeJS.ProcessEnv = process.env,
+  db: SupabaseClient | null = getSupabaseAdmin()
+): Promise<ResearchResult> {
   const mercado = (pais || 'US').toUpperCase();
   if (mercado !== 'US') {
     return { summary: `Por ahora la inteligencia de Amazon cubre Amazon EE. UU. Busca "${consulta}" con Estados Unidos como mercado.`, rows: [] };
   }
+  const fechaBase = cargarBase()?.meta.actualizado || null;
   const guardados = buscarEnBase(consulta, 10);
-  if (guardados.length >= 5 || !isConfigured(env)) {
-    return resultado(consulta, guardados, false, cargarBase()?.meta.actualizado || null);
+  if (guardados.length >= 5 || !isConfigured(env)) return resultado(consulta, guardados, false, fechaBase);
+
+  const clave = palabraClave(consulta, true);
+  const yaBuscada = await leerGuardada(clave, db);
+  if (yaBuscada !== null) {
+    const fecha = yaBuscada.map((p) => p.actualizado).sort()[0] ?? fechaBase;
+    return resultado(consulta, unir(guardados, yaBuscada), false, fecha);
   }
-  // En la base hay poco: en vivo, si alcanzan los tokens. Si no, lo guardado.
+
+  // En vivo, si alcanzan los tokens. Si no, lo guardado.
   try {
     const { quedan } = await tokens(hacer, env);
-    if (quedan < COSTO_BUSQUEDA) return resultado(consulta, guardados, false, cargarBase()?.meta.actualizado || null);
-    const clave = palabraClave(consulta, true);
+    if (quedan < COSTO_BUSQUEDA) return resultado(consulta, guardados, false, fechaBase);
     const r = await pedir('search', { domain: 1, type: 'product', term: clave, stats: 90, page: 0 }, hacer, env);
-    const vivos = ((r.products as Array<Record<string, unknown>> | undefined) ?? []).map((p) => normalizar(p));
-    const vistos = new Set(guardados.map((p) => p.asin));
-    const todos = [...guardados, ...vivos.filter((p) => !vistos.has(p.asin))]
-      .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity))
-      .slice(0, 10);
-    return resultado(consulta, todos, vivos.length > 0, cargarBase()?.meta.actualizado || null);
+    const vivos = ((r.products as Array<Record<string, unknown>> | undefined) ?? []).map((p) => normalizar(p)).filter((p) => p.asin);
+    await guardar(clave, vivos, db);
+    return resultado(consulta, unir(guardados, vivos), vivos.length > 0, fechaBase);
   } catch (err) {
-    if (guardados.length) return resultado(consulta, guardados, false, cargarBase()?.meta.actualizado || null);
+    if (guardados.length) return resultado(consulta, guardados, false, fechaBase);
     throw err;
   }
 }

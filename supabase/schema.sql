@@ -1019,3 +1019,29 @@ create index if not exists manufacturer_payments_idx
   on public.manufacturer_payments (manufacturer_id, created_at desc);
 
 grant select, insert, update, delete on public.manufacturer_payments to service_role;
+
+-- =======================================================================
+-- Amazon: lo que ya se buscó en vivo, para no volver a gastar consultas
+-- =======================================================================
+--
+-- La pestaña Amazon busca primero en la base guardada con la app y, si
+-- ahí hay poco, en vivo (cada búsqueda en vivo gasta tokens del plan de
+-- datos). Lo que trae una búsqueda en vivo se guarda acá y sirve 30 días
+-- para cualquiera que busque lo mismo. Sólo el servidor la lee y la
+-- escribe (service_role); sin reglas para nadie más.
+create table if not exists public.amazon_productos (
+  asin text primary key,
+  datos jsonb not null,
+  actualizado timestamptz not null default now()
+);
+alter table public.amazon_productos enable row level security;
+
+create table if not exists public.amazon_busquedas (
+  clave text primary key,
+  asins text[] not null,
+  creado timestamptz not null default now()
+);
+alter table public.amazon_busquedas enable row level security;
+
+grant select, insert, update, delete on public.amazon_productos to service_role;
+grant select, insert, update, delete on public.amazon_busquedas to service_role;
