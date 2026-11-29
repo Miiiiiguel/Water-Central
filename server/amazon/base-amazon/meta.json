@@ -1,0 +1,218 @@
+{
+ "mercado": "Amazon EE. UU. (amazon.com)",
+ "categorias": [
+  {
+   "id": "cafe",
+   "nombre": "Café",
+   "nombreEn": "Coffee",
+   "nodo": 16318031,
+   "productos": 30
+  },
+  {
+   "id": "chocolate",
+   "nombre": "Chocolates y dulces",
+   "nombreEn": "Chocolate candy",
+   "nodo": 23759922011,
+   "productos": 0
+  },
+  {
+   "id": "snacks",
+   "nombre": "Snacks",
+   "nombreEn": "Snack foods",
+   "nodo": 16322721,
+   "productos": 0
+  },
+  {
+   "id": "salsas",
+   "nombre": "Salsas y condimentos",
+   "nombreEn": "Sauces",
+   "nodo": 6502775011,
+   "productos": 0
+  },
+  {
+   "id": "suplementos",
+   "nombre": "Vitaminas y suplementos",
+   "nombreEn": "Vitamins & supplements",
+   "nodo": 23675621011,
+   "productos": 0
+  },
+  {
+   "id": "piel",
+   "nombre": "Cuidado de la piel",
+   "nombreEn": "Skin care",
+   "nodo": 11060451,
+   "productos": 0
+  },
+  {
+   "id": "cabello",
+   "nombre": "Cuidado del cabello",
+   "nombreEn": "Hair care",
+   "nodo": 11057241,
+   "productos": 0
+  },
+  {
+   "id": "ropa-mujer",
+   "nombre": "Ropa de mujer",
+   "nombreEn": "Women's clothing",
+   "nodo": 1040660,
+   "productos": 0
+  },
+  {
+   "id": "ropa-hombre",
+   "nombre": "Ropa de hombre",
+   "nombreEn": "Men's clothing",
+   "nodo": 1040658,
+   "productos": 0
+  },
+  {
+   "id": "deportiva",
+   "nombre": "Ropa deportiva",
+   "nombreEn": "Activewear",
+   "nodo": 24436413011,
+   "productos": 0
+  },
+  {
+   "id": "calzado",
+   "nombre": "Calzado de mujer",
+   "nombreEn": "Women's shoes",
+   "nodo": 679337011,
+   "productos": 0
+  },
+  {
+   "id": "bolsos",
+   "nombre": "Bolsos y billeteras",
+   "nombreEn": "Handbags & wallets",
+   "nodo": 15743631,
+   "productos": 0
+  },
+  {
+   "id": "joyeria",
+   "nombre": "Joyería",
+   "nombreEn": "Jewelry",
+   "nodo": 7192394011,
+   "productos": 0
+  },
+  {
+   "id": "decoracion",
+   "nombre": "Decoración del hogar",
+   "nombreEn": "Home décor",
+   "nodo": 1063278,
+   "productos": 0
+  },
+  {
+   "id": "cocina",
+   "nombre": "Cocina y comedor",
+   "nombreEn": "Kitchen & dining",
+   "nodo": 284507,
+   "productos": 0
+  },
+  {
+   "id": "mascotas",
+   "nombre": "Mascotas",
+   "nombreEn": "Pet supplies",
+   "nodo": 2619533011,
+   "productos": 0
+  },
+  {
+   "id": "bebe",
+   "nombre": "Bebé",
+   "nombreEn": "Baby",
+   "nodo": 165796011,
+   "productos": 0
+  },
+  {
+   "id": "juguetes",
+   "nombre": "Juguetes",
+   "nombreEn": "Toys & games",
+   "nodo": 165793011,
+   "productos": 0
+  },
+  {
+   "id": "plantas",
+   "nombre": "Flores y plantas",
+   "nombreEn": "Flowers & plants",
+   "nodo": 3745171,
+   "productos": 0
+  },
+  {
+   "id": "bebidas",
+   "nombre": "Bebidas",
+   "nombreEn": "Beverages",
+   "nodo": 16310231,
+   "productos": 0
+  },
+  {
+   "id": "abarrotes",
+   "nombre": "Alimentos y abarrotes",
+   "nombreEn": "Grocery & gourmet food",
+   "nodo": 16310101,
+   "productos": 0
+  },
+  {
+   "id": "salud",
+   "nombre": "Salud y hogar",
+   "nombreEn": "Health & household",
+   "nodo": 3760901,
+   "productos": 0
+  },
+  {
+   "id": "belleza",
+   "nombre": "Belleza y cuidado personal",
+   "nombreEn": "Beauty & personal care",
+   "nodo": 3760911,
+   "productos": 0
+  },
+  {
+   "id": "deportes",
+   "nombre": "Deportes y aire libre",
+   "nombreEn": "Sports & outdoors",
+   "nodo": 3375251,
+   "productos": 0
+  },
+  {
+   "id": "manualidades",
+   "nombre": "Manualidades y costura",
+   "nombreEn": "Arts, crafts & sewing",
+   "nodo": 2617941011,
+   "productos": 0
+  },
+  {
+   "id": "hecho-a-mano",
+   "nombre": "Hecho a mano",
+   "nombreEn": "Handmade",
+   "nodo": 11260432011,
+   "productos": 0
+  },
+  {
+   "id": "jardin",
+   "nombre": "Jardín y exteriores",
+   "nombreEn": "Patio, lawn & garden",
+   "nodo": 2972638011,
+   "productos": 0
+  },
+  {
+   "id": "herramientas",
+   "nombre": "Herramientas y mejoras del hogar",
+   "nombreEn": "Tools & home improvement",
+   "nodo": 228013,
+   "productos": 0
+  },
+  {
+   "id": "oficina",
+   "nombre": "Oficina y papelería",
+   "nombreEn": "Office products",
+   "nodo": 1064954,
+   "productos": 0
+  },
+  {
+   "id": "equipaje",
+   "nombre": "Equipaje y viaje",
+   "nombreEn": "Luggage & travel gear",
+   "nodo": 9479199011,
+   "productos": 0
+  }
+ ],
+ "productos": 30,
+ "actualizado": "2026-11-29",
+ "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
+}
