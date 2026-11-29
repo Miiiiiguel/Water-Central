@@ -1,0 +1,52 @@
+name: Base de Amazon
+
+# Hace crecer sola la base de productos de Amazon EE. UU. que consulta
+# Marco Polo (scripts/amazon/armar_base.py): cada 6 horas corre unas 5 y
+# media, avanza lo que alcancen los tokens del plan y guarda lo avanzado
+# en la rama de la app. La llave va en el secreto KEEPA_API_KEY del
+# repositorio (Settings → Secrets and variables → Actions).
+
+on:
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: base-amazon
+  cancel-in-progress: false
+
+env:
+  RAMA: claude/gracious-bohr-recdcu
+
+jobs:
+  crecer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RAMA }}
+
+      - name: Leer productos
+        env:
+          KEEPA_API_KEY: ${{ secrets.KEEPA_API_KEY }}
+          LIMITE_MINUTOS: '330'
+        run: python3 -I scripts/amazon/armar_base.py server/amazon/base-amazon
+
+      - name: Guardar lo avanzado
+        if: always()
+        run: |
+          git config user.name "base-amazon"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add server/amazon/base-amazon
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          total=$(python3 -c 'import json; print(json.load(open("server/amazon/base-amazon/meta.json"))["productos"])')
+          git commit -m "Base de Amazon: ${total} productos"
+          for i in 1 2 3; do
+            git pull --rebase origin "$RAMA" && git push origin "HEAD:$RAMA" && exit 0
+            sleep 15
+          done
+          exit 1

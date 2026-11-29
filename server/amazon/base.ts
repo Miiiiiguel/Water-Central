@@ -61,24 +61,30 @@ interface Base {
   texto: string[];
 }
 
-const aqui = (nombre: string) => join(dirname(fileURLToPath(import.meta.url)), nombre);
+// Un archivo por categoría (base-amazon/<categoria>.ndjson.gz) más
+// base-amazon/meta.json. En desarrollo, junto a este archivo; compilado,
+// en dist/base-amazon (scripts/copy-hts.mjs).
+const carpeta = () => join(dirname(fileURLToPath(import.meta.url)), 'base-amazon');
 
 let cache: Base | null | undefined;
 
 export function cargarBase(): Base | null {
   if (cache !== undefined) return cache;
-  const archivo = aqui('base-amazon.ndjson.gz');
-  if (!existsSync(archivo)) return (cache = null);
-  const productos = gunzipSync(readFileSync(archivo))
-    .toString('utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((l) => JSON.parse(l) as ProductoAmazon);
-  let meta: MetaBase = { mercado: 'Amazon EE. UU.', categorias: [], productos: productos.length, actualizado: '', nota: '' };
+  const dir = carpeta();
+  if (!existsSync(join(dir, 'meta.json'))) return (cache = null);
+  let meta: MetaBase;
   try {
-    meta = { ...meta, ...JSON.parse(readFileSync(aqui('base-amazon.meta.json'), 'utf8')) };
+    meta = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as MetaBase;
   } catch {
-    /* sin ficha: la base sirve igual */
+    return (cache = null);
+  }
+  const productos: ProductoAmazon[] = [];
+  for (const c of meta.categorias) {
+    const archivo = join(dir, `${c.id}.ndjson.gz`);
+    if (!existsSync(archivo)) continue;
+    for (const l of gunzipSync(readFileSync(archivo)).toString('utf8').split('\n')) {
+      if (l) productos.push(JSON.parse(l) as ProductoAmazon);
+    }
   }
   return (cache = armar(productos, meta));
 }
