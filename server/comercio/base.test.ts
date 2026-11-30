@@ -44,6 +44,7 @@ const peru: DatosPais = {
     ['0804300000', 'Piñas frescas o secas', 50_000_000, 800, 'Dátiles, higos, piñas, aguacates, guayabas, mangos'],
   ],
   exportadores: [['CAMPOSOL S.A.', 218_000_000, 3653]],
+  productos: [{ id: 'frutas', nombre: 'Frutas (piña, mango y otras)', prefijos: ['0804'], exportadores: [['FRUTAS DEL NORTE SAC', 40_000_000]], compradores: [] }],
   compradores: [],
   sinCompradores: true,
   compradoresSinIdentificarPct: undefined,
@@ -73,9 +74,9 @@ describe('la base de comercio exterior', () => {
 
 describe('leer la consulta', () => {
   it('separa el país del producto, con o sin tilde y en gentilicio', () => {
-    expect(leerConsulta('café de Colombia')).toEqual({ paises: ['CO'], palabras: ['cafe'] });
-    expect(leerConsulta('camarón ecuatoriano')).toEqual({ paises: ['EC'], palabras: ['camaron'] });
-    expect(leerConsulta('flores Costa Rica')).toEqual({ paises: ['CR'], palabras: ['flores'] });
+    expect(leerConsulta('café de Colombia')).toEqual({ paises: ['CO'], palabras: ['cafe'], texto: 'café' });
+    expect(leerConsulta('camarón ecuatoriano')).toEqual({ paises: ['EC'], palabras: ['camaron'], texto: 'camarón' });
+    expect(leerConsulta('flores Costa Rica')).toEqual({ paises: ['CR'], palabras: ['flores'], texto: 'flores' });
     expect(leerConsulta('exportadores de aguacate a EE. UU.').palabras).toEqual(['aguacate']);
   });
 });
@@ -106,8 +107,8 @@ describe('buscar', () => {
     usarComercio([colombia, peru]);
     const r = buscarComercio('café colombia');
     expect(r.rows.filter((x) => !x.tipo && x.value.startsWith('Colombia ·'))).toHaveLength(1);
-    expect(r.rows.find((x) => x.label === 'Fed Nal de Cafeteros de Colombia')?.value).toBe('Exporta café desde Colombia · US$ 330 M');
-    expect(r.rows.find((x) => x.label === 'Starbucks Coffee CO')?.value).toContain('Le compra café a Colombia');
+    expect(r.rows.find((x) => x.label === 'Fed Nal de Cafeteros de Colombia')?.value).toBe('Colombia · US$ 330 M');
+    expect(r.rows.find((x) => x.label === 'Starbucks Coffee CO')).toEqual({ label: 'Starbucks Coffee CO', value: 'Le compra a Colombia · US$ 133 M', tipo: 'comprador' });
     // Los exportadores generales del país (petróleo) no se cuelan en una búsqueda de café.
     expect(r.rows.some((x) => x.label === 'Ecopetrol S A')).toBe(false);
   });
@@ -115,26 +116,32 @@ describe('buscar', () => {
   it('sin grupo para ese producto, los exportadores del país en general, avisando', () => {
     usarComercio([colombia, peru]);
     const r = buscarComercio('aguacate colombia');
-    expect(r.rows.find((x) => x.label === 'Ecopetrol S A')?.value).toContain('(todos sus productos)');
+    expect(r.rows.find((x) => x.label === 'Ecopetrol S A')?.value).toContain('todos sus productos');
+  });
+
+  it('si el grupo es más amplio que lo buscado, lo nombra junto a la empresa', () => {
+    usarComercio([colombia, peru]);
+    const r = buscarComercio('piña perú');
+    expect(r.rows.find((x) => x.tipo === 'exportador')).toEqual({ label: 'Frutas del Norte SAC', value: 'Perú: frutas (piña, mango y otras) · US$ 40,0 M', tipo: 'exportador' });
   });
 
   it('un grupo sin línea grande propia también se encuentra ("ropa")', () => {
     usarComercio([colombia, peru]);
     const r = buscarComercio('ropa');
-    expect(r.rows[0]).toEqual({ label: 'Crystal S A S', value: 'Exporta ropa y confecciones desde Colombia · US$ 25,0 M' });
+    expect(r.rows[0]).toEqual({ label: 'Crystal S A S', value: 'Colombia · US$ 25,0 M', tipo: 'exportador' });
   });
 
   it('varios países: los exportadores de ese producto en cada uno', () => {
     usarComercio([colombia, peru]);
     const r = buscarComercio('café');
-    expect(r.rows.some((x) => x.value === 'Exporta café desde Colombia · US$ 330 M')).toBe(true);
+    expect(r.rows.some((x) => x.tipo === 'exportador' && x.label === 'Fed Nal de Cafeteros de Colombia' && x.value === 'Colombia · US$ 330 M')).toBe(true);
   });
 
   it('sólo el país: su resumen, exportadores y compradores', () => {
     usarComercio([colombia, peru]);
     const r = buscarComercio('Colombia');
     expect(r.rows[0]).toEqual({ label: 'Exportó a EE. UU.', value: 'US$ 15.500 M', tipo: 'resumen' });
-    expect(r.rows.some((x) => x.value.startsWith('Exportador en Colombia'))).toBe(true);
+    expect(r.rows.some((x) => x.tipo === 'exportador' && x.value.startsWith('Colombia ·'))).toBe(true);
     expect(r.summary).toContain('32%');
   });
 
@@ -149,6 +156,15 @@ describe('buscar', () => {
     const lineas = r.rows.filter((x) => / · HS /.test(x.value));
     expect(lineas.length).toBeGreaterThan(0);
     expect(lineas.every((x) => x.value.startsWith('Perú'))).toBe(true);
+  });
+
+  it('entiende sinónimos y el nombre en inglés ("palta", "coffee")', () => {
+    usarComercio([colombia, peru]);
+    expect(buscarComercio('palta').rows.find((x) => / · HS /.test(x.value))?.label).toBe('Aguacate Hass');
+    const r = buscarComercio('coffee');
+    expect(r.rows.filter((x) => / · HS 0901/.test(x.value))).toHaveLength(2);
+    // Y se le repite lo que escribió, no la traducción.
+    expect(r.summary).toContain('"coffee"');
   });
 
   it('por código HS', () => {

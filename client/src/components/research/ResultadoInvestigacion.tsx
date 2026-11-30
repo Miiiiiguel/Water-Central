@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ExternalLink, Package, RefreshCw, Search, ShoppingBag, Ship, Sparkles, Star } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ExternalLink, Factory, Package, RefreshCw, Search, ShoppingBag, Ship, Sparkles, Star, Store } from 'lucide-react';
 import { SOURCE_LABEL, type ResearchOk, type ResearchRow, type ResearchSource } from '@/lib/research';
 
 // El resultado de una consulta del escritorio de investigación, como
@@ -96,6 +96,41 @@ function Producto({ fila, puesto }: { fila: ResearchRow; puesto: number }) {
   );
 }
 
+/** Una empresa (comercio exterior): quién exporta o quién compra. Más compacta que un producto. */
+function Empresa({ fila, puesto }: { fila: ResearchRow; puesto: number }) {
+  const datos = partes(fila.value);
+  const detalle = datos.length > 1 && !/\d/.test(datos[0]) ? datos.shift() : null;
+  const Icono = fila.tipo === 'comprador' ? Store : Factory;
+  return (
+    <div className="flex items-center gap-2.5 rounded-2xl border border-gray-100 bg-white px-2.5 py-2">
+      <span className={`relative flex h-9 w-9 flex-none items-center justify-center rounded-xl ${fila.tipo === 'comprador' ? 'bg-green-50 text-green-700' : 'bg-[#eaf1ff] text-[#1d4ed8]'}`}>
+        <Icono size={16} />
+        <span className="absolute -left-1 -top-1 rounded-full bg-primary px-1 text-[9px] font-black leading-[14px] text-white">{puesto}</span>
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 text-[12.5px] font-bold leading-snug text-primary">{fila.label}</p>
+        {detalle && <p className="line-clamp-2 text-[11px] font-semibold leading-snug text-muted-foreground">{detalle}</p>}
+      </div>
+      {datos.length > 0 && (
+        <div className="flex flex-none flex-col items-end gap-0.5">
+          {datos.map((d) => (
+            <Dato key={d} texto={d} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1.5 pt-1">
+      <p className="px-0.5 text-[10.5px] font-black uppercase tracking-wide text-muted-foreground">{titulo}</p>
+      {children}
+    </div>
+  );
+}
+
 export default function ResultadoInvestigacion({
   es,
   resultado,
@@ -118,8 +153,14 @@ export default function ResultadoInvestigacion({
   const estilo = ESTILO[resultado.source];
   const Icono = estilo.icono;
   const resumen = resultado.rows.filter((r) => r.tipo === 'resumen');
-  const productos = resultado.rows.filter((r) => r.tipo !== 'resumen');
-  const visibles = todos ? productos : productos.slice(0, VISIBLES);
+  const productos = resultado.rows.filter((r) => !r.tipo);
+  const exportadores = resultado.rows.filter((r) => r.tipo === 'exportador');
+  const compradores = resultado.rows.filter((r) => r.tipo === 'comprador');
+  const corte = <T,>(lista: T[]) => (todos ? lista : lista.slice(0, VISIBLES));
+  const visibles = corte(productos);
+  const hayMas = [productos, exportadores, compradores].some((l) => l.length > VISIBLES);
+  const empresas = exportadores.length + compradores.length;
+  const cuenta = productos.length || empresas;
 
   return (
     <div className="w-full overflow-hidden rounded-2xl border border-gray-100 bg-gray-50/70 app-shadow">
@@ -132,9 +173,11 @@ export default function ResultadoInvestigacion({
           <p className={`text-[11px] font-black uppercase tracking-wide ${estilo.color}`}>{SOURCE_LABEL[resultado.source]}</p>
           <p className="truncate text-sm font-bold text-primary">«{consulta}»</p>
         </div>
-        {productos.length > 0 && (
+        {cuenta > 0 && (
           <span className="ml-auto flex-none rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-bold text-gray-600">
-            {productos.length} {es ? (productos.length === 1 ? 'resultado' : 'resultados') : productos.length === 1 ? 'result' : 'results'}
+            {productos.length
+              ? `${cuenta} ${es ? (cuenta === 1 ? 'resultado' : 'resultados') : cuenta === 1 ? 'result' : 'results'}`
+              : `${cuenta} ${es ? (cuenta === 1 ? 'empresa' : 'empresas') : cuenta === 1 ? 'company' : 'companies'}`}
           </span>
         )}
       </div>
@@ -147,23 +190,39 @@ export default function ResultadoInvestigacion({
             {resumen.map((r) => (
               <div key={r.label} className="rounded-xl border border-gray-100 bg-white px-2 py-1.5">
                 <p className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{r.label}</p>
-                <p className="mt-0.5 text-[12px] font-black leading-snug text-primary">{r.value}</p>
+                <p className={`mt-0.5 text-[12px] font-black leading-snug text-primary ${/^US\$/.test(r.value) ? 'whitespace-nowrap' : ''}`}>{r.value}</p>
               </div>
             ))}
           </div>
         )}
 
+        {visibles.length > 0 && empresas > 0 && <p className="px-0.5 pt-1 text-[10.5px] font-black uppercase tracking-wide text-muted-foreground">{es ? 'Productos' : 'Products'}</p>}
         {visibles.map((r, i) => (
           <Producto key={`${r.label}-${i}`} fila={r} puesto={i + 1} />
         ))}
 
-        {productos.length > VISIBLES && (
+        {exportadores.length > 0 && (
+          <Seccion titulo={es ? 'Quién exporta' : 'Who exports'}>
+            {corte(exportadores).map((r, i) => (
+              <Empresa key={`e-${r.label}-${i}`} fila={r} puesto={i + 1} />
+            ))}
+          </Seccion>
+        )}
+        {compradores.length > 0 && (
+          <Seccion titulo={es ? 'Quién compra en EE. UU.' : 'Who buys in the US'}>
+            {corte(compradores).map((r, i) => (
+              <Empresa key={`c-${r.label}-${i}`} fila={r} puesto={i + 1} />
+            ))}
+          </Seccion>
+        )}
+
+        {hayMas && (
           <button
             type="button"
             onClick={() => setTodos((v) => !v)}
             className="tap-scale-sm w-full cursor-pointer rounded-xl border border-gray-200 bg-white py-2 text-xs font-bold text-primary hover:bg-gray-50"
           >
-            {todos ? (es ? 'Ver menos' : 'Show less') : es ? `Ver los ${productos.length}` : `Show all ${productos.length}`}
+            {todos ? (es ? 'Ver menos' : 'Show less') : es ? 'Ver todo' : 'Show all'}
           </button>
         )}
       </div>

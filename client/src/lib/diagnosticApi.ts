@@ -81,7 +81,15 @@ async function json<T>(res: Response): Promise<T> {
 }
 
 export function getConfig(): Promise<DiagnosticConfig> {
-  return fetch('/api/diagnostic/config').then((r) => json<DiagnosticConfig>(r));
+  return fetch('/api/diagnostic/config')
+    .then((r) => json<DiagnosticConfig>(r))
+    .then((c) => {
+      // Una respuesta 200 que no es la configuración (la página de un proxy,
+      // un servidor a medio desplegar) tumbaba la ruta entera al leer
+      // config.price.CO. Mejor caer al precio por defecto de quien llama.
+      if (!c?.price?.CO || !c?.price?.INTL) throw new Error('config_invalida');
+      return c;
+    });
 }
 
 export function createDiagnostic(lead: Lead, answers: (Answer | string)[], token: string | null) {

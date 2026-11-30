@@ -38,7 +38,8 @@ export interface ResearchRow {
   /** Dónde verlo (la página del producto en el marketplace). */
   url?: string;
   /** 'resumen': un dato del conjunto (rango de precios, total), no un producto. */
-  tipo?: 'resumen';
+  /** 'resumen': un dato del conjunto; 'exportador' / 'comprador': una empresa (comercio exterior). */
+  tipo?: 'resumen' | 'exportador' | 'comprador';
 }
 
 export interface ResearchResult {
