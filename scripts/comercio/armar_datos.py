@@ -12,7 +12,11 @@ arancel en español que ya está en server/aranceles/. Ese nombre va además
 como quinto campo de cada partida, para que el buscador encuentre
 "café" aunque la línea diga "Sin tostar, sin descafeinar".
 
-Uso: python3 scripts/comercio/armar_datos.py <carpeta con los .raw.json>
+Uso: python3 scripts/comercio/armar_datos.py scripts/comercio/descargas
+
+En descargas/: un <ISO>.raw.json por país (partidas, exportadores y
+compradores del país) y fase2.jsonl (por grupo de producto: los prefijos
+HS, sus exportadores y compradores).
 """
 import gzip
 import json
@@ -32,7 +36,7 @@ ARANCEL_PARTIDAS = 'CO'
 
 # Lo que no es un producto que un exportador pueda vender: sellos, billetes, monedas, códigos especiales.
 EXCLUIR_PARTIDA = re.compile(r'^(00|4907|7118)')
-EXCLUIR_EMPRESA = re.compile(r'^(DESCONOCIDO|A LA ORDEN|BANCO CENTRAL|EMBAJADA)', re.I)
+EXCLUIR_EMPRESA = re.compile(r'^(DESCONOCIDO|A LA ORDEN|BANCO CENTRAL|EMBAJADA|OTROS |Y CLIENTES VARIOS|CLIENTES VARIOS|APM TERMINALS|FIDEICOMISO|CAJA DE JUBILACIONES)', re.I)
 
 TILDES = {
     'cafe': 'café', 'petroleo': 'petróleo', 'catodos': 'cátodos', 'arandanos': 'arándanos', 'pinas': 'piñas',
@@ -155,12 +159,39 @@ def armar(raw: dict, partidas_es: dict) -> dict:
     return salida
 
 
+def productos_de(carpeta: Path) -> dict:
+    """fase2.jsonl: por país, grupos de producto (prefijos HS) con sus exportadores y compradores."""
+    archivo = carpeta / 'fase2.jsonl'
+    por_pais: dict = {}
+    if not archivo.exists():
+        return por_pais
+    for linea in archivo.read_text(encoding='utf-8').splitlines():
+        if not linea.strip():
+            continue
+        g = json.loads(linea)
+        limpiar_lista = lambda filas: sorted(
+            [[n.strip(), round(v)] for n, v in filas if not EXCLUIR_EMPRESA.match(n.strip()) and v >= 100_000],
+            key=lambda x: -x[1],
+        )
+        por_pais.setdefault(g['iso'], []).append({
+            'id': g['id'],
+            'nombre': g['nombre'],
+            'prefijos': g['prefijos'],
+            'exportadores': limpiar_lista(g['exp'])[:8],
+            'compradores': limpiar_lista(g.get('comp', []))[:8],
+        })
+    return por_pais
+
+
 def main() -> None:
     carpeta = Path(sys.argv[1])
+    grupos = productos_de(carpeta)
     nombres = partidas_arancel(ARANCEL_PARTIDAS)
     for archivo in sorted(carpeta.glob('*.raw.json')):
         raw = json.loads(archivo.read_text(encoding='utf-8'))
         datos = armar(raw, nombres)
+        if raw['iso'] in grupos:
+            datos['productos'] = grupos[raw['iso']]
         (SALIDA / f"{raw['iso']}.json").write_text(json.dumps(datos, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         print(raw['iso'], len(datos['partidas']), 'partidas', len(datos['exportadores']), 'exportadores', len(datos['compradores']), 'compradores')
 
@@ -168,6 +199,8 @@ def main() -> None:
     co = SALIDA / 'CO.json'
     datos = json.loads(co.read_text(encoding='utf-8'))
     datos['partidas'] = [p[:4] + [nombres.get(p[0][:4], '')] for p in datos['partidas']]
+    if 'CO' in grupos:
+        datos['productos'] = grupos['CO']
     co.write_text(json.dumps(datos, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('CO', len(datos['partidas']), 'partidas (nombre de partida agregado)')
 

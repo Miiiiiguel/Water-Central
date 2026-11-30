@@ -22,6 +22,16 @@ const colombia: DatosPais = {
   ],
   compradores: [['SUNTORY FLOWERS', 457_000_000, 2383]],
   compradoresSinIdentificarPct: 32.4,
+  productos: [
+    {
+      id: 'cafe',
+      nombre: 'Café',
+      prefijos: ['0901', '2101'],
+      exportadores: [['FED NAL DE CAFETEROS DE COLOMBIA', 330_000_000], ['CARCAFE LTDA', 235_000_000]],
+      compradores: [['STARBUCKS COFFEE CO', 133_000_000]],
+    },
+    { id: 'ropa', nombre: 'Ropa y confecciones', prefijos: ['61', '62'], exportadores: [['CRYSTAL S A S', 25_000_000]], compradores: [] },
+  ],
 };
 
 const peru: DatosPais = {
@@ -51,6 +61,12 @@ describe('la base de comercio exterior', () => {
       expect(p.exportadores.length).toBeGreaterThan(5);
       // Lo que no es una empresa no se lista como exportador ni comprador.
       for (const [n] of [...p.exportadores, ...p.compradores]) expect(n).not.toMatch(/^(DESCONOCIDO|A LA ORDEN|BANCO CENTRAL)/);
+      // Y cada país trae sus productos clave con exportadores propios.
+      expect(p.productos?.length).toBeGreaterThan(1);
+      for (const g of p.productos!) {
+        expect(g.exportadores.length).toBeGreaterThan(2);
+        for (const [n] of [...g.exportadores, ...g.compradores]) expect(n).not.toMatch(/^(DESCONOCIDO|A LA ORDEN|OTROS |Y CLIENTES|APM TERMINALS)/);
+      }
     }
   });
 });
@@ -86,13 +102,32 @@ describe('buscar', () => {
     expect(buscarComercio('cacao').rows).toEqual([]);
   });
 
-  it('producto y país: las líneas, y quién exporta y compra (aclarando que es de todos sus productos)', () => {
+  it('producto y país: las líneas, y quién exporta y quién compra ESE producto', () => {
     usarComercio([colombia, peru]);
     const r = buscarComercio('café colombia');
     expect(r.rows.filter((x) => !x.tipo && x.value.startsWith('Colombia ·'))).toHaveLength(1);
-    const exp = r.rows.find((x) => x.label === 'Ecopetrol S A');
-    expect(exp?.value).toContain('Exportador en Colombia (todos sus productos)');
-    expect(r.rows.find((x) => x.label === 'Suntory Flowers')?.value).toContain('Comprador en EE. UU.');
+    expect(r.rows.find((x) => x.label === 'Fed Nal de Cafeteros de Colombia')?.value).toBe('Exporta café desde Colombia · US$ 330 M');
+    expect(r.rows.find((x) => x.label === 'Starbucks Coffee CO')?.value).toContain('Le compra café a Colombia');
+    // Los exportadores generales del país (petróleo) no se cuelan en una búsqueda de café.
+    expect(r.rows.some((x) => x.label === 'Ecopetrol S A')).toBe(false);
+  });
+
+  it('sin grupo para ese producto, los exportadores del país en general, avisando', () => {
+    usarComercio([colombia, peru]);
+    const r = buscarComercio('aguacate colombia');
+    expect(r.rows.find((x) => x.label === 'Ecopetrol S A')?.value).toContain('(todos sus productos)');
+  });
+
+  it('un grupo sin línea grande propia también se encuentra ("ropa")', () => {
+    usarComercio([colombia, peru]);
+    const r = buscarComercio('ropa');
+    expect(r.rows[0]).toEqual({ label: 'Crystal S A S', value: 'Exporta ropa y confecciones desde Colombia · US$ 25,0 M' });
+  });
+
+  it('varios países: los exportadores de ese producto en cada uno', () => {
+    usarComercio([colombia, peru]);
+    const r = buscarComercio('café');
+    expect(r.rows.some((x) => x.value === 'Exporta café desde Colombia · US$ 330 M')).toBe(true);
   });
 
   it('sólo el país: su resumen, exportadores y compradores', () => {
@@ -111,13 +146,15 @@ describe('buscar', () => {
   it('el país también puede venir aparte', () => {
     usarComercio([colombia, peru]);
     const r = buscarComercio('café', 'PE');
-    expect(r.rows.filter((x) => !x.tipo).every((x) => x.value.startsWith('Perú') || x.value.startsWith('Exportador') || x.value.startsWith('Comprador'))).toBe(true);
+    const lineas = r.rows.filter((x) => / · HS /.test(x.value));
+    expect(lineas.length).toBeGreaterThan(0);
+    expect(lineas.every((x) => x.value.startsWith('Perú'))).toBe(true);
   });
 
   it('por código HS', () => {
     usarComercio([colombia, peru]);
     const r = buscarComercio('0901');
-    expect(r.rows.filter((x) => !x.tipo)).toHaveLength(2);
+    expect(r.rows.filter((x) => / · HS 0901/.test(x.value))).toHaveLength(2);
   });
 
   it('sin coincidencias lo dice, sin inventar', () => {
@@ -145,5 +182,7 @@ describe('formatos', () => {
     expect(codigoLegible('0901119000')).toBe('0901.11.90.00');
     expect(nombreEmpresa('FED NAL DE CAFETEROS DE COLOMBIA')).toBe('Fed Nal de Cafeteros de Colombia');
     expect(nombreEmpresa('CAMPOSOL S.A.')).toBe('Camposol S.A.');
+    expect(nombreEmpresa('MACHU PICCHU COFFEE TRADING S.A.C.')).toBe('Machu Picchu Coffee Trading S.A.C.');
+    expect(nombreEmpresa('COMPAÑIA COLOMBIANA AGROINDUSTRIAL SAS')).toBe('Compañia Colombiana Agroindustrial SAS');
   });
 });

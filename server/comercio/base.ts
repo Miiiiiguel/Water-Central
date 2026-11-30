@@ -37,6 +37,34 @@ export interface DatosPais {
   metrica?: string;
   /** Algo que el cliente tiene que saber de esos datos (meses que faltan, petróleo que no está). */
   nota?: string;
+  /** Por grupo de producto (café, flores, camarón...): quién lo exporta y quién lo compra. */
+  productos?: GrupoProducto[];
+}
+
+/** [nombre, valor USD] */
+type EmpresaGrupo = [string, number];
+
+export interface GrupoProducto {
+  id: string;
+  nombre: string;
+  /** Códigos HS (2 a 4 dígitos) que cubre el grupo. */
+  prefijos: string[];
+  exportadores: EmpresaGrupo[];
+  compradores: EmpresaGrupo[];
+}
+
+/** Los grupos de producto de un país que tienen que ver con lo que se encontró o se escribió. */
+export function gruposDe(p: DatosPais, codigos: string[], palabras: string[]): GrupoProducto[] {
+  return (p.productos ?? []).filter(
+    (g) => codigos.some((c) => g.prefijos.some((pre) => c.startsWith(pre))) || (palabras.length > 0 && coincide(` ${normalizar(g.nombre)} `, palabras.filter((w) => !/^\d+$/.test(w))) > 0)
+  );
+}
+
+/** Exportadores (y compradores) de los grupos, sin repetir empresa, los de más valor primero. */
+function empresasDe(grupos: GrupoProducto[], cual: 'exportadores' | 'compradores'): EmpresaGrupo[] {
+  const suma = new Map<string, number>();
+  for (const g of grupos) for (const [n, v] of g[cual]) suma.set(n, (suma.get(n) ?? 0) + v);
+  return Array.from(suma.entries()).sort((a, b) => b[1] - a[1]);
 }
 
 const carpeta = () => join(dirname(fileURLToPath(import.meta.url)), 'datos-comercio');
@@ -115,9 +143,13 @@ function raiz(palabra: string): string {
 }
 
 function coincide(texto: string, palabras: string[]): number {
+  return palabras.filter((w) => encuentra(texto, w)).length;
+}
+
+function encuentra(texto: string, w: string): boolean {
   // "Bombones sin cacao" no es cacao.
   const limpio = texto.replace(/\bsin \w+/g, ' ');
-  return palabras.reduce((n, w) => n + (new RegExp(`\\b${raiz(w)}`).test(limpio) ? 1 : 0), 0);
+  return new RegExp(`\\b${raiz(w)}`).test(limpio);
 }
 
 export interface Hallazgo {
@@ -133,9 +165,14 @@ export function buscarPartidas(palabras: string[], paises: DatosPais[]): Hallazg
   for (const pais of paises) {
     for (const partida of pais.partidas) {
       if (codigo && !partida[0].startsWith(codigo)) continue;
-      // Lo que dice la línea pesa el doble que el nombre de la partida: "aguacate" es la línea de
-      // aguacates, no las piñas que comparten la partida 08.04.
-      const puntos = resto.length ? 2 * coincide(` ${normalizar(partida[1])} `, resto) + coincide(` ${normalizar(partida[4] ?? '')} `, resto) : 1;
+      // Primero, cuántas de las palabras buscadas aparecen (en la línea, su partida o su grupo:
+      // "dispositivos médicos"). Después, lo que dice la línea pesa el doble que el nombre de la
+      // partida: "aguacate" es la línea de aguacates, no las piñas de la misma partida 08.04.
+      const linea = ` ${normalizar(partida[1])} `;
+      const nombrePartida = ` ${normalizar(partida[4] ?? '')} `;
+      const grupos = ` ${normalizar((pais.productos ?? []).filter((g) => g.prefijos.some((pre) => partida[0].startsWith(pre))).map((g) => g.nombre).join(' '))} `;
+      const distintas = resto.filter((w) => encuentra(linea, w) || encuentra(nombrePartida, w) || encuentra(grupos, w)).length;
+      const puntos = !resto.length ? 1 : distintas === 0 ? 0 : 10 * distintas + 2 * coincide(linea, resto) + coincide(nombrePartida, resto);
       if (puntos > 0) hallazgos.push({ pais, partida, puntos });
     }
   }
@@ -171,16 +208,18 @@ export function codigoLegible(c: string): string {
 
 /** Nombres de empresa de la aduana ("C I ENERGIA SOLAR S A E S") a algo legible. */
 export function nombreEmpresa(n: string): string {
-  const siglas = /^(S\.?A\.?S?|SAS|SA|S|A|C|I|CA|LLC|INC|CO|LTD|LTDA|SRL|SAC|SAA|SPA|CORP|DE|RL|CV|E|P|U|EP|DCL|ARS|EQR|YPF|PMI|SE|USA|II|III)\.?$/i;
+  const siglas = /^(S\.?A\.?S?|SAS|SA|S|A|C|I|CA|LLC|INC|CO|LTD|LTDA|SRL|SAC|SAA|SPA|CORP|DE|RL|CV|E|P|U|EP|DCL|ARS|EQR|YPF|PMI|SE|USA|II|III|BV|NA)\.?$/i;
   return n
     .replace(/\s+-\s+\d+$/, '')
     .split(/\s+/)
     .map((w, i) => {
+      if (/^([A-Za-z]\.){2,}[A-Za-z]?\.?$/.test(w)) return w.toUpperCase();
       if (siglas.test(w) && !(i === 0 && w.length > 3)) {
         const bajo = w.toLowerCase();
         return ['de', 'del', 'y'].includes(bajo) && i > 0 ? bajo : w.toUpperCase();
       }
-      if (/^[A-Z0-9&.'-]+$/.test(w) && w.length > 1) return w[0] + w.slice(1).toLowerCase();
+      if (i > 0 && /^(Y|E|DEL|LA|LOS|LAS)$/.test(w)) return w.toLowerCase();
+      if (/^[A-ZÁÉÍÓÚÑÜ0-9&.'-]+$/.test(w) && w.length > 1) return w[0] + w.slice(1).toLowerCase();
       return w;
     })
     .join(' ');
@@ -215,6 +254,23 @@ function respuestaPais(p: DatosPais): ResearchResult {
   };
 }
 
+/** Cuando lo que se busca es un grupo de producto ("ropa", "tequila") sin una línea grande propia. */
+function respuestaGrupos(producto: string, encontrados: Array<{ pais: DatosPais; grupos: GrupoProducto[] }>): ResearchResult {
+  const rows: ResearchRow[] = [];
+  const uno = encontrados.length === 1;
+  for (const { pais: p, grupos } of encontrados) {
+    const nombre = grupos.map((g) => g.nombre.toLowerCase()).join(' y ');
+    for (const [n, v] of empresasDe(grupos, 'exportadores').slice(0, uno ? 8 : 3)) rows.push(fila(nombreEmpresa(n), `Exporta ${nombre} desde ${p.pais} · ${usd(v)}`));
+    if (uno) for (const [n, v] of empresasDe(grupos, 'compradores').slice(0, 6)) rows.push(fila(nombreEmpresa(n), `Le compra ${nombre} a ${p.pais} en EE. UU. · ${usd(v)}`));
+  }
+  const paises = encontrados.map((e) => e.pais.pais);
+  return {
+    summary: `Quién exporta "${producto}" a EE. UU. desde ${paises.length > 1 ? `${paises.slice(0, -1).join(', ')} y ${paises[paises.length - 1]}` : paises[0]}, según lo que declaró en aduana en los últimos 12 meses con datos.`,
+    rows,
+    total: rows.length,
+  };
+}
+
 /**
  * Busca en las exportaciones guardadas. "café colombia" → las líneas de
  * café que Colombia vende a EE. UU.; "colombia" → el resumen del país con
@@ -244,6 +300,9 @@ export function buscarComercio(consulta: string, pais?: string): ResearchResult 
 
   const hallazgos = buscarPartidas(palabras, enJuego);
   if (!hallazgos.length) {
+    // Puede que el producto no esté entre las líneas grandes pero sí sea un grupo ("ropa", "tequila").
+    const porNombre = enJuego.map((p) => ({ pais: p, grupos: gruposDe(p, [], palabras) })).filter((x) => x.grupos.length);
+    if (porNombre.length) return respuestaGrupos(palabras.join(' '), porNombre);
     const donde = filtro.size ? `en las exportaciones de ${enJuego.map((p) => p.pais).join(' y ')}` : 'entre los productos que más exportan a EE. UU. los países que cubrimos';
     return {
       summary: `"${consulta}" no aparece ${donde}. Prueba con el nombre genérico del producto ("café", "flores", "camarón", "aguacate") o con el código HS.`,
@@ -280,18 +339,35 @@ export function buscarComercio(consulta: string, pais?: string): ResearchResult 
     rows.push(fila(d, `${p.pais} · ${usd(v)} · ${envios(n)} · HS ${codigoLegible(c)}${parte}`));
   }
 
-  // Quién exporta: en un solo país, sus exportadores y compradores principales.
+  // Quién exporta ese producto. Si el país tiene el grupo, sus exportadores y
+  // compradores de ese producto; si no, los del país en general, avisando.
+  const codigosDe = (iso: string) => hallazgos.filter((h) => h.pais.iso === iso).map((h) => h.partida[0]);
   if (ranking.length === 1) {
     const p = ranking[0].pais;
-    for (const [n, v, k] of p.exportadores.slice(0, 5)) rows.push(fila(nombreEmpresa(n), `Exportador en ${p.pais} (todos sus productos) · ${usd(v)} · ${envios(k)}`));
-    for (const [n, v, k] of p.compradores.slice(0, 4)) rows.push(fila(nombreEmpresa(n), `Comprador en EE. UU. (todos los productos de ${p.pais}) · ${usd(v)} · ${envios(k)}`));
+    const grupos = gruposDe(p, codigosDe(p.iso), palabras);
+    if (grupos.length) {
+      const nombre = grupos.map((g) => g.nombre.toLowerCase()).join(' y ');
+      for (const [n, v] of empresasDe(grupos, 'exportadores').slice(0, 8)) rows.push(fila(nombreEmpresa(n), `Exporta ${nombre} desde ${p.pais} · ${usd(v)}`));
+      for (const [n, v] of empresasDe(grupos, 'compradores').slice(0, 6)) rows.push(fila(nombreEmpresa(n), `Le compra ${nombre} a ${p.pais} en EE. UU. · ${usd(v)}`));
+    } else {
+      for (const [n, v, k] of p.exportadores.slice(0, 5)) rows.push(fila(nombreEmpresa(n), `Exportador en ${p.pais} (todos sus productos) · ${usd(v)} · ${envios(k)}`));
+      for (const [n, v, k] of p.compradores.slice(0, 4)) rows.push(fila(nombreEmpresa(n), `Comprador en EE. UU. (todos los productos de ${p.pais}) · ${usd(v)} · ${envios(k)}`));
+    }
+  } else {
+    // Varios países: los 3 exportadores principales de cada uno de los que más venden.
+    // Se nombra el grupo tal cual ("frutas: banano, aguacate y otras"): a veces es más amplio que lo buscado.
+    for (const { pais: p } of ranking.slice(0, 4)) {
+      const grupos = gruposDe(p, codigosDe(p.iso), palabras);
+      const nombre = grupos.map((g) => g.nombre.toLowerCase()).join(' y ');
+      for (const [n, v] of empresasDe(grupos, 'exportadores').slice(0, 3)) rows.push(fila(nombreEmpresa(n), `Exporta ${nombre} desde ${p.pais} · ${usd(v)}`));
+    }
   }
 
   const paisesTxt = ranking.map((r) => r.pais.pais);
   const producto = palabras.join(' ');
   const summary =
     ranking.length > 1
-      ? `"${producto}" se exporta a EE. UU. desde ${paisesTxt.slice(0, -1).join(', ')} y ${paisesTxt[paisesTxt.length - 1]}: ${usd(total)} en los últimos 12 meses con datos. Agrega el país ("${producto} ${paisesTxt[0]}") para ver quién exporta y quién compra.`
+      ? `"${producto}" se exporta a EE. UU. desde ${paisesTxt.slice(0, -1).join(', ')} y ${paisesTxt[paisesTxt.length - 1]}: ${usd(total)} en los últimos 12 meses con datos. Agrega el país ("${producto} ${paisesTxt[0]}") para ver todos sus exportadores y quién compra en EE. UU.`
       : `Lo que ${paisesTxt[0]} exportó a EE. UU. en "${producto}" (${periodo(ranking[0].pais)}).${ranking[0].pais.sinCompradores ? ` La aduana de ${paisesTxt[0]} no publica quién compra en EE. UU.` : ''}${ranking[0].pais.nota ? ` ${ranking[0].pais.nota}` : ''}`;
   return { summary, rows, total: hallazgos.length };
 }
