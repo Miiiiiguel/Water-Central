@@ -32,4 +32,12 @@ if (existsSync('server/amazon/base-amazon')) {
     copiados++;
   }
 }
+// Las exportaciones a EE. UU. por país (server/comercio/datos-comercio/).
+if (existsSync('server/comercio/datos-comercio')) {
+  mkdirSync(join(hasta, 'datos-comercio'), { recursive: true });
+  for (const archivo of readdirSync('server/comercio/datos-comercio').filter((f) => /^[A-Z]{2}\.json$/.test(f))) {
+    copyFileSync(join('server/comercio/datos-comercio', archivo), join(hasta, 'datos-comercio', archivo));
+    copiados++;
+  }
+}
 console.log(`arancel: ${copiados} archivos copiados a ${hasta}/`);

@@ -119,8 +119,8 @@ export const SOURCE_BLURB: Record<ResearchSource, { es: string; en: string }> = 
     en: 'products, sales and competition on TikTok Shop',
   },
   aduanas: {
-    es: 'importaciones y exportaciones reales por país y producto',
-    en: 'real import and export records by country and product',
+    es: 'lo que 11 países de Latinoamérica exportan a EE. UU.: productos, cuánto venden, quién exporta y quién compra. Busca un producto ("café"), un país ("Perú") o los dos',
+    en: 'what 11 Latin American countries export to the US: products, how much they sell, who exports and who buys. Search a product in Spanish ("café"), a country ("Perú") or both',
   },
   amazon: {
     es: 'los productos que más venden en Amazon EE. UU., con precio, compras al mes, estrellas y cuántos vendedores compiten',

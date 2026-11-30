@@ -21,6 +21,7 @@
 import { isConfigured as kalodataConfigured, missingConfig as kalodataMissing, runKalodata as kalodataQuery, type Kind } from './kalodata';
 import { isConfigured as jungleConfigured, missingConfig as jungleMissing, runJungleScout } from './junglescout';
 import { isConfigured as datosConfigured, missingConfig as datosMissing, runAmazonDatos } from './amazon/fuente';
+import { hayComercio, buscarComercio } from './comercio/base';
 
 // Amazon tiene dos fuentes posibles: la de ventas estimadas por marca
 // (server/junglescout.ts) y la de datos de producto con la base guardada
@@ -90,6 +91,8 @@ export function isConfigured(id: 'kalodata' | 'sicex' | 'junglescout'): boolean 
   // Kalodata tiene endpoint conocido: le basta la llave.
   if (id === 'kalodata') return kalodataConfigured();
   if (id === 'junglescout') return amazonConfigured();
+  // Comercio exterior: la base guardada con la app alcanza.
+  if (hayComercio()) return true;
   const c = readConfig(id);
   return !!(c.key && c.url);
 }
@@ -98,6 +101,7 @@ export function isConfigured(id: 'kalodata' | 'sicex' | 'junglescout'): boolean 
 export function missingConfig(id: 'kalodata' | 'sicex' | 'junglescout'): string[] {
   if (id === 'kalodata') return kalodataMissing();
   if (id === 'junglescout') return amazonMissing();
+  if (hayComercio()) return [];
   const c = readConfig(id);
   const missing: string[] = [];
   if (!c.key) missing.push(`${id.toUpperCase()}_API_KEY`);
@@ -203,6 +207,10 @@ export function runAmazon(query: string, country?: string): Promise<ResearchResu
   return jungleConfigured() ? runJungleScout(query, country) : runAmazonDatos(query, country);
 }
 
+// Comercio exterior: las exportaciones a EE. UU. guardadas con la app
+// (server/comercio/base.ts). El conector HTTP genérico queda para cuando
+// la fuente exponga una API directa y no haya base.
 export function runSicex(query: string, country?: string): Promise<ResearchResult> {
+  if (hayComercio()) return Promise.resolve(buscarComercio(query, country));
   return call(readConfig('sicex'), query, country);
 }
