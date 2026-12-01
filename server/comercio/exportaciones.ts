@@ -41,6 +41,8 @@ export interface DatosExpo {
   montos: boolean;
   /** La aduana publica quién compra en el destino. */
   conCompradores: boolean;
+  /** false: fuente estadística, con destinos y montos pero sin el nombre de las empresas. */
+  conEmpresas?: boolean;
   productos: ProductoExpo[];
 }
 
@@ -82,6 +84,12 @@ const EXPORTADORES: Record<string, string[]> = {
   PA: ['panama', 'panameno', 'panamena', 'panamenos', 'panamenas'],
   CR: ['costa rica', 'costarricense', 'costarricenses', 'tico', 'tica', 'ticos'],
   VE: ['venezuela', 'venezolano', 'venezolana', 'venezolanos', 'venezolanas'],
+  BR: ['brasil', 'brazil', 'brasileno', 'brasilena', 'brasilenos', 'brasilenas'],
+  GT: ['guatemala', 'guatemalteco', 'guatemalteca', 'guatemaltecos', 'guatemaltecas'],
+  DO: ['republica dominicana', 'dominicano', 'dominicana', 'dominicanos', 'dominicanas'],
+  HN: ['honduras', 'hondureno', 'hondurena', 'hondurenos', 'hondurenas'],
+  SV: ['el salvador', 'salvadoreno', 'salvadorena', 'salvadorenos', 'salvadorenas'],
+  BO: ['bolivia', 'boliviano', 'boliviana', 'bolivianos', 'bolivianas'],
 };
 
 // Otras formas de nombrar un destino.
@@ -213,6 +221,9 @@ const comprador = (n: string, value: string): ResearchRow => ({ label: nombreEmp
 /** "US$ 12 M" o, donde los montos de la aduana no son confiables, "23% del total". */
 const monto = (d: DatosExpo, v: number, total: number, de = 'del total') => (d.montos ? usd(v) : `${pct(v, total)} ${de}`);
 
+const sinEmpresas = (d: DatosExpo) => d.conEmpresas === false;
+const avisoSinEmpresas = (d: DatosExpo) => `La aduana de ${d.pais} publica destinos y montos, pero no el nombre de las empresas.`;
+
 function respuestaDestino(d: DatosExpo, p: ProductoExpo, destino: string): ResearchResult {
   const valor = d.metrica === 'CIF' ? 'valor CIF' : 'valor FOB';
   const totalProducto = p.destinos.reduce((s, [, v]) => s + v, 0);
@@ -235,12 +246,13 @@ function respuestaDestino(d: DatosExpo, p: ProductoExpo, destino: string): Resea
   for (const [n, v] of exps.slice(0, 8)) rows.push(exportador(n, `Le vende a ${destino} · ${monto(d, v, det ? vDestino : totalProducto, det ? `de lo que va a ${destino}` : 'del total')}`));
   for (const [n, v] of (det?.compradores ?? []).slice(0, 6)) rows.push(comprador(n, `Le compra a ${d.pais} · ${monto(d, v, vDestino, 'del total')}`));
   const avisos = [
-    det ? null : `El detalle de quién le vende a ${destino} no está; estos son los exportadores de ${producto} en total.`,
-    !d.conCompradores ? `La aduana de ${d.pais} no publica quién compra en el destino.` : null,
+    sinEmpresas(d) ? avisoSinEmpresas(d) : null,
+    det || sinEmpresas(d) ? null : `El detalle de quién le vende a ${destino} no está; estos son los exportadores de ${producto} en total.`,
+    !d.conCompradores && !sinEmpresas(d) ? `La aduana de ${d.pais} no publica quién compra en el destino.` : null,
     !d.montos ? `Los montos de la aduana de ${d.pais} no cuadran con las cifras oficiales; se muestra la participación.` : null,
   ].filter(Boolean);
   return {
-    summary: `Quién exporta ${producto} de ${d.pais} a ${destino} (${periodo(d)}, ${valor}). ${destino} es el ${ordinal(puesto + 1)} destino; los otros principales: ${enLista(p.destinos.filter(([n]) => n !== destino).slice(0, 4).map(([n]) => n))}.${avisos.length ? ` ${avisos.join(' ')}` : ''}`,
+    summary: `${sinEmpresas(d) ? 'Cuánto' : 'Quién'} exporta ${producto} de ${d.pais} a ${destino} (${periodo(d)}, ${valor}). ${destino} es el ${ordinal(puesto + 1)} destino; los otros principales: ${enLista(p.destinos.filter(([n]) => n !== destino).slice(0, 4).map(([n]) => n))}.${avisos.length ? ` ${avisos.join(' ')}` : ''}`,
     rows,
     total: rows.length,
   };
@@ -255,11 +267,13 @@ function respuestaDestinos(d: DatosExpo, p: ProductoExpo): ResearchResult {
   for (const [n, v] of p.compradores.slice(0, 6)) rows.push(comprador(n, `Le compra a ${d.pais} · ${monto(d, v, total)}`));
   const ejemplo = p.destinos.find(([n]) => n !== 'Estados Unidos')?.[0] ?? p.destinos[0][0];
   const avisos = [
-    !d.conCompradores ? `La aduana de ${d.pais} no publica quién compra en el destino.` : null,
+    sinEmpresas(d) ? avisoSinEmpresas(d) : null,
+    !d.conCompradores && !sinEmpresas(d) ? `La aduana de ${d.pais} no publica quién compra en el destino.` : null,
     !d.montos ? `Los montos de la aduana de ${d.pais} no cuadran con las cifras oficiales; se muestra la participación de cada destino.` : null,
   ].filter(Boolean);
+  const detalle = sinEmpresas(d) ? 'cuánto le vende a ese país' : 'quién le vende a ese país';
   return {
-    summary: `A dónde exporta ${d.pais} ${producto} (${periodo(d)}, ${valor}) y quiénes lo exportan. Agrega el destino ("${producto} de ${d.pais} a ${ejemplo}") para ver quién le vende a ese país.${avisos.length ? ` ${avisos.join(' ')}` : ''}`,
+    summary: `A dónde exporta ${d.pais} ${producto} (${periodo(d)}, ${valor})${sinEmpresas(d) ? '' : ' y quiénes lo exportan'}. Agrega el destino ("${producto} de ${d.pais} a ${ejemplo}") para ver ${detalle}.${avisos.length ? ` ${avisos.join(' ')}` : ''}`,
     rows,
     total: rows.length,
   };
@@ -280,7 +294,9 @@ function respuestaRegion(destino: string, consulta: string): ResearchResult | nu
   const rows: ResearchRow[] = encontrados.map(({ d, v, p }) =>
     resumen(d.pais, `${d.montos ? usd(v) : `${pct(v, p.destinos.reduce((s, [, x]) => s + x, 0))} de lo que exporta`}${viejo(d)}`)
   );
-  const primero = encontrados[0];
+  // Las empresas salen del primer país (por monto) cuya aduana las publica.
+  const conDetalle = encontrados.find(({ p }) => p.porDestino.some((x) => x.destino === destino && x.exportadores.length));
+  const primero = conDetalle ?? encontrados[0];
   const det = primero.p.porDestino.find((x) => x.destino === destino);
   for (const [n, v] of (det?.exportadores ?? []).slice(0, 6)) rows.push(exportador(n, `${primero.d.pais} → ${destino} · ${monto(primero.d, v, primero.v, `de lo que va a ${destino}`)}`));
   const producto = primero.p.nombre.toLowerCase();

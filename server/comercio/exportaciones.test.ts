@@ -74,11 +74,29 @@ describe('exportaciones al mundo', () => {
     expect(r.rows[0].label).toBe('Ecuador');
   });
 
-  it('los datos reales cargan los 11 países', () => {
+  it('país sin nombres de empresa: destinos y montos, con aviso', () => {
+    const brasil: DatosExpo = {
+      pais: 'Brasil', iso: 'BR', desde: '2025-11-01', hasta: '2026-10-31', metrica: 'FOB', montos: true, conCompradores: false, conEmpresas: false,
+      productos: [{ ...colombia.productos[0], destinos: [['Estados Unidos', 1800e6], ['Alemania', 1500e6]], exportadores: [], compradores: [], porDestino: [] }],
+    };
+    usarExportaciones([colombia, brasil]);
+    const r = buscarExportaciones('café de Brasil a Alemania')!;
+    expect(r.summary).toContain('no el nombre de las empresas');
+    expect(r.summary).not.toContain('no está; estos son');
+    expect(r.rows.some((x) => x.tipo === 'exportador')).toBe(false);
+    // Sin país de origen, las empresas salen del país que sí las publica.
+    const region = buscarExportaciones('café a Alemania')!;
+    expect(region.rows[0].label).toBe('Brasil');
+    expect(region.rows.some((x) => x.tipo === 'exportador' && /cafeteros/i.test(x.label))).toBe(true);
+  });
+
+  it('los datos reales cargan los 17 países', () => {
     const todas = cargarExportaciones();
-    expect(todas.length).toBe(11);
+    expect(todas.length).toBe(17);
     expect(todas[0].iso).toBe('CO');
     for (const d of todas) expect(d.productos.length).toBeGreaterThanOrEqual(4);
     expect(buscarExportaciones('flores de Colombia a Países Bajos')?.rows.some((x) => x.tipo === 'exportador')).toBe(true);
+    expect(buscarExportaciones('a dónde exporta Paraguay aceite')?.rows.length).toBeGreaterThan(2);
+    expect(buscarExportaciones('café de Brasil a Alemania')?.summary).toContain('Brasil');
   });
 });

@@ -45,7 +45,15 @@ EXPORTADORES = {
     'PA': ('Panamá', '2025-11-01', '2026-10-31', 'FOB', True),
     'CR': ('Costa Rica', '2025-09-01', '2026-05-31', 'CIF', True),
     'VE': ('Venezuela', '2023-09-01', '2024-08-31', 'FOB', True),
+    'BR': ('Brasil', '2025-11-01', '2026-10-31', 'FOB', True),
+    'GT': ('Guatemala', '2025-10-01', '2026-09-30', 'FOB', True),
+    'DO': ('República Dominicana', '2025-10-01', '2026-09-30', 'FOB', True),
+    'HN': ('Honduras', '2025-08-01', '2026-07-31', 'FOB', True),
+    'SV': ('El Salvador', '2025-11-01', '2026-10-31', 'FOB', True),
+    'BO': ('Bolivia', '2025-10-01', '2026-09-30', 'FOB', True),
 }
+# Fuentes estadísticas: traen destinos y montos, pero no el nombre de la empresa.
+SIN_EMPRESAS = {'BR', 'GT', 'DO', 'HN', 'SV', 'BO'}
 
 # id: (nombre, prefijos HS, sinónimos)
 GRUPOS = {
@@ -96,7 +104,57 @@ EMPRESA = re.compile(r'\b(S ?A|S ?A ?S|SAS|SAC|SACI|SAECA|SRL|S R L|LTDA|LIMITAD
                      r'PRODUC\w*|FRUT\w*|CAFE|MARISCOS|FLORES|PLANT\w*|LAB\w*|FARMA\w*|S DE R L|DE C V|PTE|SDN|BHD|KG|SPA|SL|SLU|SARL|SAU)\b')
 
 
-PERSONAS_EXPO = {'FERNANDEZ GONZALEZ BALDOVINO', 'DEL VALLE LOJANO', 'ABARCA LEAL ROSALES OTROS'}
+PERSONAS_EXPO = {
+    'FERNANDEZ GONZALEZ BALDOVINO',
+    'DEL VALLE LOJANO',
+    'ABARCA LEAL ROSALES OTROS',
+    'ELDA ADINA RIVERA',
+    'FRANKLIN LEONEL HERNANDEZ MADRID',
+    'JAIRON NAHUM RODRIGUEZ CABALLERO',
+    'JESUS ISLAS PINEDA',
+    'MAGALI ELIZABETH LOPEZ BELTRAN',
+    'MONSERRAT VAZQUEZ VILLANUEVA',
+    'NELSON ADALBERTO LOPEZ BELTRAN',
+    'OTMAN MANOLO CANALES CANALES',
+    'RONALD MENA FONSECA',
+    'SAMUEL TORRES ORTIZ',
+    'TORRES LEON LILIANA',
+    'ASHLEY MICAELA GONZALES ALANES',
+    'FLOR EUGENIA AGUILAR RUIZ',
+    'AGUILAR CARRERA MARGARITA GABRIELA',
+    'ALFONSO A QUIROLA BUSTOS',
+    'ARIAS CAMUENDO LILIANA ELIZABETH',
+    'AVELLAN ACOSTA PATRICIO',
+    'BORRERO CARBO RONI YAMFER',
+    'CEVALLOS GUDINO CRUZ ANGELICA',
+    'CHANGO TOAPANTA SEGUNDO EMILIANO',
+    'DAVILA CEVALLOS WILSON PATRICIO',
+    'ENGRACIA BASANTES JINSON ORLANDO',
+    'ESPINOSA CEVALLOS CARLOS FERNANDO',
+    'FEIJOO PASTOR ABRAHAM STEFANO',
+    'LEDESMA GALEAS CARLOS JHONEY',
+    'OSPINA CRUZ TELMO ABELARDO VLADIMIR',
+    'PARIPANCA AYCACHI CENELIA',
+    'RUIZ JIMENES YOFRE RENE',
+    'SEGOVIA CONEJO GHYSSLEINE DAYANA',
+    'CARRERA NUEZ EDISON MARCELO',
+    'AGUERO MARTINEZ RUBEN DARIO',
+    'BARRETO OLIVEIRA AIDA MARIZA',
+    'COMITE OLIMPICO PARAGUAYO',
+    'GALEANO ESCOBAR REINALDO',
+    'OZUNA SALVIONI ELISA MARGARITA',
+    'PATIÑO GARCETE LEOPOLDO FEDERICO',
+    'PAVON ESPINOLA CAROLINA DEJESUS',
+    'PEREIRA CRISPIN WALTER',
+    'RIVEROS AGUILAR SAMUEL',
+    'SOSA SUAREZ MILCIADES CONCEPCION',
+    'TOEWS PENNER JAMIE BRADEN',
+    'VAESKEN GUILLEN LUIZ AUGUSTO',
+    'FERMINA VAZQUEZ SALDAÑA',
+    'CARBAJO VICENTE',
+    'PERSONA NATURAL',
+    'BORDON EVERTH',
+}
 
 
 def es_persona(nombre: str) -> bool:
@@ -137,7 +195,10 @@ def main() -> None:
                     por_destino.append({'destino': d_es, 'exportadores': exportadores, 'compradores': compradores})
             suma = lambda d: [[n, v] for filas in d['porOrigen'].values() for n, v in filas]
             exportadores = empresas(suma(exp), iso, 10)
-            if len(destinos) < 2 or len(exportadores) < 2:
+            if iso in SIN_EMPRESAS:
+                if len(destinos) < 2 or sum(v for _, v in destinos) < 5_000_000:
+                    continue
+            elif len(destinos) < 2 or len(exportadores) < 2:
                 continue
             productos.append({
                 'id': gid,
@@ -151,7 +212,8 @@ def main() -> None:
             })
         datos = {
             'pais': pais, 'iso': iso, 'desde': desde, 'hasta': hasta, 'metrica': metrica,
-            'montos': montos, 'conCompradores': iso in ('CO', 'MX', 'PE', 'EC'), 'productos': productos,
+            'montos': montos, 'conCompradores': iso in ('CO', 'MX', 'PE', 'EC'),
+            'conEmpresas': iso not in SIN_EMPRESAS, 'productos': productos,
         }
         salida = DATOS / f'exportaciones-{iso}.json'
         salida.write_text(json.dumps(datos, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

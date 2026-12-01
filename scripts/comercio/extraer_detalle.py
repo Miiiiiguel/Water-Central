@@ -21,9 +21,12 @@ def main() -> None:
     for archivo in sys.argv[4:]:
         filas += json.loads(Path(archivo).read_text(encoding='utf-8'))['data']['pivotData']['pivotResults']
     # PREFIJOS=0803,0804: sólo las filas de esas partidas (consulta con la partida como 3.ª dimensión).
+    # SIN_EMPRESA=1: consulta "destino × partida" de fuentes estadísticas (sin nombre de empresa).
+    sin_empresa = os.environ.get('SIN_EMPRESA') == '1'
     prefijos = [p for p in os.environ.get('PREFIJOS', '').split(',') if p]
     if prefijos:
-        filas = [f for f in filas if any(str(list(f.values())[4]).startswith(p) for p in prefijos)]
+        i = 2 if sin_empresa else 4
+        filas = [f for f in filas if any(str(list(f.values())[i]).startswith(p) for p in prefijos)]
     por_origen: dict[str, dict[str, float]] = {}
     for f in filas:
         valores = list(f.values())
@@ -31,6 +34,8 @@ def main() -> None:
         if total is None:  # con timePeriod llega un valor por período (P_2026_1, ...): se suman
             total = sum(v for k, v in f.items() if k.startswith('P_') and isinstance(v, (int, float)))
         origen, empresa, v = str(valores[1]).strip(), str(valores[3]).strip(), float(total or 0)
+        if sin_empresa:
+            empresa = 'DESCONOCIDO'
         e = por_origen.setdefault(origen, {})
         e[empresa] = e.get(empresa, 0) + v
     orden = sorted(por_origen, key=lambda o: -sum(por_origen[o].values()))[:8]
