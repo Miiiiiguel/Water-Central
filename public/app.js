@@ -58,6 +58,7 @@ const STORE = 'USACARGOS SHOP';
 const S = {
   cfg: { shipping: 12000, freeShippingFrom: 150000, commissionPct: 10 }, products: [], byId: new Map(), cats: [], catBySlug: new Map(),
   cart: store.get('cart', []), favs: new Set(store.get('favs', [])), recent: store.get('recent', []), myRef: store.get('myRef', null),
+  coupon: store.get('coupon', null),
 };
 
 // ---------- Referidos: ?ref= en cualquier URL ----------
@@ -79,6 +80,35 @@ const activeRef = () => { const r = store.get('ref', null); return r && r.exp > 
 // ---------- Datos ----------
 const subtotal = () => S.cart.reduce((s, i) => s + (S.byId.get(i.id)?.price || 0) * i.qty, 0);
 const shippingFor = sub => (sub === 0 || sub >= S.cfg.freeShippingFrom ? 0 : S.cfg.shipping);
+// Cupón: el servidor decide el valor final; aquí solo se muestra
+const discountFor = sub => { const c = S.coupon; if (!c || sub < (c.min || 0)) return 0; return Math.min(sub, c.kind === 'percent' ? Math.round(sub * c.value / 100) : c.value); };
+const totals = () => { const sub = subtotal(), disc = discountFor(sub), net = sub - disc, ship = shippingFor(net); return { sub, disc, net, ship, total: net + ship }; };
+async function applyCoupon(code, { quiet } = {}) {
+  const r = await fetch('/api/coupon', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, items: S.cart }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { if (!quiet) toast(j.error || 'No pudimos validar el cupón', null, 'i-ticket'); return { error: j.error || 'No pudimos validar el cupón' }; }
+  S.coupon = { code: j.code, kind: j.kind, value: j.value, min: j.min, label: j.label }; store.set('coupon', S.coupon);
+  toast(`Cupón ${j.code}: ${j.message}`, null, 'i-ticket');
+  if ($('#drawer')?.classList.contains('show')) renderCart();
+  if (location.pathname === '/checkout') render({ keepScroll: true });
+  return j;
+}
+function clearCoupon() { S.coupon = null; store.set('coupon', null); if ($('#drawer')?.classList.contains('show')) renderCart(); if (location.pathname === '/checkout') render({ keepScroll: true }); }
+function couponBox() {
+  const c = S.coupon;
+  if (c) {
+    const sub = subtotal(), disc = discountFor(sub);
+    return h('div', { class: 'cpn on' }, icon('i-ticket', 'sm'),
+      h('span', {}, h('b', {}, c.code), ' · ', c.label || '', disc ? null : h('small', { class: 'muted', style: 'display:block' }, `Aplica en compras desde ${fmt(c.min)}. Te faltan ${fmt(Math.max(0, c.min - sub))}.`)),
+      h('button', { class: 'lnk', type: 'button', on: { click: clearCoupon } }, 'Quitar'));
+  }
+  const inp = h('input', { type: 'text', name: 'coupon', placeholder: 'Escribe tu cupón', 'aria-label': 'Código del cupón', autocomplete: 'off', autocapitalize: 'characters', maxlength: 24 });
+  const err = h('small', { class: 'cpn-err', role: 'alert' });
+  const go = async e => { e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.focus(); return; } btn.disabled = true; const r = await applyCoupon(v, { quiet: true }); btn.disabled = false; if (r.error) err.textContent = r.error; };
+  const btn = h('button', { class: 'btn sm', type: 'submit' }, 'Aplicar');
+  return h('details', { class: 'cpn' }, h('summary', {}, icon('i-ticket', 'sm'), '¿Tienes un cupón de descuento?'),
+    h('form', { class: 'cpn-f', on: { submit: go } }, inp, btn), err);
+}
 const qtyOf = id => S.cart.find(i => i.id === id)?.qty || 0;
 const maxOf = p => Math.max(0, Math.min(p.stock, 10));
 const catOf = p => S.cats.find(c => c.name === p.category);
@@ -294,14 +324,22 @@ function tags(p) {
   if (p.price >= S.cfg.freeShippingFrom) t.push(h('span', { class: 'tag ok' }, icon('i-truck', 'sm'), 'Envío gratis'));
   return t;
 }
+function stars(avg, label = true) {
+  const pct = Math.max(0, Math.min(100, (avg / 5) * 100));
+  const row = () => h('span', { class: 'st-row' }, [1, 2, 3, 4, 5].map(() => icon('i-star', 'sm')));
+  return h('span', { class: 'stars', role: label ? 'img' : null, 'aria-label': label ? `${String(avg).replace('.', ',')} de 5 estrellas` : null, 'aria-hidden': label ? null : 'true' },
+    row(), h('span', { class: 'st-fill', style: `width:${pct}%` }, row()));
+}
 function card(p, eager) {
   const add = h('div', { class: 'add', 'data-add': p.id }); fillAdd(add, p);
   const c = h('article', { class: 'card' },
-    h('div', { class: 'media' }, pic(p, { eager })),
+    h('div', { class: 'media' }, pic(p, { eager }),
+      h('button', { class: 'qv', type: 'button', 'aria-label': `Vista rápida de ${p.name}`, on: { click: e => { e.preventDefault(); e.stopPropagation(); quickView(p); } } }, icon('i-eye', 'sm'), h('span', {}, 'Vista rápida'))),
     h('div', { class: 'meta' }, tags(p)),
     favBtn(p),
     h('div', { class: 'body' },
       h('a', { class: 'name', href: `/p/${p.id}`, 'data-nav': '' }, p.name),
+      p.reviews ? h('div', { class: 'rating' }, stars(p.rating), h('span', { class: 'muted' }, `(${p.reviews})`)) : null,
       h('div', { class: 'price' }, fmt(p.price)),
       add));
   tilt(c, 6);
@@ -364,16 +402,16 @@ function renderCart() {
       S.favs.size ? h('a', { class: 'btn', href: '/favoritos', 'data-nav': '' }, 'Ver favoritos') : null));
     foot.replaceChildren(); return;
   }
-  const sub = subtotal(), ship = shippingFor(sub);
+  const { sub, disc, net, ship, total } = totals();
   const rows = S.cart.map(i => {
     const p = S.byId.get(i.id);
     return h('div', { class: 'ci-row' }, h('img', { src: small(p.image), alt: '', width: 72, height: 72 }),
       h('div', {}, h('a', { class: 'n', href: `/p/${p.id}`, 'data-nav': '' }, p.name),
         h('div', { class: 'ctl' }, stepper(p, i.qty, 'outline'), h('b', { class: 'price' }, fmt(p.price * i.qty)))));
   });
-  const kids = [shipProgress(sub), ...rows];
-  if (sub < S.cfg.freeShippingFrom) {
-    const inCart = new Set(S.cart.map(i => i.id)), cats = new Set(S.cart.map(i => S.byId.get(i.id).category)), gap = S.cfg.freeShippingFrom - sub;
+  const kids = [shipProgress(net), ...rows];
+  if (net < S.cfg.freeShippingFrom) {
+    const inCart = new Set(S.cart.map(i => i.id)), cats = new Set(S.cart.map(i => S.byId.get(i.id).category)), gap = S.cfg.freeShippingFrom - net;
     const sug = S.products.filter(p => !inCart.has(p.id) && maxOf(p) && cats.has(p.category)).sort((a, b) => Math.abs(a.price - gap) - Math.abs(b.price - gap)).slice(0, 8);
     if (sug.length) kids.push(h('div', {}, h('h3', { style: 'font-size:1.2rem;margin-bottom:10px' }, 'Completa tu pedido y ahorra el envío'),
       h('div', { class: 'mini-rail' }, sug.map(p => h('div', { class: 'mini' }, h('img', { src: small(p.image), alt: '', loading: 'lazy', width: 120, height: 120 }),
@@ -382,17 +420,19 @@ function renderCart() {
   }
   body.replaceChildren(...kids);
   foot.replaceChildren(
+    couponBox(),
     h('div', { class: 'sum' }, h('span', {}, 'Subtotal'), h('b', { class: 'price' }, fmt(sub))),
+    disc ? h('div', { class: 'sum disc' }, h('span', {}, `Cupón ${S.coupon.code}`), h('b', {}, `−${fmt(disc)}`)) : null,
     h('div', { class: 'sum' }, h('span', {}, 'Envío'), h('b', {}, ship ? fmt(ship) : 'GRATIS')),
-    h('div', { class: 'sum total' }, h('span', {}, 'Total'), h('span', { class: 'price' }, fmt(sub + ship))),
+    h('div', { class: 'sum total' }, h('span', {}, 'Total'), h('span', { class: 'price' }, fmt(total))),
     h('a', { class: 'btn primary block xl', href: '/checkout', 'data-nav': '' }, icon('i-lock', 'sm'), 'Pagar de forma segura'),
-    S.cfg.whatsapp ? h('a', { class: 'btn wa block', target: '_blank', rel: 'noopener', href: waOrderLink(sub, ship) }, icon('i-msg', 'sm'), 'Prefiero pedir por WhatsApp') : null,
+    S.cfg.whatsapp ? h('a', { class: 'btn wa block', target: '_blank', rel: 'noopener', href: waOrderLink(sub, ship, disc) }, icon('i-msg', 'sm'), 'Prefiero pedir por WhatsApp') : null,
     h('button', { class: 'btn ghost block', type: 'button', 'data-close-cart': '' }, 'Seguir comprando'));
 }
 
-function waOrderLink(sub, ship) {
+function waOrderLink(sub, ship, disc = 0) {
   const lines = S.cart.map(i => { const p = S.byId.get(i.id); return `• ${i.qty}× ${p.name} (${p.id}) – ${fmt(p.price * i.qty)}`; });
-  const msg = `Hola ${STORE}, quiero hacer este pedido:\n${lines.join('\n')}\nSubtotal: ${fmt(sub)}\nEnvío: ${ship ? fmt(ship) : 'GRATIS'}\nTotal: ${fmt(sub + ship)}`;
+  const msg = `Hola ${STORE}, quiero hacer este pedido:\n${lines.join('\n')}\nSubtotal: ${fmt(sub)}${disc ? `\nCupón ${S.coupon?.code || ''}: −${fmt(disc)}` : ''}\nEnvío: ${ship ? fmt(ship) : 'GRATIS'}\nTotal: ${fmt(sub - disc + ship)}`;
   return `https://wa.me/${S.cfg.whatsapp}?text=${encodeURIComponent(msg)}`;
 }
 document.addEventListener('keydown', e => {
@@ -478,10 +518,17 @@ function initSearch() {
 const HERO_PICKS = ['UCS-0108', 'UCS-0103', 'UCS-0079', 'UCS-0107', 'UCS-0127', 'UCS-0031', 'UCS-0099', 'UCS-0049', 'UCS-0077', 'UCS-0082'];
 const CAT_PICKS = { 'Belleza y Cuidado Personal': 'UCS-0077', 'Salud y Bienestar': 'UCS-0103', 'Hogar y Cocina': 'UCS-0108', 'Organización del Hogar': 'UCS-0112', 'Hogar y Limpieza': 'UCS-0094', 'Mascotas': 'UCS-0007', 'Tecnología': 'UCS-0107', 'Juguetes': 'UCS-0127', 'Deportes y Fitness': 'UCS-0049', 'Herramientas': 'UCS-0132', 'Jardín': 'UCS-0003', 'Viaje y Outdoor': 'UCS-0006', 'Moda y Accesorios': 'UCS-0131' };
 const catPick = c => S.byId.get(CAT_PICKS[c.name]) || S.products.filter(p => p.category === c.name).sort(byStock)[0];
+// Columnas de la pared de fotos de la portada: productos vistosos primero, sin repetir entre columnas
+function wallCols(featured) {
+  const seen = new Set(), list = [];
+  for (const p of [...featured, ...S.products.slice().sort(byStock)]) if (p && !seen.has(p.id)) { seen.add(p.id); list.push(p); }
+  const pick = list.slice(0, 21), cols = [[], [], []];
+  pick.forEach((p, i) => cols[i % 3].push(p));
+  return cols;
+}
 function heroSection() {
   const picks = HERO_PICKS.map(id => S.byId.get(id)).filter(Boolean);
   const featured = picks.length >= 8 ? picks : S.cats.map(c => S.products.filter(p => p.category === c.name).sort(byStock)[0]).filter(Boolean);
-  const faces = featured.slice(0, 6);
   const floaters = [featured[6] || featured[0], featured[1], featured[7] || featured[2], featured[3]].filter(Boolean);
   const free = S.cfg.freeShippingFrom;
   const hx = h('section', { class: 'hx', 'aria-label': 'Bienvenida' },
@@ -498,10 +545,12 @@ function heroSection() {
           h('div', { class: 'stat' }, h('b', { 'data-count': S.products.length, 'data-suffix': '+' }, '0'), h('span', {}, 'productos listos para ti')),
           h('div', { class: 'stat' }, h('b', { 'data-count': S.cats.length }, '0'), h('span', {}, 'categorías')),
           h('div', { class: 'stat' }, h('b', {}, fmt(free).replace('.000', 'k')), h('span', {}, 'y tu envío es gratis')))),
-      h('div', { class: 'stage', 'aria-hidden': 'true' },
-        h('div', { class: 'cube-wrap' }, h('div', { class: 'cube' }, faces.map((p, i) => h('div', { class: `face f${i + 1}` }, h('img', { src: small(p.image), alt: '', width: 400, height: 400 }))))),
-        h('div', { class: 'cube-shadow' }),
-        floaters.map((p, i) => h('a', { class: `floater ${'abcd'[i]}`, href: `/p/${p.id}`, 'data-nav': '', tabindex: '-1' }, h('img', { src: small(p.image), alt: '', width: 96, height: 96 }), h('span', {}, h('span', { class: 't' }, p.name), h('span', { class: 'price' }, fmt(p.price))))))));
+      h('div', { class: 'stage wall', 'aria-hidden': 'true' },
+        h('div', { class: 'wall-3d' }, wallCols(featured).map((col, k) => h('div', { class: `wcol w${k + 1}` }, h('div', { class: 'wtrack' },
+          [...col, ...col].map((p, i) => h('a', { class: 'wtile', href: `/p/${p.id}`, 'data-nav': '', tabindex: '-1' },
+            h('img', { src: small(p.image), alt: '', width: 400, height: 400, loading: i < 3 ? 'eager' : 'lazy', decoding: 'async', fetchpriority: 'low' }),
+            i % 3 === 1 ? h('span', { class: 'wprice' }, fmt(p.price)) : null)))))),
+        floaters.slice(0, 2).map((p, i) => h('a', { class: `floater ${'ab'[i]}`, href: `/p/${p.id}`, 'data-nav': '', tabindex: '-1' }, h('img', { src: small(p.image), alt: '', width: 96, height: 96 }), h('span', {}, h('span', { class: 't' }, p.name), h('span', { class: 'price' }, fmt(p.price))))))));
   heroMouse(hx);
   return hx;
 }
@@ -739,6 +788,7 @@ function productPage(v, id) {
   const buy = h('div', { class: 'buybox' },
     c ? h('a', { class: 'cat-link', href: `/c/${c.slug}`, 'data-nav': '' }, c.name) : null,
     h('h1', {}, p.name),
+    p.reviews ? h('a', { class: 'rating big', href: '#opiniones', on: { click: e => { e.preventDefault(); $('#opiniones')?.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' }); } } }, stars(p.rating), h('b', {}, String(p.rating).replace('.', ',')), h('span', { class: 'muted' }, `${p.reviews} opinion${p.reviews === 1 ? '' : 'es'} verificada${p.reviews === 1 ? '' : 's'}`)) : null,
     h('div', { class: 'price-row' }, h('div', { class: 'price' }, fmt(p.price)), h('span', { class: 'note' }, 'Precio final en COP')),
     p.stock > 0 && p.stock <= 15 ? h('div', { class: 'urgency', role: 'status' }, icon('i-flame', 'sm'), h('span', {}, `¡Solo quedan ${p.stock} unidades!`), h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(8, p.stock / 15 * 100)}%` }))) : null,
     h('ul', { class: 'benefits' }, benefits.map(b => h('li', {}, icon('i-check', 'sm'), b))),
@@ -759,6 +809,8 @@ function productPage(v, id) {
   v.append(h('div', { class: 'wrap' },
     crumbs(['Inicio', '/'], c ? [c.name, `/c/${c.slug}`] : ['Productos', '/buscar?q='], [p.name]),
     h('div', { class: 'pdp' }, h('div', { class: 'gallery-wrap' }, gal), buy),
+    bundle(p),
+    p.reviews ? reviewsSection(p) : null,
     rail('Combínalo con', related, c ? `/c/${c.slug}` : null, 'Más productos de la misma categoría.'),
     faq(true)));
   const bar = h('div', { class: 'buybar', id: 'buybar' }, h('div', {}, h('div', { class: 'small muted', style: 'max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, p.name), h('div', { class: 'price' }, fmt(p.price))),
@@ -769,6 +821,121 @@ function productPage(v, id) {
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
   cleanup.push(() => { removeEventListener('scroll', onScroll); document.body.classList.remove('has-buybar'); });
   if (wa) $('#waFab').href = `https://wa.me/${wa}?text=${encodeURIComponent(`Hola, quiero información de: ${p.name} (${p.id})`)}`;
+}
+// ---------- Opiniones ----------
+function reviewsSection(p) {
+  const list = h('div', { class: 'rv-list' }, h('div', { class: 'sk', style: 'height:120px;border-radius:18px' }));
+  const dist = h('div', { class: 'rv-dist' });
+  const sec = h('section', { class: 'section', id: 'opiniones', 'aria-label': 'Opiniones de clientes' },
+    h('div', { class: 'sec-head' }, h('div', {}, h('span', { class: 'kicker' }, 'Compras verificadas'), h('h2', {}, 'Lo que dicen nuestros clientes'))),
+    h('div', { class: 'rv-wrap' },
+      h('div', { class: 'rv-sum' }, h('b', { class: 'rv-avg' }, String(p.rating).replace('.', ',')), stars(p.rating), h('span', { class: 'muted' }, `${p.reviews} opinion${p.reviews === 1 ? '' : 'es'}`), dist,
+        h('p', { class: 'muted small', style: 'margin:0' }, 'Solo pueden opinar clientes que recibieron su pedido.')),
+      list));
+  fetch(`/api/products/${encodeURIComponent(p.id)}/reviews`).then(r => r.json()).then(d => {
+    const c = [5, 4, 3, 2, 1].map(n => [n, d.list.filter(r => r.rating === n).length]);
+    dist.replaceChildren(...c.map(([n, k]) => h('div', { class: 'rv-bar' }, h('span', {}, `${n}★`), h('i', {}, h('i', { style: `width:${d.list.length ? k / d.list.length * 100 : 0}%` })), h('span', { class: 'muted' }, String(k)))));
+    list.replaceChildren(...d.list.map(r => h('article', { class: 'rv-item' },
+      h('div', { class: 'rv-h' }, h('span', { class: 'av' }, (r.name || '?')[0].toUpperCase()), h('div', {}, h('b', {}, r.name), h('span', { class: 'muted small' }, new Date(r.date).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }))), stars(r.rating)),
+      h('span', { class: 'tag ok' }, icon('i-check', 'sm'), 'Compra verificada'),
+      r.body ? h('p', {}, r.body) : null,
+      r.reply ? h('div', { class: 'rv-reply' }, h('b', {}, `Respuesta de ${STORE}`), h('p', {}, r.reply)) : null)));
+  }).catch(() => list.replaceChildren());
+  return sec;
+}
+function reviewForm(id, o, reload) {
+  const todo = o.items.filter(i => !(o.reviewed || []).includes(i.id));
+  if (!todo.length) return h('div', { class: 'box rv-done' }, icon('i-check'), h('span', {}, h('b', {}, '¡Gracias por tu opinión!'), h('span', { class: 'muted small' }, ' La publicaremos cuando la revisemos.')));
+  const picks = new Map();
+  const rows = todo.map(i => {
+    const radios = h('div', { class: 'star-pick', role: 'radiogroup', 'aria-label': `Calificación para ${i.name}` }, [5, 4, 3, 2, 1].map(n => {
+      const idr = `r-${i.id}-${n}`;
+      return [h('input', { type: 'radio', name: `r-${i.id}`, id: idr, value: n, on: { change: () => picks.set(i.id, n) } }), h('label', { for: idr, title: `${n} estrella${n === 1 ? '' : 's'}` }, icon('i-star'), h('span', { class: 'sr' }, `${n} estrella${n === 1 ? '' : 's'}`))];
+    }).flat());
+    const ta = h('textarea', { rows: 2, maxlength: 1000, placeholder: '¿Qué te gustó? ¿Lo recomiendas? (opcional)', 'aria-label': `Comentario sobre ${i.name}` });
+    return { i, el: h('div', { class: 'rf-row' }, i.image ? h('img', { src: small(i.image), alt: '', width: 64, height: 64 }) : h('span'), h('div', {}, h('b', {}, i.name), radios, ta)), ta };
+  });
+  const err = h('p', { class: 'form-err', role: 'alert' });
+  const btn = h('button', { class: 'btn primary', type: 'submit' }, icon('i-star', 'sm'), 'Enviar mi opinión');
+  const f = h('form', { class: 'box rf', on: { submit: async e => {
+    e.preventDefault(); err.textContent = '';
+    const reviews = rows.filter(r => picks.get(r.i.id)).map(r => ({ product_id: r.i.id, rating: picks.get(r.i.id), body: r.ta.value }));
+    if (!reviews.length) { err.textContent = 'Elige las estrellas de al menos un producto.'; return; }
+    btn.disabled = true;
+    try { const r = await fetch(`/api/orders/${encodeURIComponent(id)}/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reviews }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No pudimos guardar tu opinión.'); toast('¡Gracias por tu opinión!', null, 'i-star'); reload(); }
+    catch (x) { err.textContent = x.message; btn.disabled = false; }
+  } } }, h('h2', { style: 'font-size:1.3rem' }, '¿Qué te pareció tu compra?'), h('p', { class: 'muted', style: 'margin:0' }, 'Tu opinión ayuda a otros clientes a elegir mejor.'), rows.map(r => r.el), err, btn);
+  return f;
+}
+// ---------- Vista rápida ----------
+function quickView(p) {
+  const prev = document.activeElement, max = maxOf(p);
+  let q = 1;
+  const close = () => { wrap.parentNode?.removeChild(wrap); document.removeEventListener('keydown', key); document.body.style.overflow = ''; prev?.focus?.(); };
+  const key = e => {
+    if (e.key === 'Escape') close();
+    if (e.key === 'Tab') {
+      const f = $$('a,button,input', wrap).filter(x => !x.disabled); if (!f.length) return;
+      const a = f[0], z = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    }
+  };
+  const addTxt = h('span', {}, max ? 'Agregar al carrito' : 'Agotado');
+  const lbl = h('span', { 'aria-live': 'polite' }, '1');
+  const setQ = n => { q = n; lbl.textContent = q; addTxt.textContent = q > 1 ? `Agregar ${q} · ${fmt(p.price * q)}` : 'Agregar al carrito'; };
+  const img = h('img', { src: big(p.image), alt: p.name, width: 640, height: 640 });
+  const lines = String(p.description || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const c = catOf(p);
+  const panel = h('div', { class: 'qv-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'qvT' },
+    h('button', { class: 'icon-btn qv-x', type: 'button', 'aria-label': 'Cerrar vista rápida', on: { click: close } }, icon('i-x')),
+    h('div', { class: 'qv-img' }, img, h('span', { class: 'g-badges' }, tags(p))),
+    h('div', { class: 'qv-info' },
+      c ? h('span', { class: 'cat-link' }, c.name) : null,
+      h('h2', { id: 'qvT' }, p.name),
+      h('div', { class: 'price' }, fmt(p.price)),
+      lines[0] && !lines[0].startsWith('•') ? h('p', { class: 'muted' }, lines[0]) : null,
+      h('ul', { class: 'feat' }, lines.filter(x => x.startsWith('•')).slice(0, 3).map(x => h('li', {}, icon('i-check', 'sm'), x.replace(/^•\s*/, '')))),
+      h('div', { class: 'qv-act' },
+        max ? h('div', { class: 'stepper outline' },
+          h('button', { type: 'button', 'aria-label': 'Menos', on: { click: () => setQ(Math.max(1, q - 1)) } }, icon('i-minus', 'sm')), lbl,
+          h('button', { type: 'button', 'aria-label': 'Más', on: { click: () => (q < max ? setQ(q + 1) : toast(`Máximo ${max} unidades por pedido`, null, 'i-package')) } }, icon('i-plus', 'sm'))) : null,
+        h('button', { class: 'btn primary', type: 'button', disabled: !max, on: { click: () => { setQty(p.id, Math.min(max, qtyOf(p.id) + q), { src: img }); close(); } } }, icon('i-cart', 'sm'), addTxt)),
+      h('a', { class: 'qv-more', href: `/p/${p.id}`, 'data-nav': '', on: { click: close } }, 'Ver todos los detalles', icon('i-chev-r', 'sm'))));
+  const wrap = h('div', { class: 'qv-wrap', on: { click: e => { if (e.target === wrap) close(); } } }, panel);
+  document.body.append(wrap); document.body.style.overflow = 'hidden'; document.addEventListener('keydown', key);
+  $('.qv-x', wrap).focus();
+}
+// ---------- Llévalos juntos ----------
+function bundle(p) {
+  const word = x => x.name.split(' ')[0].toLowerCase();
+  const others = S.products.filter(x => x.category === p.category && x.id !== p.id && word(x) !== word(p) && maxOf(x)).sort(byStock);
+  const picks = [];
+  for (const x of others) { if (picks.length === 2) break; if (!picks.some(y => word(y) === word(x))) picks.push(x); }
+  if (picks.length < 2 || !maxOf(p)) return null;
+  const items = [p, ...picks], on = new Set(items.map(x => x.id));
+  const total = h('b', { class: 'bd-total' }), cta = h('button', { class: 'btn navy', type: 'button' });
+  const paint = () => {
+    const sel = items.filter(x => on.has(x.id)), sum = sel.reduce((t, x) => t + x.price, 0);
+    total.textContent = fmt(sum);
+    cta.replaceChildren(icon('i-cart', 'sm'), sel.length === items.length ? `Agregar los ${sel.length} al carrito` : sel.length ? `Agregar ${sel.length} al carrito` : 'Elige al menos uno');
+    cta.disabled = !sel.length;
+  };
+  cta.addEventListener('click', () => {
+    const sel = items.filter(x => on.has(x.id)); let n = 0;
+    for (const x of sel) if (!qtyOf(x.id)) { setQty(x.id, 1, { silent: true }); n++; }
+    toast(n ? `Agregaste ${n} producto${n === 1 ? '' : 's'} al carrito` : 'Ya estaban en tu carrito', h('button', { on: { click: openCart } }, 'Ver carrito'), 'i-cart');
+  });
+  const row = h('div', { class: 'bd-row' }, items.flatMap((x, i) => [
+    i ? h('span', { class: 'bd-plus', 'aria-hidden': 'true' }, '+') : null,
+    h('label', { class: 'bd-item' },
+      h('input', { type: 'checkbox', checked: true, 'aria-label': `Incluir ${x.name}`, on: { change: e => { e.target.checked ? on.add(x.id) : on.delete(x.id); paint(); } } }),
+      h('span', { class: 'bd-img' }, h('img', { src: small(x.image), alt: '', width: 400, height: 400, loading: 'lazy' })),
+      h('span', { class: 'bd-name' }, i ? x.name : h('span', {}, h('b', {}, 'Este producto: '), x.name)),
+      h('b', { class: 'bd-price' }, fmt(x.price)))]));
+  paint();
+  return h('section', { class: 'section bundle rv', 'aria-label': 'Llévalos juntos' },
+    h('div', { class: 'sec-head' }, h('div', {}, h('span', { class: 'kicker' }, 'Combina y ahorra tiempo'), h('h2', {}, 'Llévalos juntos'))),
+    h('div', { class: 'bd' }, row, h('div', { class: 'bd-sum' }, h('span', { class: 'muted' }, 'Total del combo'), total, cta, h('small', { class: 'muted' }, `Envío gratis desde ${fmt(S.cfg.freeShippingFrom)}`))));
 }
 // Descripción: párrafos y viñetas ("• ...") separados por saltos de línea
 function descBlock(text = '') {
@@ -967,7 +1134,7 @@ function checkout(v) {
   if (!S.cart.length) { coStep = 1; w.append(emptyState('i-cart', 'Tu carrito está vacío', 'Agrega productos para continuar.', h('a', { class: 'btn primary', href: '/', 'data-nav': '' }, 'Descubrir productos'))); return; }
   const data = store.get('customer', {});
   const express = coStep === 2 && coExpress;
-  const sub = subtotal(), ship = shippingFor(sub), total = sub + ship;
+  const { sub, disc, net, ship, total } = totals();
   const steps = h('div', { class: 'steps', 'aria-label': `Paso ${coStep} de 2` },
     h('span', { class: coStep === 1 ? 'on' : 'done' }, h('i', {}, coStep === 1 ? '1' : icon('i-check', 'sm')), 'Datos de envío'), h('hr'),
     h('span', { class: coStep === 2 ? 'on' : '' }, h('i', {}, '2'), 'Revisar y pagar'));
@@ -999,10 +1166,12 @@ function checkout(v) {
     h('summary', {}, h('span', {}, h('h2', { style: 'font-size:1.4rem' }, 'Resumen del pedido'), h('span', { class: 'muted small' }, `${S.cart.reduce((a, i) => a + i.qty, 0)} producto(s)`)), h('span', { style: 'display:grid;justify-items:end' }, h('span', { class: 'price' }, fmt(total)), h('span', { class: 'tog small' }, 'Ver detalle', icon('i-chev-r', 'sm')))),
     S.cart.map(i => { const p = S.byId.get(i.id); return h('div', { class: 'ci-row', style: 'grid-template-columns:56px 1fr auto' }, h('img', { src: small(p.image), alt: '', style: 'width:56px;height:56px' }), h('div', { class: 'small' }, h('b', {}, p.name), h('div', { class: 'muted' }, `Cantidad: ${i.qty}`)), h('b', { class: 'price' }, fmt(p.price * i.qty))); }),
     h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:0' }),
+    couponBox(),
     h('div', { class: 'sum' }, h('span', {}, 'Subtotal'), h('b', { class: 'price' }, fmt(sub))),
+    disc ? h('div', { class: 'sum disc' }, h('span', {}, `Cupón ${S.coupon.code}`), h('b', {}, `−${fmt(disc)}`)) : null,
     h('div', { class: 'sum' }, h('span', {}, 'Envío'), h('b', {}, ship ? fmt(ship) : 'GRATIS')),
     h('div', { class: 'sum total' }, h('span', {}, 'Total'), h('span', { class: 'price' }, fmt(total))),
-    shipProgress(sub),
+    shipProgress(net),
     h('div', { class: 'trust' },
       h('div', { class: 'line' }, icon('i-shield'), h('span', {}, PAY().mp ? 'Pagos en línea procesados por Mercado Pago. No guardamos datos de tu tarjeta.' : 'No pagas nada por adelantado: pagas al recibir.')),
       h('div', { class: 'line' }, icon('i-truck'), h('span', {}, 'Envío a toda Colombia. Te contactamos para confirmar la entrega.')))));
@@ -1044,10 +1213,11 @@ function checkout(v) {
     pay.addEventListener('click', async () => {
       err.hidden = true; pay.disabled = true; pay.replaceChildren(h('span', { class: 'spin' }), method === 'contraentrega' ? 'Confirmando tu pedido…' : 'Conectando con Mercado Pago…');
       try {
-        const r = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: S.cart, customer: store.get('customer', {}), ref: activeRef(), payment_method: method }) });
+        const r = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: S.cart, customer: store.get('customer', {}), ref: activeRef(), payment_method: method, coupon: S.coupon && discountFor(sub) ? S.coupon.code : undefined }) });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || 'No pudimos crear tu pedido.');
+        if (!r.ok) { if (j.coupon === 'invalid') { S.coupon = null; store.set('coupon', null); } throw new Error(j.error || 'No pudimos crear tu pedido.'); }
         saveOrder({ id: j.orderId, code: j.code, total, date: new Date().toISOString(), status: 'pending', stage: method === 'contraentrega' ? 'preparing' : 'awaiting_payment' });
+        if (S.coupon && discountFor(sub)) { S.coupon = null; store.set('coupon', null); }
         if (method === 'contraentrega') { S.cart = []; store.set('cart', []); store.set(`done_${j.orderId}`, true); store.set(`celebrate_${j.orderId}`, true); }
         coStep = 1; location.href = j.url;
       } catch (x) {
@@ -1124,6 +1294,7 @@ function orderView(id, o, reload) {
     o.items.map(i => h('div', { class: 'ci-row', style: 'grid-template-columns:56px 1fr auto' }, i.image ? h('img', { src: small(i.image), alt: '', style: 'width:56px;height:56px' }) : h('span'), h('div', { class: 'small' }, h('b', {}, i.name), h('div', { class: 'muted' }, `Cantidad: ${i.qty}`)), h('b', { class: 'price' }, fmt(i.price * i.qty)))),
     h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:0' }),
     h('div', { class: 'sum' }, h('span', {}, 'Subtotal'), h('b', { class: 'price' }, fmt(o.subtotal))),
+    o.discount ? h('div', { class: 'sum disc' }, h('span', {}, `Cupón ${o.coupon || ''}`), h('b', {}, `−${fmt(o.discount)}`)) : null,
     h('div', { class: 'sum' }, h('span', {}, 'Envío'), h('b', {}, o.shipping ? fmt(o.shipping) : 'GRATIS')),
     h('div', { class: 'sum total' }, h('span', {}, cod && !o.paid_at ? 'Total a pagar al recibir' : 'Total'), h('span', { class: 'price' }, fmt(o.total))),
     h('div', { class: 'muted small' }, `Medio de pago: ${cod ? 'contra entrega (efectivo)' : 'Mercado Pago'}`));
@@ -1134,6 +1305,7 @@ function orderView(id, o, reload) {
   return h('div', { style: 'display:grid;gap:18px' },
     h('div', { class: 'order-hero' }, h('div', { class: `status-ic ${H[1]}` }, icon(H[0])), h('span', { class: 'code' }, icon('i-receipt', 'sm'), `Pedido #${o.code}`), h('h1', {}, H[2]), h('p', {}, H[3]),
       S.cfg.demo && st === 'awaiting_payment' ? h('button', { class: 'btn glass', type: 'button', on: { click: async () => { await fetch(`/api/demo/pay/${encodeURIComponent(id)}`, { method: 'POST' }); reload(); } } }, 'Simular pago aprobado (demo)') : null),
+    st === 'delivered' ? reviewForm(id, o, reload) : null,
     h('div', { class: 'co' }, h('div', { class: 'box rv' }, h('h2', { style: 'font-size:1.3rem' }, 'Seguimiento'), timeline), h('aside', { class: 'rv' }, items)),
     ctas);
 }
@@ -1258,6 +1430,8 @@ async function init() {
   const promo = $('#promoText');
   promo.replaceChildren('Envío ', h('b', {}, 'GRATIS'), h('span', { class: 'promo-long' }, ' en compras'), ` desde ${fmt(S.cfg.freeShippingFrom)}`, h('span', { class: 'promo-long' }, ' a toda Colombia · ', h('a', { href: '/buscar?q=', 'data-nav': '' }, 'Comprar ahora')));
   if (innerWidth < 420) $('#q').placeholder = '¿Qué buscas?';
+  const cup = new URLSearchParams(location.search).get('cupon');
+  if (cup) { applyCoupon(cup); const u = new URL(location.href); u.searchParams.delete('cupon'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
   let showRef = false; try { showRef = sessionStorage.getItem('showRef') === '1'; sessionStorage.removeItem('showRef'); } catch {}
   if (showRef && activeRef()) promo.replaceChildren(h('b', {}, '¡Bienvenido!'), ' Llegaste por la recomendación de un amigo. Envío GRATIS desde ', fmt(S.cfg.freeShippingFrom), '.');
   if (cfg.demo) { $('#promo').classList.add('demo'); promo.replaceChildren(h('b', {}, 'Modo demostración:'), ' los pagos no se procesan.'); }

@@ -37,12 +37,17 @@ const plainDesc = d => String(d || '').replace(/\s*\n\s*•\s*/g, ' · ').replac
 
 // ---------- Catálogo en memoria (se refresca desde la base de datos) ----------
 let allProducts = [], catalog = [], byId = new Map();
+let ratings = new Map(); // product_id -> { avg, count, list }
 async function loadProducts() {
-  const list = await db.products();
+  const [list, revs] = await Promise.all([db.products(), db.listReviews({ status: 'aprobada' }).catch(() => [])]);
   allProducts = list;
   catalog = list.filter(p => p.active);
   byId = new Map(list.map(p => [p.id, p]));
+  const m = new Map();
+  for (const r of revs) { const e = m.get(r.product_id) || { sum: 0, count: 0, list: [] }; e.sum += r.rating; e.count++; if (e.list.length < 30) e.list.push(r); m.set(r.product_id, e); }
+  ratings = new Map([...m].map(([k, e]) => [k, { avg: Math.round(e.sum / e.count * 10) / 10, count: e.count, list: e.list }]));
 }
+const publicReview = r => ({ name: r.name, rating: r.rating, body: r.body || '', reply: r.reply || '', date: r.created_at });
 await loadProducts().catch(e => { console.error('No se pudo cargar el catálogo', e.message); });
 setInterval(() => loadProducts().catch(() => {}), 60_000).unref();
 
@@ -102,7 +107,7 @@ async function applyStock(order, sign) {
 async function markPaid(order, how) {
   if (order.status === 'paid') return order;
   const patch = { status: 'paid', paid_at: nowIso() };
-  if (order.ref_code && COMMISSION_PCT > 0 && order.commission_status === 'none') { patch.commission = money(order.subtotal * COMMISSION_PCT / 100); patch.commission_status = 'pending'; }
+  if (order.ref_code && COMMISSION_PCT > 0 && order.commission_status === 'none') { patch.commission = money((order.subtotal - (order.discount || 0)) * COMMISSION_PCT / 100); patch.commission_status = 'pending'; }
   if (!order.stock_applied) { await applyStock(order, -1); patch.stock_applied = true; }
   const o = await db.updateOrder(order.id, patch);
   await event(order.id, 'paid', how);
@@ -113,8 +118,31 @@ async function cancelOrder(order, reason, refunded = false) {
   if (['pending', 'none'].includes(order.commission_status)) patch.commission_status = order.commission_status === 'pending' ? 'cancelled' : 'none';
   if (order.stock_applied && !['shipped', 'delivered'].includes(order.fulfillment)) { await applyStock(order, 1); patch.stock_applied = false; }
   const o = await db.updateOrder(order.id, patch);
+  if (order.coupon) await db.releaseCoupon(order.coupon).catch(e => console.error('cupón', e.message));
   await event(order.id, refunded ? 'refunded' : 'cancelled', reason);
   return o;
+}
+// ---------- Cupones ----------
+const couponCode = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+const couponLabel = c => c.kind === 'percent' ? `${c.value}% de descuento` : `${cop(c.value)} de descuento`;
+async function evalCoupon(raw, sub) {
+  const code = couponCode(raw);
+  if (!code) return { error: 'Escribe el código del cupón.' };
+  const c = await db.getCoupon(code);
+  if (!c || !c.active) return { error: 'Este cupón no existe o ya no está activo.' };
+  if (c.expires_at && new Date(c.expires_at).getTime() < Date.now()) return { error: 'Este cupón ya venció.' };
+  if (c.max_uses && c.uses >= c.max_uses) return { error: 'Este cupón ya se agotó.' };
+  const minNotMet = sub < (c.min_subtotal || 0);
+  const discount = minNotMet ? 0 : Math.min(sub, c.kind === 'percent' ? money(sub * c.value / 100) : c.value);
+  return { coupon: c, discount, minNotMet };
+}
+function cartItems(list) {
+  const items = [];
+  for (const it of (Array.isArray(list) ? list.slice(0, 40) : [])) {
+    const p = byId.get(str(it.id, 20)), qty = Math.floor(Number(it.qty));
+    if (p && p.active && qty >= 1) items.push({ p, qty });
+  }
+  return items;
 }
 const isOpenForShipping = o => o.fulfillment !== 'cancelled' && !['failed', 'refunded', 'cancelled'].includes(o.status) && (o.status === 'paid' || o.payment_method === 'contraentrega');
 function stage(o) {
@@ -134,7 +162,7 @@ function affiliateStats(a, orders) {
   const paid = mine.filter(o => o.status === 'paid');
   const open = mine.filter(o => stage(o) !== 'cancelled' && o.status !== 'paid');
   const sum = (arr, f) => arr.reduce((s, o) => s + f(o), 0);
-  const est = o => money(o.subtotal * COMMISSION_PCT / 100);
+  const est = o => money((o.subtotal - (o.discount || 0)) * COMMISSION_PCT / 100);
   const months = [];
   const d = new Date();
   for (let i = 5; i >= 0; i--) { const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)); months.push({ key: m.toISOString().slice(0, 7), commission: 0, sales: 0 }); }
@@ -166,6 +194,31 @@ app.get('/api/config', (_req, res) => res.json({
   storeName: STORE_NAME, whatsapp: WHATSAPP, shipping: SHIPPING, freeShippingFrom: FREE_SHIPPING_FROM, commissionPct: COMMISSION_PCT, demo: DEMO,
   payments: { mercadopago: !!MP_TOKEN || DEMO, contraentrega: COD }, legal: LEGAL,
 }));
+app.post('/api/coupon', rateLimit('coupon', 30, 600_000), wrap(async (req, res) => {
+  const b = req.body || {};
+  const sub = cartItems(b.items).reduce((t, i) => t + i.p.price * Math.min(i.qty, 10), 0);
+  const r = await evalCoupon(b.code, sub);
+  if (r.error) return res.status(400).json({ error: r.error });
+  const c = r.coupon;
+  res.json({ code: c.code, kind: c.kind, value: c.value, min: c.min_subtotal || 0, label: couponLabel(c), discount: r.discount,
+    message: r.minNotMet ? `Este cupón aplica en compras desde ${cop(c.min_subtotal)}.` : `${couponLabel(c)} aplicado.` });
+}));
+app.post('/api/orders/:id/reviews', rateLimit('review', 20, 3600_000), wrap(async (req, res) => {
+  const o = isUuid(req.params.id) ? await db.getOrder(req.params.id) : null;
+  if (!o) return res.status(404).json({ error: 'Pedido no encontrado' });
+  if (stage(o) !== 'delivered') return res.status(400).json({ error: 'Podrás opinar cuando recibas tu pedido.' });
+  const ids = new Set(o.items.map(i => i.id)), list = Array.isArray(req.body?.reviews) ? req.body.reviews.slice(0, 20) : [];
+  const n = String(o.customer?.name || 'Cliente').trim().split(/\s+/), name = n[0] + (n[1] ? ` ${n[1][0].toUpperCase()}.` : '');
+  let saved = 0;
+  for (const r of list) {
+    const product_id = str(r.product_id, 20), rating = Math.round(Number(r.rating));
+    if (!ids.has(product_id) || !(rating >= 1 && rating <= 5)) continue;
+    const body = String(r.body ?? '').replace(/[\u0000-\u0008\u000b-\u001f<>]/g, '').trim().slice(0, 1000);
+    if (await db.createReview({ order_id: o.id, product_id, name, rating, body })) saved++;
+  }
+  if (!saved) return res.status(400).json({ error: 'Elige de 1 a 5 estrellas para al menos un producto (o ya habías opinado).' });
+  res.json({ saved });
+}));
 app.post('/api/contact', rateLimit('contact', 5, 3600_000), wrap(async (req, res) => {
   const b = req.body || {};
   const m = { kind: MSG_KINDS[b.kind] ? b.kind : 'peticion', name: str(b.name, 80), email: str(b.email, 120).toLowerCase(), phone: str(b.phone, 20), order_code: str(b.order_code, 20).toUpperCase(), message: String(b.message ?? '').replace(/[\u0000-\u0008\u000b-\u001f<>]/g, '').trim().slice(0, 2000) };
@@ -177,7 +230,12 @@ app.post('/api/contact', rateLimit('contact', 5, 3600_000), wrap(async (req, res
 }));
 app.get('/api/products', (_req, res) => {
   res.set('Cache-Control', 'public, max-age=60');
-  res.json(catalog.map(({ id, name, category, description, price, stock, image }) => ({ id, name, category, description, price, stock, image })));
+  res.json(catalog.map(({ id, name, category, description, price, stock, image }) => { const r = ratings.get(id); return { id, name, category, description, price, stock, image, ...(r ? { rating: r.avg, reviews: r.count } : {}) }; }));
+});
+app.get('/api/products/:id/reviews', (req, res) => {
+  const r = ratings.get(str(req.params.id, 20));
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json(r ? { avg: r.avg, count: r.count, list: r.list.map(publicReview) } : { avg: 0, count: 0, list: [] });
 });
 
 app.post('/api/track', rateLimit('track', 60, 600_000), wrap(async (req, res) => {
@@ -224,23 +282,34 @@ app.post('/api/checkout', rateLimit('checkout', 10, 600_000), wrap(async (req, r
   }
   if (!items.length) return res.status(400).json({ error: 'El carrito está vacío.' });
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const shipping = subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING;
-  const total = subtotal + shipping;
+  let discount = 0, coupon = null;
+  if (b.coupon) {
+    const r = await evalCoupon(b.coupon, subtotal);
+    if (r.error) return res.status(400).json({ error: r.error, coupon: 'invalid' });
+    if (r.minNotMet) return res.status(400).json({ error: `El cupón ${r.coupon.code} aplica en compras desde ${cop(r.coupon.min_subtotal)}.`, coupon: 'min' });
+    if (!(await db.useCoupon(r.coupon.code))) return res.status(400).json({ error: 'Este cupón ya se agotó.', coupon: 'invalid' });
+    discount = r.discount; coupon = r.coupon.code;
+  }
+  const net = subtotal - discount;
+  const shipping = net >= FREE_SHIPPING_FROM ? 0 : SHIPPING;
+  const total = net + shipping;
 
   let ref_code = str(b.ref, 30).toLowerCase() || null;
   if (ref_code) { const a = await db.getAffiliate('code', ref_code); if (!a || a.email === customer.email) ref_code = null; }
 
-  const order = await db.createOrder({ status: 'pending', payment_method: method, ref_code, customer, items, subtotal, shipping, total, stock_applied: method === 'contraentrega' });
+  const order = await db.createOrder({ status: 'pending', payment_method: method, ref_code, customer, items, subtotal, discount, coupon, shipping, total, stock_applied: method === 'contraentrega' });
   if (method === 'contraentrega') { await applyStock(order, -1); await event(order.id, 'created', 'Pedido contra entrega'); }
   else await event(order.id, 'created', 'Pedido en línea (Mercado Pago)');
 
   if (method === 'contraentrega' || !MP_TOKEN) return res.json({ orderId: order.id, code: order.code, url: `${BASE_URL}/pedido/${order.id}` });
 
   const pref = {
-    items: [
-      ...items.map(i => ({ id: i.id, title: i.name, quantity: i.qty, unit_price: i.price, currency_id: 'COP' })),
-      ...(shipping ? [{ id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: shipping, currency_id: 'COP' }] : []),
-    ],
+    items: discount
+      ? [{ id: order.code, title: `Pedido #${order.code} · ${items.reduce((t, i) => t + i.qty, 0)} producto(s) · cupón ${coupon}${shipping ? ' · incluye envío' : ''}`, quantity: 1, unit_price: total, currency_id: 'COP' }]
+      : [
+        ...items.map(i => ({ id: i.id, title: i.name, quantity: i.qty, unit_price: i.price, currency_id: 'COP' })),
+        ...(shipping ? [{ id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: shipping, currency_id: 'COP' }] : []),
+      ],
     payer: { name: customer.name, email: customer.email },
     external_reference: order.id,
     notification_url: `${BASE_URL}/api/mp/webhook`,
@@ -298,7 +367,8 @@ app.get('/api/orders/:id/status', rateLimit('ostatus', 120, 600_000), wrap(async
     carrier: o.carrier, tracking: o.tracking, tracking_url: o.carrier ? CARRIERS[o.carrier] || null : null,
     created_at: o.created_at, paid_at: o.paid_at, packed_at: o.packed_at, shipped_at: o.shipped_at, delivered_at: o.delivered_at, cancelled_at: o.cancelled_at,
     items: o.items.map(i => ({ id: i.id, name: i.name, qty: i.qty, price: i.price, image: byId.get(i.id)?.image || null })),
-    subtotal: o.subtotal, shipping: o.shipping, total: o.total,
+    subtotal: o.subtotal, discount: o.discount || 0, coupon: o.coupon || null, shipping: o.shipping, total: o.total,
+    reviewed: stage(o) === 'delivered' ? (await db.listReviews({ order_id: o.id }).catch(() => [])).map(r => r.product_id) : [],
   });
 }));
 
@@ -323,7 +393,7 @@ app.get('/api/admin/me', (req, res) => res.json({ admin: isAdmin(req), storeName
 
 const dayKey = iso => new Date(new Date(iso).getTime() - 5 * 3600_000).toISOString().slice(0, 10); // hora de Colombia
 app.get('/api/admin/dashboard', adminOnly, wrap(async (_req, res) => {
-  const [orders, affiliates, messages] = await Promise.all([db.listOrders(), db.listAffiliates(), db.listMessages().catch(() => [])]);
+  const [orders, affiliates, messages, pendingReviews] = await Promise.all([db.listOrders(), db.listAffiliates(), db.listMessages().catch(() => []), db.listReviews({ status: 'pendiente' }).catch(() => [])]);
   const paid = orders.filter(o => o.status === 'paid');
   const today = dayKey(nowIso());
   const since = days => { const t = Date.now() - days * 864e5; return paid.filter(o => new Date(o.paid_at || o.created_at).getTime() >= t); };
@@ -343,13 +413,40 @@ app.get('/api/admin/dashboard', adminOnly, wrap(async (_req, res) => {
     codPending: orders.filter(o => o.payment_method === 'contraentrega' && o.status === 'pending' && o.fulfillment !== 'cancelled').length,
     awaitingPayment: orders.filter(o => o.payment_method === 'mercadopago' && o.status === 'pending').length,
     commissionsOwed: orders.filter(o => o.commission_status === 'pending').reduce((s, o) => s + o.commission, 0),
-    affiliates: affiliates.length, messagesNew: messages.filter(m => m.status === 'nuevo').length,
+    affiliates: affiliates.length, messagesNew: messages.filter(m => m.status === 'nuevo').length, reviewsPending: pendingReviews.length,
     series, topProducts: Object.values(top).sort((a, b) => b.qty - a.qty).slice(0, 5).map(t => ({ ...t, image: byId.get(t.id)?.image || null })),
     lowStock: allProducts.filter(p => p.active && p.stock <= 5).sort((a, b) => a.stock - b.stock).slice(0, 8).map(({ id, name, stock, image }) => ({ id, name, stock, image })),
     recent: orders.slice(0, 8).map(o => ({ id: o.id, code: o.code, date: o.created_at, name: o.customer?.name, city: o.customer?.city, total: o.total, stage: stage(o), payment_method: o.payment_method })),
   });
 }));
 const adminOrder = o => ({ ...o, stage: stage(o) });
+app.get('/api/admin/reviews', adminOnly, wrap(async (_req, res) => {
+  const list = await db.listReviews({});
+  res.json(list.map(r => ({ ...r, product_name: byId.get(r.product_id)?.name || r.product_id, product_image: byId.get(r.product_id)?.image || null })));
+}));
+app.post('/api/admin/reviews/:id', adminOnly, wrap(async (req, res) => {
+  if (!isUuid(req.params.id)) return res.status(404).json({ error: 'Reseña no encontrada' });
+  const b = req.body || {}, patch = {};
+  if (b.status !== undefined) { if (!['pendiente', 'aprobada', 'oculta'].includes(b.status)) return res.status(400).json({ error: 'Estado no válido' }); patch.status = b.status; }
+  if (b.reply !== undefined) patch.reply = str(b.reply, 600);
+  const r = await db.updateReview(req.params.id, patch);
+  if (!r) return res.status(404).json({ error: 'Reseña no encontrada' });
+  await loadProducts(); res.json(r);
+}));
+app.get('/api/admin/coupons', adminOnly, wrap(async (_req, res) => res.json(await db.listCoupons())));
+app.post('/api/admin/coupons', adminOnly, wrap(async (req, res) => {
+  const b = req.body || {}, code = couponCode(b.code);
+  if (code.length < 3) return res.status(400).json({ error: 'El código debe tener al menos 3 letras o números.' });
+  const kind = b.kind === 'fixed' ? 'fixed' : 'percent', value = Math.round(Number(b.value));
+  if (kind === 'percent' && !(value >= 1 && value <= 90)) return res.status(400).json({ error: 'El porcentaje debe estar entre 1 y 90.' });
+  if (kind === 'fixed' && !(value >= 1000)) return res.status(400).json({ error: 'El descuento fijo debe ser de al menos $1.000.' });
+  const min = Math.max(0, Math.round(Number(b.min_subtotal) || 0));
+  const max_uses = b.max_uses === '' || b.max_uses == null ? null : Math.max(1, Math.round(Number(b.max_uses)));
+  let expires_at = null;
+  if (b.expires_at) { const d = new Date(`${String(b.expires_at).slice(0, 10)}T23:59:59-05:00`); if (isNaN(d)) return res.status(400).json({ error: 'Fecha de vencimiento no válida.' }); expires_at = d.toISOString(); }
+  const c = await db.upsertCoupon({ code, kind, value, min_subtotal: min, max_uses, expires_at, active: b.active !== false, note: str(b.note, 120) });
+  res.json(c);
+}));
 app.get('/api/admin/messages', adminOnly, wrap(async (_req, res) => res.json(await db.listMessages())));
 app.post('/api/admin/messages/:id', adminOnly, wrap(async (req, res) => {
   if (!isUuid(req.params.id)) return res.status(404).json({ error: 'Mensaje no encontrado' });
@@ -466,7 +563,7 @@ function page(res, { title, description, image, url, product, status = 200, noin
     `<meta property="og:title" content="${esc(title)}">`, `<meta property="og:description" content="${esc(description)}">`, `<meta property="og:url" content="${esc(url)}">`,
     image ? `<meta property="og:image" content="${esc(image)}">\n<meta property="og:image:width" content="600">\n<meta property="og:image:height" content="600">` : '',
     '<meta name="twitter:card" content="summary_large_image">',
-    product ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: product.name, sku: product.id, image, description: plainDesc(product.description), category: product.category, offers: { '@type': 'Offer', priceCurrency: 'COP', price: product.price, availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url } }).replace(/</g, '\\u003c')}</script>` : '',
+    product ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: product.name, sku: product.id, image, description: plainDesc(product.description), category: product.category, offers: { '@type': 'Offer', priceCurrency: 'COP', price: product.price, availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url }, ...(ratings.get(product.id) ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: ratings.get(product.id).avg, reviewCount: ratings.get(product.id).count, bestRating: 5, worstRating: 1 }, review: ratings.get(product.id).list.slice(0, 5).map(r => ({ '@type': 'Review', author: { '@type': 'Person', name: r.name }, reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 }, reviewBody: r.body || undefined, datePublished: String(r.created_at).slice(0, 10) })) } : {}) }).replace(/</g, '\\u003c')}</script>` : '',
   ].filter(Boolean).join('\n');
   res.status(status).set('Cache-Control', 'no-cache').type('html').send(TEMPLATE.replace('__TITLE__', esc(title)).replace('<!--META-->', meta));
 }

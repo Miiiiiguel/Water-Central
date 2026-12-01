@@ -135,6 +135,77 @@ test('contacto (PQRS) y bandeja de mensajes', async () => {
   cookie = '';
 });
 
+test('cupones: validación, descuento, comisión, límite de usos y liberación al cancelar', async () => {
+  const login = await fetch(`${B}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'clave-de-prueba' }) });
+  cookie = login.headers.get('set-cookie').split(';')[0];
+  assert.equal((await j('/api/admin/coupons', { method: 'POST', body: { code: 'x', kind: 'percent', value: 10 } })).status, 400, 'código muy corto');
+  assert.equal((await j('/api/admin/coupons', { method: 'POST', body: { code: 'MALO', kind: 'percent', value: 95 } })).status, 400, 'máximo 90%');
+  const c = await j('/api/admin/coupons', { method: 'POST', body: { code: 'promo10', kind: 'percent', value: 10, min_subtotal: 50000, max_uses: 1 } });
+  assert.equal(c.body.code, 'PROMO10'); assert.equal(c.body.uses, 0);
+  await j('/api/admin/coupons', { method: 'POST', body: { code: 'MENOS5MIL', kind: 'fixed', value: 5000 } });
+  cookie = '';
+  const p = (await j('/api/products')).body.find(x => x.id === 'UCS-0028');
+  const items = [{ id: p.id, qty: 2 }], sub = p.price * 2;
+  assert.equal((await j('/api/coupon', { method: 'POST', body: { code: 'NOEXISTE', items } })).status, 400);
+  const chk = await j('/api/coupon', { method: 'POST', body: { code: 'promo10', items } });
+  assert.equal(chk.body.discount, Math.round(sub * 0.1)); assert.equal(chk.body.kind, 'percent');
+  const few = await j('/api/coupon', { method: 'POST', body: { code: 'PROMO10', items: [{ id: p.id, qty: 1 }] } });
+  assert.equal(few.body.discount, 0, 'no aplica por debajo de la compra mínima');
+  assert.match(few.body.message, /desde/);
+
+  const a = await j('/api/affiliates', { method: 'POST', body: { name: 'Vendedor Cupón', email: 'vcupon@prueba.co', phone: '3107776655' } });
+  const o = await j('/api/checkout', { method: 'POST', body: { items, customer: { ...customer, email: 'cupon@prueba.co' }, ref: a.body.code, payment_method: 'contraentrega', coupon: 'promo10' } });
+  assert.equal(o.status, 200);
+  const st = (await j(`/api/orders/${o.body.orderId}/status`)).body;
+  const disc = Math.round(sub * 0.1), net = sub - disc;
+  assert.equal(st.discount, disc); assert.equal(st.coupon, 'PROMO10');
+  assert.equal(st.shipping, net >= 150000 ? 0 : 12000);
+  assert.equal(st.total, net + st.shipping, 'el total descuenta el cupón');
+  assert.equal((await j('/api/checkout', { method: 'POST', body: { items, customer: { ...customer, email: 'otro2@prueba.co' }, payment_method: 'contraentrega', coupon: 'PROMO10' } })).status, 400, 'cupón agotado (1 uso)');
+
+  const login2 = await fetch(`${B}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'clave-de-prueba' }) });
+  cookie = login2.headers.get('set-cookie').split(';')[0];
+  const act = (action, extra = {}) => j(`/api/admin/orders/${o.body.orderId}/action`, { method: 'POST', body: { action, ...extra } });
+  await act('pack'); await act('ship', { carrier: 'Servientrega', tracking: '999' });
+  const done = await act('deliver');
+  assert.equal(done.body.commission, Math.round(net * 0.1), 'comisión sobre el valor con descuento');
+  assert.equal((await j('/api/admin/coupons')).body.find(x => x.code === 'PROMO10').uses, 1);
+  const o2 = await j('/api/checkout', { method: 'POST', body: { items: [{ id: p.id, qty: 1 }], customer: { ...customer, email: 'fijo@prueba.co' }, payment_method: 'contraentrega', coupon: 'menos5mil' } });
+  assert.equal((await j(`/api/orders/${o2.body.orderId}/status`)).body.discount, 5000);
+  await j(`/api/admin/orders/${o2.body.orderId}/action`, { method: 'POST', body: { action: 'cancel', note: 'prueba' } });
+  assert.equal((await j('/api/admin/coupons')).body.find(x => x.code === 'MENOS5MIL').uses, 0, 'cancelar libera el uso del cupón');
+  cookie = '';
+});
+
+test('reseñas verificadas: solo pedidos entregados, moderación y publicación', async () => {
+  const o = await j('/api/checkout', { method: 'POST', body: { items: [{ id: 'UCS-0005', qty: 1 }, { id: 'UCS-0002', qty: 1 }], customer: { ...customer, name: 'Laura Gómez Ruiz', email: 'resena@prueba.co' }, payment_method: 'contraentrega' } });
+  const id = o.body.orderId;
+  assert.equal((await j(`/api/orders/${id}/reviews`, { method: 'POST', body: { reviews: [{ product_id: 'UCS-0005', rating: 5 }] } })).status, 400, 'no se opina antes de recibir');
+  const login = await fetch(`${B}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'clave-de-prueba' }) });
+  cookie = login.headers.get('set-cookie').split(';')[0];
+  const act = action => j(`/api/admin/orders/${id}/action`, { method: 'POST', body: { action, carrier: 'Servientrega', tracking: '1' } });
+  await act('pack'); await act('ship'); await act('deliver');
+  cookie = '';
+  assert.equal((await j(`/api/orders/${id}/reviews`, { method: 'POST', body: { reviews: [{ product_id: 'UCS-0099', rating: 5 }] } })).status, 400, 'solo productos del pedido');
+  const r = await j(`/api/orders/${id}/reviews`, { method: 'POST', body: { reviews: [{ product_id: 'UCS-0005', rating: 5, body: 'Excelente <b>calidad</b>, llegó rápido' }, { product_id: 'UCS-0002', rating: 9 }] } });
+  assert.equal(r.status, 200); assert.equal(r.body.saved, 1);
+  assert.equal((await j(`/api/orders/${id}/reviews`, { method: 'POST', body: { reviews: [{ product_id: 'UCS-0005', rating: 1 }] } })).status, 400, 'una reseña por producto y pedido');
+  assert.deepEqual((await j(`/api/orders/${id}/status`)).body.reviewed, ['UCS-0005']);
+  assert.equal((await j('/api/products')).body.find(p => p.id === 'UCS-0005').reviews, undefined, 'no se publica sin aprobar');
+  const login2 = await fetch(`${B}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'clave-de-prueba' }) });
+  cookie = login2.headers.get('set-cookie').split(';')[0];
+  assert.equal((await j('/api/admin/dashboard')).body.reviewsPending, 1);
+  const rv = (await j('/api/admin/reviews')).body.find(x => x.product_id === 'UCS-0005');
+  assert.equal(rv.name, 'Laura G.', 'solo nombre e inicial'); assert.ok(!rv.body.includes('<'), 'sin HTML');
+  await j(`/api/admin/reviews/${rv.id}`, { method: 'POST', body: { status: 'aprobada', reply: '¡Gracias, Laura!' } });
+  cookie = '';
+  const p = (await j('/api/products')).body.find(x => x.id === 'UCS-0005');
+  assert.equal(p.rating, 5); assert.equal(p.reviews, 1);
+  const pub = (await j('/api/products/UCS-0005/reviews')).body;
+  assert.equal(pub.list[0].reply, '¡Gracias, Laura!'); assert.ok(!('order_id' in pub.list[0]), 'no expone el pedido');
+  assert.match(await (await fetch(`${B}/p/UCS-0005`)).text(), /"aggregateRating"/, 'datos estructurados con calificación');
+});
+
 test('páginas legales e informativas', async () => {
   for (const [u, t] of [['/terminos', 'Términos y condiciones'], ['/privacidad', 'Política de privacidad'], ['/cambios-y-garantias', 'Cambios, devoluciones y garantías'], ['/envios', 'Envíos y entregas'], ['/contacto', 'Contacto y PQRS'], ['/nosotros', 'Quiénes somos']]) {
     const r = await fetch(B + u); assert.equal(r.status, 200, u);

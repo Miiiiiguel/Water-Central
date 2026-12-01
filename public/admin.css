@@ -173,3 +173,24 @@ textarea.note{width:100%;min-height:80px;padding:10px 12px;border-radius:12px;bo
 .mbox .fl input,.mbox .fl textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-weight:500}
 .mbox .fl textarea{resize:vertical;line-height:1.5}
 @media (prefers-color-scheme:dark){.prow .lnk{color:#9EAEFF}}
+
+/* Cupones */
+.cpl{display:grid;gap:10px}
+.cprow{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:12px;align-items:center}
+@media(max-width:820px){.cprow{grid-template-columns:1fr 1fr}.cp-act{grid-column:1/-1}}
+.cp-code{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cp-code b{font:800 1.05rem/1 var(--font-b,inherit);letter-spacing:.04em}
+.cp-val,.cp-use{display:grid;gap:2px}
+.cp-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.cp-note{grid-column:1/-1;margin:0}
+.mbox .cols2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
+.mbox .fl select{width:100%;min-height:46px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--text);font:inherit}
+@media(max-width:420px){.tabs a{font-size:.64rem}}
+
+/* Reseñas y menú Más */
+.rv-img{width:40px;height:40px;border-radius:10px;object-fit:cover}
+.rv-stars{color:#E8A317;font-size:1.15rem;letter-spacing:2px}
+.more{display:grid;gap:10px}
+.more-i{display:flex;align-items:center;gap:14px;color:var(--text)}
+.more-i>.ico:first-child{width:26px;height:26px;color:var(--brand)}
+.more-i span{display:grid;gap:2px;flex:1}

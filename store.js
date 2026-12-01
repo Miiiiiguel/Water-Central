@@ -38,6 +38,14 @@ const remote = {
   createMessage: m => rpc('message_create', m),
   listMessages: ({ limit } = {}) => rpc('messages', limit ? { limit } : {}),
   updateMessage: (id, patch) => rpc('message_update', { id, ...patch }),
+  getCoupon: code => rpc('coupon_get', { code }),
+  listCoupons: () => rpc('coupons'),
+  upsertCoupon: c => rpc('coupon_upsert', c),
+  useCoupon: code => rpc('coupon_use', { code }),
+  releaseCoupon: code => rpc('coupon_release', { code }),
+  createReview: r => rpc('review_create', r),
+  listReviews: (f = {}) => rpc('reviews', f),
+  updateReview: (id, patch) => rpc('review_update', { id, ...patch }),
 };
 
 // ---------- Local (JSON) ----------
@@ -46,7 +54,7 @@ const SEED = path.join(__dirname, 'data', 'products.json');
 function read() {
   let db;
   try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { db = {}; }
-  db.affiliates ??= []; db.orders ??= []; db.events ??= []; db.messages ??= [];
+  db.affiliates ??= []; db.orders ??= []; db.events ??= []; db.messages ??= []; db.coupons ??= []; db.reviews ??= [];
   if (!db.products) {
     const seed = JSON.parse(fs.readFileSync(SEED, 'utf8'));
     db.products = seed.map((p, i) => ({ active: true, sort: i, cost: null, ...p, updated_at: new Date().toISOString() }));
@@ -76,7 +84,7 @@ const local = {
     const db = read(), id = crypto.randomUUID();
     const row = {
       id, code: id.replace(/-/g, '').slice(0, 8).toUpperCase(), status: 'pending', payment_method: 'mercadopago', fulfillment: 'unfulfilled',
-      commission: 0, commission_status: 'none', stock_applied: false, carrier: null, tracking: null, admin_note: null,
+      commission: 0, commission_status: 'none', stock_applied: false, discount: 0, coupon: null, carrier: null, tracking: null, admin_note: null,
       created_at: now(), updated_at: now(), paid_at: null, packed_at: null, shipped_at: null, delivered_at: null, cancelled_at: null, ...o,
     };
     db.orders.push(row); write(db); return row;
@@ -95,6 +103,32 @@ const local = {
     db.messages.push(row); write(db); return row;
   },
   async listMessages({ limit = 500 } = {}) { return read().messages.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit); },
+  async getCoupon(code) { return read().coupons.find(c => c.code === code) || null; },
+  async listCoupons() { return read().coupons.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)); },
+  async upsertCoupon(c) {
+    const db = read(); let row = db.coupons.find(x => x.code === c.code);
+    if (row) Object.assign(row, c); else { row = { uses: 0, created_at: now(), ...c }; db.coupons.push(row); }
+    write(db); return row;
+  },
+  async useCoupon(code) {
+    const db = read(), c = db.coupons.find(x => x.code === code);
+    if (!c || !c.active || (c.max_uses && c.uses >= c.max_uses)) return null;
+    c.uses++; write(db); return c;
+  },
+  async releaseCoupon(code) { const db = read(), c = db.coupons.find(x => x.code === code); if (c && c.uses > 0) { c.uses--; write(db); } return c || null; },
+  async createReview(r) {
+    const db = read();
+    if (db.reviews.some(x => x.order_id === r.order_id && x.product_id === r.product_id)) return null;
+    const row = { id: crypto.randomUUID(), status: 'pendiente', reply: null, created_at: now(), ...r }; db.reviews.push(row); write(db); return row;
+  },
+  async listReviews({ status, order_id, product_id } = {}) {
+    return read().reviews.filter(r => (!status || r.status === status) && (!order_id || r.order_id === order_id) && (!product_id || r.product_id === product_id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  },
+  async updateReview(id, patch) {
+    const db = read(), r = db.reviews.find(x => x.id === id); if (!r) return null;
+    for (const k of ['status', 'reply']) if (patch[k] !== undefined) r[k] = patch[k];
+    write(db); return r;
+  },
   async updateMessage(id, patch) {
     const db = read(), m = db.messages.find(x => x.id === id); if (!m) return null;
     for (const k of ['status', 'admin_note']) if (patch[k] !== undefined) m[k] = patch[k];

@@ -3,12 +3,16 @@
 Tienda en línea con despacho desde bodega propia, panel de administración tipo Shopify y programa de vendedores (referidos).
 
 ## Qué incluye
+- **Experiencia de compra**: portada con pared de fotos 3D, vista rápida desde cualquier tarjeta, "Llévalos juntos" en la ficha, reseñas verificadas con estrellas y cupones de descuento (también por enlace `/?cupon=CODIGO`).
 - **Tienda** (`/`): catálogo, búsqueda inteligente, carrito, checkout exprés, pago **contra entrega** y/o **Mercado Pago**, seguimiento del pedido con transportadora y guía (`/pedido/:id`), "Mis pedidos", app instalable (PWA).
 - **Administración** (`/admin`, con contraseña):
   - Inicio: ventas de hoy/7/30 días, ticket promedio, pedidos por despachar, contra entrega por cobrar, comisiones por pagar, gráfica de 30 días, más vendidos e inventario bajo.
   - Pedidos: toda venta en línea queda reportada. Flujo **Por despachar → Empacado → Enviado (transportadora + guía) → Entregado**, con impresión de la orden de despacho (indica "COBRAR AL ENTREGAR" en contra entrega), aviso al cliente por WhatsApp, cancelación con devolución de inventario, nota interna e historial.
   - Productos: precio, inventario, visibilidad, nombre y descripción editables; el inventario se descuenta solo con cada venta.
   - Mensajes: bandeja de PQRS con estado (nuevo, en proceso, resuelto), nota interna y respuesta por correo o WhatsApp.
+  - Cupones: porcentaje o valor fijo, compra mínima, usos máximos, vencimiento y enlace para compartir. El descuento aplica a los productos (no al envío) y la comisión del vendedor se calcula sobre el valor con descuento; si el pedido se cancela, el uso del cupón se libera.
+  - Reseñas: solo los clientes con pedido entregado pueden opinar (desde la página de su pedido); se publican al aprobarlas y la tienda puede responder. La calificación se envía a Google como datos estructurados.
+  - Aviso de pedidos nuevos con sonido y notificación del navegador (botón "Avisarme de pedidos nuevos" en Inicio).
   - Vendedores: ventas, conversión, comisiones por pagar/pagadas, registrar pagos y ver el **panel de cada vendedor** tal como lo ve él.
 - **Vendedores** (`/afiliados.html`): registro, link personal, panel con nivel (Bronce/Plata/Oro/Diamante), ganancias por mes, estado de cada venta y productos listos para compartir.
 - **Información legal y PQRS**: Quiénes somos, Envíos, Cambios y garantías (retracto de 5 días hábiles, garantía legal y reversión del pago, Ley 1480 de 2011), Términos y condiciones, Privacidad (Ley 1581 de 2012) y formulario de Contacto/PQRS con número de radicado. Los mensajes llegan a **Administración → Mensajes**.

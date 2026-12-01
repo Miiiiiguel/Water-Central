@@ -85,11 +85,44 @@ create table if not exists shop.messages (
 );
 create index if not exists messages_created_idx on shop.messages (created_at desc);
 
+-- Cupones de descuento (se crean en Administración → Cupones)
+create table if not exists shop.coupons (
+  code text primary key,
+  kind text not null check (kind in ('percent','fixed')),
+  value integer not null check (value > 0),
+  min_subtotal integer not null default 0,
+  max_uses integer,
+  uses integer not null default 0,
+  expires_at timestamptz,
+  active boolean not null default true,
+  note text,
+  created_at timestamptz not null default now()
+);
+alter table shop.orders add column if not exists discount integer not null default 0;
+alter table shop.orders add column if not exists coupon text;
+
+-- Reseñas verificadas: solo de pedidos entregados; se publican al aprobarlas en Administración
+create table if not exists shop.reviews (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references shop.orders(id) on delete cascade,
+  product_id text not null,
+  name text not null,
+  rating integer not null check (rating between 1 and 5),
+  body text,
+  status text not null default 'pendiente' check (status in ('pendiente','aprobada','oculta')),
+  reply text,
+  created_at timestamptz not null default now(),
+  unique (order_id, product_id)
+);
+create index if not exists reviews_product_idx on shop.reviews (product_id, status);
+
 alter table shop.products enable row level security;
 alter table shop.affiliates enable row level security;
 alter table shop.orders enable row level security;
 alter table shop.order_events enable row level security;
 alter table shop.messages enable row level security;
+alter table shop.coupons enable row level security;
+alter table shop.reviews enable row level security;
 alter table shop_private.config enable row level security;
 
 create or replace function public.shop_api(p_secret text, p_action text, p_args jsonb default '{}'::jsonb)
@@ -146,10 +179,11 @@ begin
     return '{}'::jsonb;
   -- ---------- pedidos ----------
   when 'order_create' then
-    insert into shop.orders (status, payment_method, ref_code, customer, items, subtotal, shipping, total, stock_applied)
+    insert into shop.orders (status, payment_method, ref_code, customer, items, subtotal, discount, coupon, shipping, total, stock_applied)
     values (
       coalesce(p_args->>'status', 'pending'), coalesce(p_args->>'payment_method', 'mercadopago'), nullif(p_args->>'ref_code', ''),
-      p_args->'customer', p_args->'items', (p_args->>'subtotal')::int, coalesce((p_args->>'shipping')::int, 0), (p_args->>'total')::int,
+      p_args->'customer', p_args->'items', (p_args->>'subtotal')::int, coalesce((p_args->>'discount')::int, 0), nullif(p_args->>'coupon', ''),
+      coalesce((p_args->>'shipping')::int, 0), (p_args->>'total')::int,
       coalesce((p_args->>'stock_applied')::boolean, false))
     returning id into v_id;
     update shop.orders set code = upper(substr(replace(v_id::text, '-', ''), 1, 8)) where id = v_id returning to_jsonb(orders.*) into v;
@@ -197,6 +231,46 @@ begin
       admin_note = case when p_args ? 'admin_note' then p_args->>'admin_note' else admin_note end,
       updated_at = now()
     where id = (p_args->>'id')::uuid returning to_jsonb(messages.*) into v;
+    return coalesce(v, 'null'::jsonb);
+  -- ---------- cupones ----------
+  when 'coupons' then
+    return coalesce((select jsonb_agg(to_jsonb(c) order by c.created_at desc) from shop.coupons c), '[]'::jsonb);
+  when 'coupon_get' then
+    select to_jsonb(c) into v from shop.coupons c where c.code = p_args->>'code';
+    return coalesce(v, 'null'::jsonb);
+  when 'coupon_upsert' then
+    insert into shop.coupons (code, kind, value, min_subtotal, max_uses, expires_at, active, note)
+    values (p_args->>'code', p_args->>'kind', (p_args->>'value')::int, coalesce((p_args->>'min_subtotal')::int, 0),
+            (p_args->>'max_uses')::int, (p_args->>'expires_at')::timestamptz, coalesce((p_args->>'active')::boolean, true), p_args->>'note')
+    on conflict (code) do update set kind = excluded.kind, value = excluded.value, min_subtotal = excluded.min_subtotal,
+      max_uses = excluded.max_uses, expires_at = excluded.expires_at, active = excluded.active, note = excluded.note
+    returning to_jsonb(coupons.*) into v;
+    return v;
+  when 'coupon_use' then
+    update shop.coupons set uses = uses + 1
+    where code = p_args->>'code' and active and (max_uses is null or uses < max_uses)
+    returning to_jsonb(coupons.*) into v;
+    return coalesce(v, 'null'::jsonb);
+  when 'coupon_release' then
+    update shop.coupons set uses = greatest(0, uses - 1) where code = p_args->>'code' returning to_jsonb(coupons.*) into v;
+    return coalesce(v, 'null'::jsonb);
+  -- ---------- reseñas ----------
+  when 'review_create' then
+    insert into shop.reviews (order_id, product_id, name, rating, body)
+    values ((p_args->>'order_id')::uuid, p_args->>'product_id', p_args->>'name', (p_args->>'rating')::int, nullif(p_args->>'body', ''))
+    on conflict (order_id, product_id) do nothing
+    returning to_jsonb(reviews.*) into v;
+    return coalesce(v, 'null'::jsonb);
+  when 'reviews' then
+    return coalesce((select jsonb_agg(to_jsonb(r) order by r.created_at desc) from shop.reviews r
+      where (p_args->>'status' is null or r.status = p_args->>'status')
+        and (p_args->>'order_id' is null or r.order_id = (p_args->>'order_id')::uuid)
+        and (p_args->>'product_id' is null or r.product_id = p_args->>'product_id')), '[]'::jsonb);
+  when 'review_update' then
+    update shop.reviews set
+      status = coalesce(nullif(p_args->>'status', ''), status),
+      reply = case when p_args ? 'reply' then nullif(p_args->>'reply', '') else reply end
+    where id = (p_args->>'id')::uuid returning to_jsonb(reviews.*) into v;
     return coalesce(v, 'null'::jsonb);
   else
     raise exception 'unknown action %', p_action;

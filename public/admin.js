@@ -69,9 +69,10 @@ function barChart(series) {
   return svg;
 }
 async function viewHome(m) {
-  m.append(pageHead('Hola, bienvenido', 'Así va tu tienda hoy.', h('button', { class: 'btn sm', type: 'button', on: { click: () => route() } }, icon('i-refresh', 'sm'), 'Actualizar')));
+  m.append(pageHead('Hola, bienvenido', 'Así va tu tienda hoy.', notifyButton(), h('button', { class: 'btn sm', type: 'button', on: { click: () => route() } }, icon('i-refresh', 'sm'), 'Actualizar')));
   const d = await api('/api/admin/dashboard');
-  setBadges(d.toShip); setMsgBadge(d.messagesNew || 0);
+  setBadges(d.toShip); setMsgBadge(d.messagesNew || 0); setRvBadge(d.reviewsPending || 0);
+  if (d.reviewsPending) m.append(h('a', { class: 'card2 alert-msg', href: '#/resenas' }, icon('i-star'), h('span', {}, h('b', {}, `${d.reviewsPending} reseña${d.reviewsPending === 1 ? '' : 's'} por revisar`), h('small', { class: 'muted' }, 'Publícalas para que aparezcan en la tienda.')), icon('i-chev-r', 'sm')));
   if (d.messagesNew) m.append(h('a', { class: 'card2 alert-msg', href: '#/mensajes' }, icon('i-msg'), h('span', {}, h('b', {}, `Tienes ${d.messagesNew} mensaje${d.messagesNew === 1 ? '' : 's'} nuevo${d.messagesNew === 1 ? '' : 's'} de clientes`), h('small', { class: 'muted' }, 'Peticiones, quejas, reclamos o garantías por responder.')), icon('i-chev-r', 'sm')));
   m.append(
     h('div', { class: 'kgrid' },
@@ -138,7 +139,7 @@ function slipHTML(o) {
   <div style="margin-top:8px" class="big">${escH(c.address)}</div><div class="big">${escH(c.city)}, ${escH(c.dept)}</div>${c.notes ? `<div style="margin-top:6px">Indicaciones: ${escH(c.notes)}</div>` : ''}</div>
   <table><thead><tr><th>Ref.</th><th>Producto</th><th class="r">Cant.</th><th class="r">Valor</th></tr></thead><tbody>
   ${o.items.map(i => `<tr><td>${escH(i.id)}</td><td>${escH(i.name)}</td><td class="r"><b>${i.qty}</b></td><td class="r">${escH(fmt(i.price * i.qty))}</td></tr>`).join('')}
-  <tr><td></td><td>Envío</td><td></td><td class="r">${o.shipping ? escH(fmt(o.shipping)) : 'Gratis'}</td></tr><tr><td></td><td><b>Total</b></td><td></td><td class="r"><b>${escH(fmt(o.total))}</b></td></tr></tbody></table>
+  ${o.discount ? `<tr><td></td><td>Cupón ${escH(o.coupon || '')}</td><td></td><td class="r">−${escH(fmt(o.discount))}</td></tr>` : ''}<tr><td></td><td>Envío</td><td></td><td class="r">${o.shipping ? escH(fmt(o.shipping)) : 'Gratis'}</td></tr><tr><td></td><td><b>Total</b></td><td></td><td class="r"><b>${escH(fmt(o.total))}</b></td></tr></tbody></table>
   ${o.carrier ? `<p>Transportadora: <b>${escH(o.carrier)}</b>${o.tracking ? ` · Guía: <b>${escH(o.tracking)}</b>` : ''}</p>` : ''}
   <p style="margin-top:24px">Empacado por: ____________________ &nbsp; Fecha: ____________</p></section>`;
 }
@@ -212,7 +213,7 @@ async function viewOrder(m, id) {
         cod && o.status !== 'paid' && o.stage !== 'cancelled' ? h('div', { class: 'cod-box' }, `Contra entrega: el mensajero debe cobrar ${fmt(o.total)} en efectivo.`) : null,
         h('div', { class: 'card2' }, h('h2', {}, 'Productos'),
           o.items.map(i => h('div', { class: 'row-i' }, h('img', { src: `/fotos/${i.id}.webp`, alt: '' }), h('div', {}, h('div', { class: 't' }, i.name), h('div', { class: 's' }, `${i.id} · ${fmt(i.price)} × ${i.qty}`)), h('b', {}, fmt(i.price * i.qty)))),
-          h('dl', { class: 'kv' }, h('dt', {}, 'Subtotal'), h('dd', {}, fmt(o.subtotal)), h('dt', {}, 'Envío'), h('dd', {}, o.shipping ? fmt(o.shipping) : 'Gratis'), h('dt', {}, 'Total'), h('dd', { style: 'font-size:1.2rem' }, fmt(o.total)))),
+          h('dl', { class: 'kv' }, h('dt', {}, 'Subtotal'), h('dd', {}, fmt(o.subtotal)), o.discount ? [h('dt', {}, `Cupón ${o.coupon || ''}`), h('dd', { style: 'color:var(--ok)' }, `−${fmt(o.discount)}`)] : null, h('dt', {}, 'Envío'), h('dd', {}, o.shipping ? fmt(o.shipping) : 'Gratis'), h('dt', {}, 'Total'), h('dd', { style: 'font-size:1.2rem' }, fmt(o.total)))),
         h('div', { class: 'card2' }, h('h2', {}, 'Historial'), h('ul', { class: 'events' }, events.map(e => h('li', {}, h('div', {}, h('b', {}, EV[e.type] || e.type), h('span', {}, `${dt(e.created_at)}${e.detail ? ` · ${e.detail}` : ''}`))))))),
       h('div', {},
         h('div', { class: 'card2' }, h('h2', {}, 'Cliente'),
@@ -298,6 +299,79 @@ async function viewSeller(m, code) {
     h('iframe', { class: 'frame', src: `/afiliados.html?code=${encodeURIComponent(code)}&admin=1`, title: `Panel de ${s.name}` }));
 }
 
+// ---------- Reseñas ----------
+const RV_ST = { pendiente: ['Por revisar', 'preparing'], aprobada: ['Publicada', 'delivered'], oculta: ['Oculta', 'cancelled'] };
+const starTxt = n => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
+function setRvBadge(n) { for (const id of ['nbRv']) { const b = document.getElementById(id); if (b) { b.textContent = n; b.hidden = !n; } } }
+async function viewReviews(m, q) {
+  const list = await api('/api/admin/reviews'), f = q.get('f') || 'pendiente';
+  setRvBadge(list.filter(r => r.status === 'pendiente').length);
+  const F = [['pendiente', 'Por revisar'], ['aprobada', 'Publicadas'], ['oculta', 'Ocultas'], ['all', 'Todas']];
+  m.append(pageHead('Reseñas', 'Opiniones de clientes que recibieron su pedido. Publica las que quieras mostrar en la tienda.'),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Filtrar reseñas' }, F.map(([k, l]) => { const n = k === 'all' ? list.length : list.filter(r => r.status === k).length; return h('button', { type: 'button', 'aria-pressed': String(k === f), on: { click: () => { location.hash = `#/resenas?f=${k}`; } } }, l, n && k === 'pendiente' ? h('span', { class: 'n' }, String(n)) : null); })));
+  const rows = list.filter(r => f === 'all' || r.status === f);
+  if (!rows.length) { m.append(h('div', { class: 'card2' }, h('p', { class: 'empty-s' }, f === 'pendiente' ? 'No hay reseñas por revisar.' : 'No hay reseñas en esta lista.'))); return; }
+  m.append(h('div', { class: 'msgs' }, rows.map(r => {
+    const set = async (patch, ok) => { try { await api(`/api/admin/reviews/${r.id}`, { method: 'POST', body: patch }); toast(ok); route({ silent: true }); } catch (e) { toast(e.message, false); } };
+    const reply = h('textarea', { rows: 2, placeholder: 'Respuesta pública de la tienda (opcional)', 'aria-label': `Respuesta a ${r.name}` }); reply.value = r.reply || '';
+    return h('article', { class: 'card2 msg' },
+      h('div', { class: 'msg-h' }, r.product_image ? h('img', { src: r.product_image.replace('/fotos/', '/fotos/s/'), alt: '', class: 'rv-img' }) : null,
+        h('b', {}, r.product_name), h('span', { class: `st ${RV_ST[r.status]?.[1] || ''}` }, RV_ST[r.status]?.[0] || r.status), h('span', { class: 'muted small' }, dt(r.created_at))),
+      h('div', { class: 'msg-who' }, h('span', { class: 'rv-stars', 'aria-label': `${r.rating} de 5 estrellas` }, starTxt(r.rating)), h('b', {}, r.name)),
+      r.body ? h('p', { class: 'msg-t' }, r.body) : h('p', { class: 'muted small', style: 'margin:0' }, 'Solo dejó la calificación, sin comentario.'),
+      h('div', { class: 'msg-a' }, reply,
+        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+          r.status !== 'aprobada' ? h('button', { class: 'btn sm primary', type: 'button', on: { click: () => set({ status: 'aprobada', reply: reply.value }, 'Reseña publicada') } }, icon('i-check', 'sm'), 'Publicar') : h('button', { class: 'btn sm', type: 'button', on: { click: () => set({ reply: reply.value }, 'Respuesta guardada') } }, 'Guardar respuesta'),
+          r.status !== 'oculta' ? h('button', { class: 'btn sm', type: 'button', on: { click: () => set({ status: 'oculta' }, 'Reseña oculta') } }, icon('i-x', 'sm'), 'Ocultar') : null)));
+  })));
+}
+// ---------- Más (menú en celular) ----------
+function viewMore(m) {
+  m.append(pageHead('Más secciones', 'Todo lo de tu tienda en un solo lugar.'),
+    h('div', { class: 'more' }, [['#/vendedores', 'i-users', 'Vendedores', 'Referidos, comisiones y su panel'], ['#/cupones', 'i-ticket', 'Cupones', 'Descuentos para tus campañas'], ['#/resenas', 'i-star', 'Reseñas', 'Opiniones por publicar'], ['/', 'i-ext', 'Ver tienda', 'Abre la tienda en otra pestaña']]
+      .map(([href, i, t, d]) => h('a', { class: 'card2 more-i', href, target: href === '/' ? '_blank' : null, rel: href === '/' ? 'noopener' : null }, icon(i), h('span', {}, h('b', {}, t), h('small', { class: 'muted' }, d)), icon('i-chev-r', 'sm')))));
+}
+// ---------- Cupones ----------
+async function viewCoupons(m) {
+  const list = await api('/api/admin/coupons');
+  const now = Date.now();
+  const state = c => !c.active ? ['Pausado', 'cancelled'] : c.expires_at && new Date(c.expires_at).getTime() < now ? ['Vencido', 'cancelled'] : c.max_uses && c.uses >= c.max_uses ? ['Agotado', 'cancelled'] : ['Activo', 'delivered'];
+  const label = c => c.kind === 'percent' ? `${c.value}%` : fmt(c.value);
+  const shareLink = code => `${location.origin}/?cupon=${encodeURIComponent(code)}`;
+  const form = (c = {}) => modal(close => {
+    const code = h('input', { name: 'code', required: true, maxlength: 24, value: c.code || '', placeholder: 'Ej. BIENVENIDO10', readonly: !!c.code, style: 'text-transform:uppercase' });
+    const kind = h('select', { name: 'kind' }, h('option', { value: 'percent', selected: c.kind !== 'fixed' }, 'Porcentaje (%)'), h('option', { value: 'fixed', selected: c.kind === 'fixed' }, 'Valor fijo ($)'));
+    const value = h('input', { name: 'value', type: 'number', min: 1, required: true, value: c.value || '' });
+    const min = h('input', { name: 'min_subtotal', type: 'number', min: 0, step: 1000, value: c.min_subtotal || '' , placeholder: '0' });
+    const max = h('input', { name: 'max_uses', type: 'number', min: 1, value: c.max_uses || '', placeholder: 'Ilimitado' });
+    const exp = h('input', { name: 'expires_at', type: 'date', value: c.expires_at ? new Date(c.expires_at).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }) : '' });
+    const note = h('input', { name: 'note', maxlength: 120, value: c.note || '', placeholder: 'Ej. Campaña de Navidad en Instagram' });
+    const act = h('input', { type: 'checkbox', checked: c.active !== false });
+    return h('form', { class: 'mbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': c.code ? `Editar cupón ${c.code}` : 'Nuevo cupón', on: { submit: async e => {
+      e.preventDefault();
+      try { await api('/api/admin/coupons', { method: 'POST', body: { code: code.value, kind: kind.value, value: value.value, min_subtotal: min.value, max_uses: max.value, expires_at: exp.value, note: note.value, active: act.checked } }); toast(c.code ? 'Cupón actualizado' : 'Cupón creado'); close(); route({ silent: true }); }
+      catch (x) { toast(x.message, false); }
+    } } }, h('h2', {}, c.code ? `Cupón ${c.code}` : 'Nuevo cupón'),
+      h('label', { class: 'fl' }, 'Código', code),
+      h('div', { class: 'cols2' }, h('label', { class: 'fl' }, 'Tipo de descuento', kind), h('label', { class: 'fl' }, 'Valor', value)),
+      h('div', { class: 'cols2' }, h('label', { class: 'fl' }, 'Compra mínima ($)', min), h('label', { class: 'fl' }, 'Usos máximos', max)),
+      h('div', { class: 'cols2' }, h('label', { class: 'fl' }, 'Vence (opcional)', exp), h('label', { class: 'fl' }, 'Activo', h('span', { class: 'sw' }, act, h('span')))),
+      h('label', { class: 'fl' }, 'Nota interna', note),
+      h('p', { class: 'muted small', style: 'margin:0' }, 'El descuento se aplica sobre los productos (no sobre el envío). La comisión de los vendedores se calcula sobre el valor con descuento.'),
+      h('div', { class: 'acts' }, h('button', { class: 'btn', type: 'button', on: { click: close } }, 'Cancelar'), h('button', { class: 'btn primary', type: 'submit' }, 'Guardar')));
+  });
+  m.append(pageHead('Cupones', 'Descuentos para tus campañas. Comparte el enlace y el cupón se aplica solo.', h('button', { class: 'btn primary', type: 'button', on: { click: () => form() } }, icon('i-ticket', 'sm'), 'Nuevo cupón')));
+  if (!list.length) { m.append(h('div', { class: 'card2', style: 'text-align:center' }, h('p', { class: 'empty-s' }, 'Aún no tienes cupones. Crea uno, por ejemplo BIENVENIDO10 con 10% de descuento para la primera compra.'), h('button', { class: 'btn primary', type: 'button', on: { click: () => form({ code: '', kind: 'percent', value: 10 }) } }, 'Crear mi primer cupón'))); return; }
+  m.append(h('div', { class: 'cpl' }, list.map(c => { const [st, cls] = state(c); return h('div', { class: 'card2 cprow' },
+    h('div', { class: 'cp-code' }, h('b', {}, c.code), h('span', { class: `st ${cls}` }, st)),
+    h('div', { class: 'cp-val' }, h('b', {}, label(c)), h('span', { class: 'muted small' }, c.min_subtotal ? `desde ${fmt(c.min_subtotal)}` : 'sin compra mínima')),
+    h('div', { class: 'cp-use' }, h('b', {}, `${c.uses}${c.max_uses ? ` / ${c.max_uses}` : ''}`), h('span', { class: 'muted small' }, c.expires_at ? `usos · vence ${new Date(c.expires_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Bogota' })}` : 'usos · sin vencimiento')),
+    h('div', { class: 'cp-act' },
+      h('button', { class: 'btn sm', type: 'button', on: { click: () => navigator.clipboard.writeText(shareLink(c.code)).then(() => toast('Enlace copiado: al abrirlo, el cupón se aplica solo')) } }, icon('i-copy', 'sm'), 'Copiar enlace'),
+      h('button', { class: 'btn sm', type: 'button', on: { click: () => form(c) } }, 'Editar')),
+    c.note ? h('p', { class: 'muted small cp-note' }, c.note) : null); })));
+}
+
 // ---------- Mensajes (PQRS) ----------
 const KIND = { peticion: 'Petición', queja: 'Queja', reclamo: 'Reclamo', sugerencia: 'Sugerencia', garantia: 'Garantía', retracto: 'Retracto', otro: 'Otro' };
 const MSG_ST = { nuevo: ['Nuevo', 'preparing'], en_proceso: ['En proceso', 'packed'], resuelto: ['Resuelto', 'delivered'] };
@@ -333,7 +407,8 @@ function setBadges(n) { pendingShip = n; for (const id of ['nbShip', 'nbShip2'])
 async function route(opts = {}) {
   const m = $('#main'), [path, qs] = (location.hash.slice(1) || '/inicio').split('?'), q = new URLSearchParams(qs || ''), y = scrollY;
   const parts = path.split('/').filter(Boolean), sec = parts[0] || 'inicio';
-  for (const a of $$('[data-r]')) a.dataset.r === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  const tabSec = ['vendedores', 'cupones', 'resenas'].includes(sec) ? 'mas' : sec;
+  for (const a of $$('[data-r]')) (a.dataset.r === sec || (a.closest('.tabs') && a.dataset.r === tabSec)) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   if (!opts.silent) m.replaceChildren(h('div', { class: 'sk', style: 'height:140px;border-radius:18px' }));
   try {
     const frag = h('div', { class: opts.silent ? '' : 'view-enter' });
@@ -343,6 +418,9 @@ async function route(opts = {}) {
     else if (sec === 'vendedores' && parts[1]) await viewSeller(frag, parts[1]);
     else if (sec === 'vendedores') await viewSellers(frag);
     else if (sec === 'mensajes') await viewMessages(frag, q);
+    else if (sec === 'cupones') await viewCoupons(frag);
+    else if (sec === 'resenas') await viewReviews(frag, q);
+    else if (sec === 'mas') viewMore(frag);
     else await viewHome(frag);
     m.replaceChildren(frag);
     if (opts.silent) scrollTo(0, y); else { scrollTo(0, 0); m.focus({ preventScroll: true }); }
@@ -359,9 +437,50 @@ $('#logout').addEventListener('click', async () => { await fetch('/api/admin/log
 async function start() {
   ME = await fetch('/api/admin/me').then(r => r.json());
   if (!ME.admin) return showLogin();
-  $('#login').hidden = true; $('#app').hidden = false; route();
+  $('#login').hidden = true; $('#app').hidden = false; route(); checkNewOrders();
 }
 addEventListener('hashchange', () => { if (!$('#app').hidden) route(); });
+
+// ---------- Aviso de pedidos nuevos ----------
+let lastSeen = null;
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), t = ctx.currentTime;
+    for (const [i, fq] of [[0, 880], [0.16, 1175]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = fq; o.type = 'sine'; g.gain.setValueAtTime(0.0001, t + i); g.gain.exponentialRampToValueAtTime(0.25, t + i + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i + 0.22);
+      o.connect(g).connect(ctx.destination); o.start(t + i); o.stop(t + i + 0.25);
+    }
+  } catch {}
+}
+async function checkNewOrders() {
+  if ($('#app').hidden) return;
+  try {
+    const list = await api('/api/admin/orders');
+    const ids = list.map(o => o.id);
+    if (lastSeen) {
+      const fresh = list.filter(o => !lastSeen.has(o.id));
+      if (fresh.length) {
+        const o = fresh[0], msg = fresh.length === 1 ? `Nuevo pedido #${o.code} · ${fmt(o.total)}` : `${fresh.length} pedidos nuevos`;
+        beep(); toast(msg);
+        if ('Notification' in window && Notification.permission === 'granted') {
+          const n = new Notification('USACARGOS SHOP', { body: `${msg}${o.customer?.city ? ` · ${o.customer.city}` : ''}`, icon: '/icons/icon-192.png', tag: 'pedido-nuevo' });
+          n.onclick = () => { window.focus(); location.hash = `#/pedidos/${o.id}`; n.close(); };
+        }
+        setBadges(list.filter(x => ['preparing', 'packed'].includes(x.stage)).length);
+        if (/^#\/(inicio)?$|^#\/pedidos(\?.*)?$/.test(location.hash || '#/') && !document.activeElement?.matches?.('input,textarea,select')) route({ silent: true });
+      }
+    }
+    lastSeen = new Set(ids);
+  } catch {}
+}
+function notifyButton() {
+  if (!('Notification' in window) || Notification.permission === 'granted') return null;
+  if (Notification.permission === 'denied') return null;
+  return h('button', { class: 'btn sm', type: 'button', on: { click: async e => { const r = await Notification.requestPermission(); if (r === 'granted') { toast('Listo: te avisaremos cuando entre un pedido'); e.currentTarget.remove?.(); } } } }, '🔔 Avisarme de pedidos nuevos');
+}
+setInterval(() => { if (!document.hidden) checkNewOrders(); }, 45_000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewOrders(); });
 setInterval(() => {
   if (document.hidden || $('#app').hidden || !$('#modal').hidden || document.activeElement?.matches?.('input,textarea,select')) return;
   if (/^#\/(inicio)?$|^#\/pedidos(\?.*)?$/.test(location.hash || '#/')) route({ silent: true });
