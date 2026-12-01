@@ -115,6 +115,21 @@ const ORIGENES: Record<string, string[]> = {
   'Pakistán': ['pakistan'],
   Suecia: ['suecia', 'sweden'],
   'Emiratos Árabes Unidos': ['emiratos', 'dubai'],
+  'Reino Unido': ['reino unido', 'inglaterra', 'escocia', 'uk', 'united kingdom'],
+  Irlanda: ['irlanda', 'ireland'],
+  Suiza: ['suiza', 'switzerland'],
+  Dinamarca: ['dinamarca', 'denmark'],
+  'Países Bajos': ['paises bajos', 'holanda', 'netherlands'],
+  'Bélgica': ['belgica', 'belgium'],
+  Austria: ['austria'],
+  Portugal: ['portugal'],
+  'Nueva Zelanda': ['nueva zelanda', 'new zealand'],
+  Australia: ['australia'],
+  Rusia: ['rusia', 'russia'],
+  'Sudáfrica': ['sudafrica', 'south africa'],
+  'Costa de Marfil': ['costa de marfil', 'ivory coast'],
+  Singapur: ['singapur', 'singapore'],
+  Israel: ['israel'],
 };
 
 // Los países de la base de exportaciones: nombrarlos solos no basta para
@@ -268,7 +283,8 @@ export function buscarImportaciones(consulta: string): ResearchResult | null {
   const p = productoDe(consulta, datos);
   if (!p) {
     if (!pideImportaciones(consulta)) return null;
-    const disponibles = datos.productos.map((x) => x.id.replace('electronica', 'electrónica').replace('cosmeticos', 'cosméticos'));
+    const conTilde: Record<string, string> = { electronica: 'electrónica', cosmeticos: 'cosméticos', plasticos: 'plásticos' };
+    const disponibles = datos.productos.map((x) => conTilde[x.id] ?? x.id);
     const otrosPaises = paises.filter((x) => x !== pais);
     return {
       summary: `Por ahora hay importaciones de ${pais} de: ${enLista(disponibles)}. Escribe uno ("calzado de China", "juguetes", "cosméticos de España").${otrosPaises.length ? ` También hay de ${enLista(otrosPaises)} ("calzado en México").` : ''}`,

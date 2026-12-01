@@ -191,7 +191,7 @@ describe('buscar importaciones', () => {
     const todas = cargarTodas();
     expect(todas.map((d) => d.iso)).toEqual(['CO', 'AR', 'CL', 'CR', 'EC', 'MX', 'PA', 'PY', 'PE', 'UY', 'VE']);
     for (const d of todas.slice(1)) {
-      expect(d.productos).toHaveLength(8);
+      expect(d.productos.length).toBeGreaterThanOrEqual(8);
       for (const p of d.productos) {
         expect(p.origenes.length).toBeGreaterThanOrEqual(3);
         expect(p.origenes.some(([o]) => o === d.pais)).toBe(false);
@@ -203,9 +203,12 @@ describe('buscar importaciones', () => {
     }
   });
 
-  it('la base de Colombia trae los 8 productos, sin entidades públicas ni bancos', () => {
+  it('la base de Colombia trae sus 14 productos, sin entidades públicas ni bancos', () => {
     const d = cargarImportaciones()!;
-    expect(d.productos.map((p) => p.id)).toEqual(['calzado', 'ropa', 'juguetes', 'electronica', 'cosmeticos', 'maquinaria', 'autopartes', 'muebles']);
+    expect(d.productos.map((p) => p.id)).toEqual([
+      'calzado', 'ropa', 'juguetes', 'electronica', 'cosmeticos', 'maquinaria', 'autopartes', 'muebles',
+      'alimentos', 'bebidas', 'plasticos', 'acero', 'medicamentos', 'textiles',
+    ]);
     for (const p of d.productos) {
       expect(p.porOrigen.length).toBeGreaterThanOrEqual(3);
       for (const o of p.porOrigen) for (const [n] of [...o.importadores, ...o.proveedores]) expect(n).not.toMatch(/^(BANCO|FUERZA AEREA|EMBAJADA|FONDO ROTATORIO)/);

@@ -44,6 +44,15 @@ PAISES = {
     'COLOMBIA': 'Colombia', 'ARGENTINA': 'Argentina', 'PAKISTAN': 'Pakistán', 'PANAMA': 'Panamá',
     'URUGUAY': 'Uruguay', 'HONG KONG': 'Hong Kong', 'SWEDEN': 'Suecia', 'EL SALVADOR': 'El Salvador',
     'UNITED ARAB EMIRATES': 'Emiratos Árabes Unidos', 'CHILE': 'Chile', 'PARAGUAY': 'Paraguay',
+    'UNITED KINGDOM': 'Reino Unido', 'IRELAND': 'Irlanda', 'SWITZERLAND': 'Suiza', 'DENMARK': 'Dinamarca',
+    'IVORY COAST': 'Costa de Marfil', 'NETHERLANDS': 'Países Bajos', 'BELGIUM': 'Bélgica', 'AUSTRIA': 'Austria',
+    'PORTUGAL': 'Portugal', 'NEW ZEALAND': 'Nueva Zelanda', 'AUSTRALIA': 'Australia', 'RUSSIA': 'Rusia',
+    'UKRAINE': 'Ucrania', 'SOUTH AFRICA': 'Sudáfrica', 'GUATEMALA': 'Guatemala', 'BOLIVIA': 'Bolivia',
+    'COSTA RICA': 'Costa Rica', 'VENEZUELA': 'Venezuela', 'SINGAPORE': 'Singapur', 'ISRAEL': 'Israel',
+    'SWEDEN': 'Suecia', 'FINLAND': 'Finlandia', 'NORWAY': 'Noruega', 'CZECH REPUBLIC': 'República Checa',
+    'HUNGARY': 'Hungría', 'ROMANIA': 'Rumania', 'PHILIPPINES': 'Filipinas', 'SRI LANKA': 'Sri Lanka',
+    'EGYPT': 'Egipto', 'MOROCCO': 'Marruecos', 'NICARAGUA': 'Nicaragua', 'HONDURAS': 'Honduras',
+    'DOMINICAN REPUBLIC': 'República Dominicana', 'CUBA': 'Cuba', 'KOREA': 'Corea del Sur',
 }
 
 # Lo que no es una empresa a la que se le pueda vender: entidades públicas,
@@ -71,7 +80,7 @@ PERSONAS = {
 
 PRODUCTOS = {
     'calzado': ('Calzado', ['64'], 'calzado zapatos zapato tenis zapatillas botas sandalias shoes footwear sneakers'),
-    'ropa': ('Ropa y confecciones', ['61', '62'], 'ropa prendas confecciones camisetas camisas pantalones vestidos jeans textiles clothes clothing apparel'),
+    'ropa': ('Ropa y confecciones', ['61', '62'], 'ropa prendas confecciones camisetas camisas pantalones vestidos jeans clothes clothing apparel'),
     'juguetes': ('Juguetes, juegos y videojuegos', ['9503', '9504', '9505'], 'juguetes juguete juegos videojuegos consolas munecas toys'),
     'electronica': ('Electrónica: celulares, computadores, televisores y audio', ['8517', '8471', '8528', '8518'],
                     'electronica electronicos celulares celular telefonos smartphones computadores computadoras portatiles laptops televisores televisor audifonos parlantes electronics phones'),
@@ -82,6 +91,18 @@ PRODUCTOS = {
     'autopartes': ('Autopartes y llantas', ['8708', '4011', '8409', '8511', '8512'],
                    'autopartes repuestos llantas neumaticos partes carros autos vehiculos tires'),
     'muebles': ('Muebles y colchones', ['9401', '9403', '9404'], 'muebles mueble sillas mesas colchones sofas furniture'),
+    'alimentos': ('Alimentos procesados: dulces, chocolates, galletas, conservas y salsas', ['16', '17', '18', '19', '20', '21'],
+                  'alimentos alimento comida procesados dulces confites chocolates galletas pastas cereales conservas enlatados salsas snacks food'),
+    'bebidas': ('Bebidas alcohólicas: cerveza, vino y licores', ['2203', '2204', '2205', '2206', '2208'],
+                'bebidas bebida gaseosas refrescos cerveza cervezas vino vinos licores licor whisky ron tequila vodka drinks beverages wine beer'),
+    'plasticos': ('Plásticos: resinas, envases, láminas y artículos', ['39'],
+                  'plasticos plastico resinas polietileno polipropileno pvc envases empaques bolsas laminas plastics'),
+    'acero': ('Hierro y acero: láminas, tubos, varillas y estructuras', ['72', '73'],
+              'acero hierro metal metales laminas tubos tuberias varillas perfiles alambre tornillos steel iron'),
+    'medicamentos': ('Medicamentos y vacunas', ['3002', '3003', '3004'],
+                     'medicamentos medicamento medicinas farmacos farmaceuticos vacunas pharma medicines drugs'),
+    'textiles': ('Telas, hilos y fibras textiles', ['50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60'],
+                 'textiles textil telas tela hilos hilados tejidos fibras algodon poliester fabrics yarn'),
 }
 
 
@@ -103,7 +124,9 @@ def limpiar(nombre: str, iso: str) -> str:
     n = n.split(' - ')[0].strip()
     n = re.sub(r'\s+X$', '', n)
     n = re.sub(r'\s+SIN TIPO DE SOCIEDAD$', '', n)
-    n = n.replace('COMPA?IA', 'COMPAÑIA').replace('COMPAIA', 'COMPAÑIA').replace('DISEOS', 'DISEÑOS')
+    n = re.sub(r'^[A-Z&]{3,4}\d{6}[A-Z0-9]{3}\s+', '', n)  # RFC pegado al nombre
+    n = re.sub(r'\s+\d$', '', n)
+    n = n.replace('COMPA&IA', 'COMPAÑIA').replace('COMPA?IA', 'COMPAÑIA').replace('COMPAIA', 'COMPAÑIA').replace('DISEOS', 'DISEÑOS')
     if iso == 'CR':
         # La aduana de Costa Rica corta el nombre a 40 letras ("... SOCIEDAD DE RESPONSAB").
         n = re.sub(r'\s+(SOC\w*|SO)(\s.*)?$', '', n)
@@ -138,6 +161,29 @@ def detalle_por_origen(detalle, iso, pid, origenes):
     return salida
 
 
+def desde_detalle(detalle, iso, pid, pais):
+    """Un producto armado sólo con la consulta origen × empresa (las categorías nuevas)."""
+    imp = next((d for d in detalle if d['pais'] == iso and d['id'] == pid and d['tipo'] == 'imp'), None)
+    if not imp:
+        return None
+    prov = next((d for d in detalle if d['pais'] == iso and d['id'] == pid and d['tipo'] == 'prov'), None)
+    totales = imp.get('totales') or {o: sum(v for _, v in filas) for o, filas in imp['porOrigen'].items()}
+    origenes = [[PAISES.get(o, o.title()), round(v)] for o, v in sorted(totales.items(), key=lambda x: -x[1])
+                if o != 'UNKNOWN' and PAISES.get(o, o.title()) != pais][:5]
+    suma = lambda filas_por_origen: [[n, v] for o, filas in filas_por_origen.items() for n, v in filas]
+    nombre, prefijos, sinonimos = PRODUCTOS[pid]
+    return {
+        'id': pid,
+        'nombre': nombre,
+        'prefijos': prefijos,
+        'sinonimos': sinonimos.split(),
+        'origenes': origenes,
+        'porOrigen': detalle_por_origen(detalle, iso, pid, origenes),
+        'importadores': empresas(suma(imp['porOrigen']), iso, 8),
+        'proveedores': empresas(suma(prov['porOrigen']), iso, 5) if prov else [],
+    }
+
+
 def otros_paises() -> None:
     registros = [json.loads(l) for l in OTROS.read_text(encoding='utf-8').splitlines() if l.strip()]
     detalle = [json.loads(l) for l in DETALLE.read_text(encoding='utf-8').splitlines() if l.strip()] if DETALLE.exists() else []
@@ -146,6 +192,9 @@ def otros_paises() -> None:
         for pid, (nombre, prefijos, sinonimos) in PRODUCTOS.items():
             r = next((x for x in registros if x['pais'] == iso and x['id'] == pid), None)
             if not r:
+                derivado = desde_detalle(detalle, iso, pid, pais)
+                if derivado and len(derivado['importadores']) >= 3:
+                    productos.append(derivado)
                 continue
             origenes = [[PAISES[o], round(v)] for o, v in sorted(r['origenes'], key=lambda x: -x[1])
                         if o != 'UNKNOWN' and PAISES[o] != pais]
@@ -168,8 +217,14 @@ def otros_paises() -> None:
 def main() -> None:
     registros = [json.loads(l) for l in ENTRADA.read_text(encoding='utf-8').splitlines() if l.strip()]
     productos = []
+    detalle = [json.loads(l) for l in DETALLE.read_text(encoding='utf-8').splitlines() if l.strip()] if DETALLE.exists() else []
     for pid, (nombre, prefijos, sinonimos) in PRODUCTOS.items():
-        origenes = next(r['origenes'] for r in registros if r['tipo'] == 'origenes' and r['id'] == pid)
+        origenes = next((r['origenes'] for r in registros if r['tipo'] == 'origenes' and r['id'] == pid), None)
+        if origenes is None:
+            derivado = desde_detalle(detalle, 'CO', pid, 'Colombia')
+            if derivado and len(derivado['importadores']) >= 3:
+                productos.append(derivado)
+            continue
         por_origen = {}
         for r in registros:
             if r['id'] != pid or r['tipo'] not in ('importadores', 'proveedores'):
