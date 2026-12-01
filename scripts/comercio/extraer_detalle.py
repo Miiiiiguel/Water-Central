@@ -1,0 +1,37 @@
+"""Resume una consulta de importaciones "origen × empresa" (todas las filas)
+en una línea de descargas/impo-detalle.jsonl: por cada origen principal,
+las empresas que más traen de ahí.
+
+Uso: python3 scripts/comercio/extraer_detalle.py PAIS PRODUCTO imp|prov ARCHIVO
+"""
+import json
+import sys
+from pathlib import Path
+
+SALIDA = Path(__file__).resolve().parent / 'descargas' / 'impo-detalle.jsonl'
+
+
+def main() -> None:
+    pais, pid, tipo, archivo = sys.argv[1:5]
+    filas = json.loads(Path(archivo).read_text(encoding='utf-8'))['data']['pivotData']['pivotResults']
+    por_origen: dict[str, dict[str, float]] = {}
+    for f in filas:
+        valores = list(f.values())
+        origen, empresa, v = str(valores[1]).strip(), str(valores[3]).strip(), float(f['GrandTotal'] or 0)
+        e = por_origen.setdefault(origen, {})
+        e[empresa] = e.get(empresa, 0) + v
+    orden = sorted(por_origen, key=lambda o: -sum(por_origen[o].values()))[:8]
+    linea = {
+        'pais': pais,
+        'id': pid,
+        'tipo': tipo,
+        'porOrigen': {o: [[n, round(v)] for n, v in sorted(por_origen[o].items(), key=lambda x: -x[1])[:14]] for o in orden},
+    }
+    viejas = [l for l in SALIDA.read_text(encoding='utf-8').splitlines() if l.strip()] if SALIDA.exists() else []
+    viejas = [l for l in viejas if not (json.loads(l)['pais'] == pais and json.loads(l)['id'] == pid and json.loads(l)['tipo'] == tipo)]
+    SALIDA.write_text('\n'.join(viejas + [json.dumps(linea, ensure_ascii=False)]) + '\n', encoding='utf-8')
+    print(pais, pid, tipo, len(filas), 'filas;', ', '.join(f"{o}:{len(por_origen[o])}" for o in orden[:5]))
+
+
+if __name__ == '__main__':
+    main()
