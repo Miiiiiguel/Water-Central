@@ -26,6 +26,35 @@ function h(tag, attrs = {}, ...kids) {
   for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
   return e;
 }
+// ---------- Estadísticas anónimas: se envían agrupadas, sin cookies ni datos personales ----------
+const evQ = [];
+function track(kind, key) { if (key == null || key === '') return; evQ.push([kind, String(key).slice(0, 60)]); if (evQ.length >= 20) flushEv(); }
+function flushEv() {
+  if (!evQ.length) return;
+  const body = JSON.stringify({ ev: evQ.splice(0, 40) });
+  try { if (navigator.sendBeacon?.('/api/e', new Blob([body], { type: 'application/json' }))) return; } catch {}
+  fetch('/api/e', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+}
+setInterval(flushEv, 8000);
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushEv(); });
+addEventListener('pagehide', flushEv);
+function trafficSource() {
+  const u = new URL(location.href), utm = (u.searchParams.get('utm_source') || '').toLowerCase();
+  if (utm) return utm;
+  if (u.searchParams.get('ref')) return 'link de vendedor';
+  let host = ''; try { host = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch {}
+  if (!host || host === location.hostname) return 'directo';
+  const known = [[/google\./, 'google'], [/facebook|fb\./, 'facebook'], [/instagram/, 'instagram'], [/whatsapp|wa\.me/, 'whatsapp'], [/tiktok/, 'tiktok'], [/youtube|youtu\.be/, 'youtube'], [/bing\./, 'bing'], [/t\.co$|twitter|x\.com/, 'x / twitter'], [/mercadolibre/, 'mercado libre']];
+  for (const [re, n] of known) if (re.test(host)) return n;
+  return host;
+}
+function startVisit() {
+  try { if (sessionStorage.getItem('ucs_visit')) return; sessionStorage.setItem('ucs_visit', '1'); } catch { return; }
+  track('visit', matchMedia('(max-width: 820px)').matches ? 'celular' : 'computador');
+  track('src', trafficSource());
+}
+let lastPv = '';
+const pageType = path => path === '/' ? 'inicio' : path.startsWith('/p/') ? 'producto' : path.startsWith('/c/') ? 'categoria' : path === '/buscar' ? 'busqueda' : path === '/checkout' ? 'checkout' : path.startsWith('/pedido') ? 'pedido' : path === '/favoritos' ? 'favoritos' : 'informacion';
 // Fotos: /fotos/ID.webp (900 px) y /fotos/s/ID.webp (400 px)
 const IMG_V = '6'; // sube este número cuando cambien las fotos para que los navegadores no muestren las anteriores
 const big = src => (src && src.startsWith('/fotos/')) ? `${src}?v=${IMG_V}` : src;
@@ -94,6 +123,18 @@ async function applyCoupon(code, { quiet } = {}) {
   return j;
 }
 function clearCoupon() { S.coupon = null; store.set('coupon', null); if ($('#drawer')?.classList.contains('show')) renderCart(); if (location.pathname === '/checkout') render({ keepScroll: true }); }
+// Complementos económicos para sumar en el checkout
+function orderBump() {
+  const inCart = new Set(S.cart.map(i => i.id)), cats = new Set(S.cart.map(i => S.byId.get(i.id)?.category));
+  const pool = S.products.filter(p => !inCart.has(p.id) && maxOf(p) && p.price <= 25000);
+  const pick = [...pool.filter(p => cats.has(p.category)), ...pool].sort((a, b) => (b.best ? 1 : 0) - (a.best ? 1 : 0) || (cats.has(b.category) ? 1 : 0) - (cats.has(a.category) ? 1 : 0) || b.stock - a.stock);
+  const list = [...new Map(pick.map(p => [p.id, p])).values()].slice(0, 3);
+  if (!list.length) return null;
+  return h('div', { class: 'bump' }, h('b', {}, 'Agrégalo a tu pedido'),
+    list.map(p => h('div', { class: 'bump-i' }, h('img', { src: small(p.image), alt: '', width: 48, height: 48, loading: 'lazy' }),
+      h('span', {}, h('span', { class: 'n' }, p.name), h('b', { class: 'price' }, fmt(p.price))),
+      h('button', { class: 'btn sm', type: 'button', 'aria-label': `Agregar ${p.name}`, on: { click: () => { setQty(p.id, 1, { silent: true }); toast(`Agregaste ${p.name}`, null, 'i-cart'); } } }, icon('i-plus', 'sm'), 'Agregar'))));
+}
 function couponBox() {
   const c = S.coupon;
   if (c) {
@@ -251,7 +292,7 @@ function flyToCart(src) {
 }
 function confetti() {
   if (REDUCED) return;
-  const colors = ['#FF5A36', '#FF8552', '#4A63D6', '#3EE09A', '#FFD166', '#FFFFFF'];
+  const colors = ['#FD6301', '#FF8A33', '#0049A2', '#3EE09A', '#FFD166', '#FFFFFF'];
   for (let i = 0; i < 70; i++) {
     const c = h('i', { class: 'confetti' }); c.style.background = colors[i % colors.length];
     c.style.left = `${innerWidth / 2}px`; c.style.top = `${innerHeight * .55}px`; document.body.append(c);
@@ -281,7 +322,7 @@ function setQty(id, q, { silent, src } = {}) {
   if (q === prev) { if (q >= maxOf(p)) toast(`Máximo ${maxOf(p)} unidades por pedido`, null, 'i-package'); return; }
   S.cart = S.cart.filter(i => i.id !== id); if (q) S.cart.push({ id, qty: q });
   store.set('cart', S.cart);
-  if (q > prev) { try { navigator.vibrate?.(12); } catch {} }
+  if (q > prev) { try { navigator.vibrate?.(12); } catch {} if (!prev) track('cart', id); }
   const flew = q > prev && flyToCart(src);
   flew ? setTimeout(() => updateBadges(true), 700) : updateBadges(q > prev);
   for (const el of $$(`[data-add="${id}"]`)) fillAdd(el, p);
@@ -320,6 +361,7 @@ function toggleFav(p) {
 }
 function tags(p) {
   const t = [];
+  if (p.best) t.push(h('span', { class: 'tag best' }, icon('i-star', 'sm'), 'Más vendido'));
   if (p.stock > 0 && p.stock <= 15) t.push(h('span', { class: 'tag hot' }, icon('i-flame', 'sm'), `¡Últimas ${p.stock}!`));
   if (p.price >= S.cfg.freeShippingFrom) t.push(h('span', { class: 'tag ok' }, icon('i-truck', 'sm'), 'Envío gratis'));
   return t;
@@ -701,10 +743,19 @@ function catsPage(v) {
   setTitle('Categorías');
   v.append(h('div', { class: 'wrap' }, crumbs(['Inicio', '/'], ['Categorías']), h('div', { class: 'list-hero' }, h('h1', {}, 'Todas las categorías'), h('p', {}, 'Encuentra justo lo que buscas.')), catTiles()));
 }
-function listing(v, { title, sub, ic, list, crumb, chipsTop, emptyMsg }) {
+// Tipos de producto a partir de la primera palabra del nombre (Lámpara, Joyero, Organizador...)
+const typeKey = p => norm(p.name).split(/\s+/)[0];
+function typesOf(list) {
+  const m = new Map();
+  for (const p of list) { const k = typeKey(p); if (k.length < 3) continue; const e = m.get(k) || { k, label: p.name.split(/\s+/)[0], n: 0 }; e.n++; m.set(k, e); }
+  const t = [...m.values()].filter(e => e.n >= 2).sort((a, b) => b.n - a.n);
+  return t.length >= 2 ? t.slice(0, 12) : [];
+}
+function listing(v, { title, sub, ic, list, crumb, chipsTop, emptyMsg, types }) {
   const sp = new URLSearchParams(location.search);
   const range = sp.get('precio'), envio = sp.get('envio') === '1', orden = sp.get('orden') || 'rel';
-  let r = list.slice();
+  const tipo = sp.get('tipo'), tlist = types ? typesOf(list) : [];
+  let r = tlist.some(t => t.k === tipo) ? list.filter(p => typeKey(p) === tipo) : list.slice();
   const heroPics = list.length >= 3 ? list.slice().sort(byStock).slice(0, 3) : [];
   if (range != null && PRICE_RANGES[range]) { const [a, b] = PRICE_RANGES[range]; r = r.filter(p => p.price >= a && p.price < b); }
   if (envio) r = r.filter(p => p.price >= S.cfg.freeShippingFrom);
@@ -720,7 +771,11 @@ function listing(v, { title, sub, ic, list, crumb, chipsTop, emptyMsg }) {
   const w = h('div', { class: 'wrap' }, crumb,
     h('div', { class: `list-hero${heroPics.length ? ' has-pics' : ''}` }, h('h1', {}, title), h('p', {}, `${r.length} producto${r.length === 1 ? '' : 's'}${sub ? ` · ${sub}` : ''}`),
       heroPics.length ? h('div', { class: 'lh-pics', 'aria-hidden': 'true' }, heroPics.map(p => h('img', { src: small(p.image), alt: '', width: 400, height: 400, decoding: 'async' }))) : ic ? h('span', { class: 'ci', 'aria-hidden': 'true' }, icon(ic)) : null),
-    chipsTop || null, toolbar);
+    chipsTop || null,
+    tlist.length ? h('div', { class: 'types', role: 'group', 'aria-label': 'Tipo de producto' },
+      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!tlist.some(t => t.k === tipo)), on: { click: () => setParam('tipo', null) } }, 'Todos', h('span', { class: 'n' }, String(list.length))),
+      tlist.map(t => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(t.k === tipo), on: { click: () => setParam('tipo', t.k === tipo ? null : t.k) } }, t.label, h('span', { class: 'n' }, String(t.n))))) : null,
+    toolbar);
   if (r.length) w.append(h('div', { class: 'grid' }, r.map((p, i) => card(p, i === 0 ? 'high' : i < 4))));
   else w.append(emptyMsg && !list.length ? emptyMsg : emptyState('i-search', 'Sin resultados con estos filtros', 'Prueba quitando algún filtro.', h('a', { class: 'btn primary', href: location.pathname + (sp.get('q') != null ? `?q=${encodeURIComponent(sp.get('q'))}` : ''), 'data-nav': '' }, 'Quitar filtros')));
   v.append(w);
@@ -728,13 +783,15 @@ function listing(v, { title, sub, ic, list, crumb, chipsTop, emptyMsg }) {
 function categoryPage(v, slug) {
   const c = S.catBySlug.get(slug); if (!c) return notFound(v);
   setTitle(c.name);
-  listing(v, { title: c.name, sub: CAT_META[c.name]?.[2], ic: c.icon, list: S.products.filter(p => p.category === c.name), crumb: crumbs(['Inicio', '/'], [c.name]) });
+  listing(v, { title: c.name, sub: CAT_META[c.name]?.[2], ic: c.icon, list: S.products.filter(p => p.category === c.name), crumb: crumbs(['Inicio', '/'], [c.name]), types: true });
 }
+let lastQ = '';
 function searchPage(v) {
   const q = new URLSearchParams(location.search).get('q') || '';
   $('#q').value = q;
   let list = q.trim() ? search(q) : S.products, fixedFrom = null;
   if (q.trim() && !list.length) { const d = didYouMean(q); if (d && search(d).length) { fixedFrom = q; list = search(d); } }
+  if (q.trim() && location.pathname + location.search !== lastQ) { lastQ = location.pathname + location.search; const t = norm(q).replace(/\s+/g, ' ').trim(); track('q', t); if (!list.length) track('q0', t); }
   setTitle(q ? `Resultados para “${q}”` : 'Todos los productos');
   const cats = [...new Set(list.map(p => p.category))].map(n => S.cats.find(c => c.name === n)).filter(Boolean);
   listing(v, {
@@ -749,6 +806,7 @@ function productPage(v, id) {
   const p = S.byId.get(id); if (!p) return notFound(v);
   setTitle(p.name);
   S.recent = [p.id, ...S.recent.filter(x => x !== p.id)].slice(0, 12); store.set('recent', S.recent);
+  if (location.pathname !== lastPv) track('prod', p.id);
   const c = catOf(p), wa = S.cfg.whatsapp, max = maxOf(p), free = S.cfg.freeShippingFrom;
   const shareUrl = `${location.origin}/p/${p.id}${S.myRef ? `?ref=${S.myRef}` : ''}`;
   const img = h('img', { src: big(p.image), alt: p.name, width: 640, height: 640, fetchpriority: 'high' });
@@ -790,6 +848,7 @@ function productPage(v, id) {
     h('h1', {}, p.name),
     p.reviews ? h('a', { class: 'rating big', href: '#opiniones', on: { click: e => { e.preventDefault(); $('#opiniones')?.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' }); } } }, stars(p.rating), h('b', {}, String(p.rating).replace('.', ',')), h('span', { class: 'muted' }, `${p.reviews} opinion${p.reviews === 1 ? '' : 'es'} verificada${p.reviews === 1 ? '' : 's'}`)) : null,
     h('div', { class: 'price-row' }, h('div', { class: 'price' }, fmt(p.price)), h('span', { class: 'note' }, 'Precio final en COP')),
+    p.sold ? h('div', { class: 'sold' }, icon('i-flame', 'sm'), `${p.sold} vendidos en los últimos 3 meses`) : null,
     p.stock > 0 && p.stock <= 15 ? h('div', { class: 'urgency', role: 'status' }, icon('i-flame', 'sm'), h('span', {}, `¡Solo quedan ${p.stock} unidades!`), h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(8, p.stock / 15 * 100)}%` }))) : null,
     h('ul', { class: 'benefits' }, benefits.map(b => h('li', {}, icon('i-check', 'sm'), b))),
     h('div', { class: 'actions' }, max ? qtyBox : null, addBtn, buyBtn,
@@ -1026,6 +1085,7 @@ function infoContent(key) {
       SEC('Tus derechos', UL(['Conocer, actualizar y rectificar tus datos.', 'Pedir prueba de la autorización que nos diste.', 'Saber qué uso le hemos dado a tus datos.', 'Revocar la autorización o pedir que eliminemos tus datos, cuando no exista un deber legal de conservarlos.', 'Presentar quejas ante la Superintendencia de Industria y Comercio.'])),
       SEC('Cómo ejercerlos', P('Escríbenos desde el ', L_('/contacto', 'formulario de contacto'), ' indicando tu solicitud. Respondemos las consultas en máximo 10 días hábiles y los reclamos en máximo 15 días hábiles; si necesitamos más tiempo te avisaremos, dentro de los plazos de la ley.')),
       SEC('Datos en tu dispositivo', P('Tu carrito, favoritos, pedidos recientes y código de referido se guardan en el almacenamiento de tu propio navegador para que no los pierdas. No usamos cookies de publicidad ni herramientas de rastreo de terceros.')),
+      SEC('Estadísticas anónimas', P('Contamos de forma agregada y anónima las visitas, los productos vistos y las búsquedas para mejorar la tienda. No guardamos tu dirección IP ni datos que te identifiquen. En la tienda mostramos compras recientes solo con la ciudad y el producto, nunca el nombre del comprador.')),
       SEC('Seguridad', P('Protegemos la información con conexiones cifradas y acceso restringido. Solo el personal autorizado de la tienda puede ver los datos de los pedidos.')),
     ];
     default: return [];
@@ -1131,6 +1191,7 @@ function saveOrder(o) {
 function checkout(v) {
   setTitle('Finalizar compra');
   const w = h('div', { class: 'wrap' }, crumbs(['Inicio', '/'], ['Finalizar compra']), h('h1', { class: 'co-title' }, 'Finalizar compra')); v.append(w);
+  try { if (S.cart.length && !sessionStorage.getItem('ucs_co')) { sessionStorage.setItem('ucs_co', '1'); track('co', '1'); } } catch {}
   if (!S.cart.length) { coStep = 1; w.append(emptyState('i-cart', 'Tu carrito está vacío', 'Agrega productos para continuar.', h('a', { class: 'btn primary', href: '/', 'data-nav': '' }, 'Descubrir productos'))); return; }
   const data = store.get('customer', {});
   const express = coStep === 2 && coExpress;
@@ -1166,6 +1227,7 @@ function checkout(v) {
     h('summary', {}, h('span', {}, h('h2', { style: 'font-size:1.4rem' }, 'Resumen del pedido'), h('span', { class: 'muted small' }, `${S.cart.reduce((a, i) => a + i.qty, 0)} producto(s)`)), h('span', { style: 'display:grid;justify-items:end' }, h('span', { class: 'price' }, fmt(total)), h('span', { class: 'tog small' }, 'Ver detalle', icon('i-chev-r', 'sm')))),
     S.cart.map(i => { const p = S.byId.get(i.id); return h('div', { class: 'ci-row', style: 'grid-template-columns:56px 1fr auto' }, h('img', { src: small(p.image), alt: '', style: 'width:56px;height:56px' }), h('div', { class: 'small' }, h('b', {}, p.name), h('div', { class: 'muted' }, `Cantidad: ${i.qty}`)), h('b', { class: 'price' }, fmt(p.price * i.qty))); }),
     h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:0' }),
+    orderBump(),
     couponBox(),
     h('div', { class: 'sum' }, h('span', {}, 'Subtotal'), h('b', { class: 'price' }, fmt(sub))),
     disc ? h('div', { class: 'sum disc' }, h('span', {}, `Cupón ${S.coupon.code}`), h('b', {}, `−${fmt(disc)}`)) : null,
@@ -1309,13 +1371,39 @@ function orderView(id, o, reload) {
     h('div', { class: 'co' }, h('div', { class: 'box rv' }, h('h2', { style: 'font-size:1.3rem' }, 'Seguimiento'), timeline), h('aside', { class: 'rv' }, items)),
     ctas);
 }
+function trackPage(v) {
+  setTitle('Rastrear mi pedido');
+  const code = h('input', { name: 'code', required: true, maxlength: 12, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'Ej. 3F9A12BC', style: 'text-transform:uppercase' });
+  const phone = h('input', { name: 'phone', type: 'tel', inputmode: 'tel', required: true, maxlength: 20, autocomplete: 'tel', placeholder: 'El celular con el que compraste' });
+  const err = h('div', { class: 'form-err', role: 'alert' }), btn = h('button', { class: 'btn primary xl', type: 'submit' }, icon('i-search', 'sm'), 'Buscar mi pedido');
+  const f = h('form', { class: 'box track', novalidate: true, on: { submit: async e => {
+    e.preventDefault(); err.textContent = '';
+    if (code.value.trim().length < 6) { err.textContent = 'Escribe el número de pedido (8 letras y números).'; code.focus(); return; }
+    if (phone.value.replace(/\D/g, '').length < 4) { err.textContent = 'Escribe tu celular.'; phone.focus(); return; }
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/orders/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code.value, phone: phone.value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'No pudimos buscar tu pedido.');
+      saveOrder({ id: j.id, code: j.code, total: j.total, date: j.date, status: j.status, stage: j.stage });
+      navigate(`/pedido/${j.id}`);
+    } catch (x) { err.textContent = x.message; btn.disabled = false; }
+  } } },
+    h('label', { class: 'field' }, h('span', {}, 'Número de pedido'), code, h('small', { class: 'muted' }, 'Lo ves al terminar la compra. Empieza con letras y números, como 3F9A12BC.')),
+    h('label', { class: 'field' }, h('span', {}, 'Celular'), phone),
+    err, btn,
+    h('p', { class: 'muted small', style: 'margin:0' }, '¿No lo encuentras? ', h('a', { href: '/contacto?tipo=peticion', 'data-nav': '' }, 'Escríbenos'), ' y te ayudamos.'));
+  v.append(h('div', { class: 'wrap' }, crumbs(['Inicio', '/'], ['Rastrear mi pedido']),
+    h('div', { class: 'list-hero' }, h('h1', {}, 'Rastrear mi pedido'), h('p', {}, 'Consulta el estado, la transportadora y la guía desde cualquier celular o computador.'), h('span', { class: 'ci', 'aria-hidden': 'true' }, icon('i-truck'))),
+    h('div', { class: 'track-wrap' }, f)));
+}
 function ordersPage(v) {
   setTitle('Mis pedidos');
   const list = store.get('orders', []);
   const w = h('div', { class: 'wrap' }, crumbs(['Inicio', '/'], ['Mis pedidos']),
     h('div', { class: 'list-hero' }, h('h1', {}, 'Mis pedidos'), h('p', {}, 'Los pedidos que hiciste desde este dispositivo.'), h('span', { class: 'ci', 'aria-hidden': 'true' }, icon('i-receipt'))));
   v.append(w);
-  if (!list.length) { w.append(emptyState('i-receipt', 'Aún no tienes pedidos', 'Cuando hagas tu primera compra aparecerá aquí con su estado.', h('a', { class: 'btn primary', href: '/', 'data-nav': '' }, 'Descubrir productos'))); return; }
+  if (!list.length) { w.append(emptyState('i-receipt', 'Aún no tienes pedidos en este dispositivo', '¿Compraste desde otro celular o computador? Búscalo con tu número de pedido.', h('a', { class: 'btn primary', href: '/rastrear', 'data-nav': '' }, icon('i-search', 'sm'), 'Rastrear mi pedido'), h('a', { class: 'btn', href: '/', 'data-nav': '' }, 'Descubrir productos'))); return; }
 
   const box = h('div', { class: 'orders' }); w.append(box);
   const draw = () => box.replaceChildren(...store.get('orders', []).map(o => h('a', { class: 'order-row', href: `/pedido/${o.id}`, 'data-nav': '' },
@@ -1345,6 +1433,7 @@ const ROUTES = [
   [/^\/pedidos$/, v => ordersPage(v), null],
   [/^\/pedido\/([0-9a-f-]{36})$/, (v, m) => orderPage(v, m[1]), null],
   [/^\/(nosotros|contacto|envios|cambios-y-garantias|terminos|privacidad)$/, (v, m) => infoPage(v, m[1]), null],
+  [/^\/rastrear$/, v => trackPage(v), null],
 ];
 let cleanup = [];
 const scrolls = store.get('_s', {});
@@ -1367,6 +1456,7 @@ function render({ restore, keepScroll, vt } = {}) {
   let tab = null;
   for (const [re, fn, t] of ROUTES) { const m = path.match(re); if (m) { fn(v, m); tab = t; break; } }
   if (!v.childNodes.length) notFound(v);
+  if (path !== lastPv) { lastPv = path; track('pv', pageType(path)); }
   if (!vt) { void v.offsetWidth; v.classList.add('view-enter'); }
   for (const a of $$('.bnav [data-tab]')) a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   const cslug = path.startsWith('/c/') ? path.slice(3) : null;
@@ -1415,6 +1505,27 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 function skeleton() {
   $('#view').replaceChildren(h('div', { class: 'wrap section' }, h('div', { class: 'sk', style: 'height:320px;margin-bottom:20px;border-radius:28px' }), h('div', { class: 'grid' }, Array.from({ length: 10 }, () => h('div', { class: 'sk', style: 'aspect-ratio:3/4' })))));
 }
+// "Comprado recientemente": solo con pedidos reales de los últimos 7 días (ciudad y producto, sin datos personales)
+let socialShown = 0;
+function socialProof() {
+  if (REDUCED || store.get('noSocial', false)) return;
+  fetch('/api/social').then(r => r.json()).then(({ recent }) => {
+    const items = (recent || []).map(x => ({ ...x, p: S.byId.get(x.id) })).filter(x => x.p);
+    if (!items.length) return;
+    let k = 0;
+    const ago = d => { const m = Math.max(1, Math.round((Date.now() - new Date(d)) / 60000)); return m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} día${m >= 2880 ? 's' : ''}`; };
+    const show = () => {
+      if (socialShown >= 3 || document.hidden || $('.sp-card') || $('#drawer')?.classList.contains('show') || location.pathname === '/checkout') return;
+      const it = items[k++ % items.length]; socialShown++;
+      const el = h('a', { class: 'sp-card', href: `/p/${it.p.id}`, 'data-nav': '', role: 'status' }, h('img', { src: small(it.p.image), alt: '', width: 56, height: 56 }),
+        h('span', {}, h('small', { class: 'muted' }, `Alguien en ${it.city} compró`), h('b', {}, it.p.name), h('small', { class: 'muted' }, `${ago(it.at)} · compra verificada`)),
+        h('button', { class: 'sp-x', type: 'button', 'aria-label': 'No mostrar más', on: { click: e => { e.preventDefault(); e.stopPropagation(); store.set('noSocial', true); el.classList.add('out'); setTimeout(() => el.parentNode?.removeChild(el), 300); } } }, icon('i-x', 'sm')));
+      document.body.append(el);
+      setTimeout(() => { el.classList.add('out'); setTimeout(() => el.parentNode?.removeChild(el), 400); }, 6500);
+    };
+    setTimeout(show, 9000); const t = setInterval(() => { if (socialShown >= 3) clearInterval(t); else show(); }, 32000);
+  }).catch(() => {});
+}
 async function init() {
   skeleton();
   const [cfg, products] = await Promise.all([fetch('/api/config').then(r => r.json()), fetch('/api/products').then(r => r.json())]);
@@ -1438,6 +1549,8 @@ async function init() {
   S.cart = S.cart.filter(i => S.byId.has(i.id)); updateBadges();
   if (!history.state?.k) history.replaceState({ k: Math.random().toString(36).slice(2) }, '', location.href);
   if (location.pathname === '/checkout') { coExpress = customerReady(); coStep = coExpress ? 2 : 1; }
+  startVisit();
   initSearch(); render({ restore: true });
+  setTimeout(socialProof, 1500);
 }
 init().catch(() => { $('#view').replaceChildren(h('div', { class: 'wrap section' }, emptyState('i-package', 'No pudimos cargar la tienda', 'Revisa tu conexión a internet.', h('button', { class: 'btn primary', on: { click: () => location.reload() } }, 'Reintentar')))); });

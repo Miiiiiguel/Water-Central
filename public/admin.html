@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#130B2E">
+<meta name="theme-color" content="#000000">
 <title>Administración · USACARGOS SHOP</title>
 <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/baloo2.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,7 +15,7 @@
 <body class="adm">
 <main id="login" class="login" hidden>
   <form class="login-card" id="loginForm">
-    <div class="brand" style="color:var(--text)"><span class="mark"><svg class="ico" style="color:#fff"><use href="#i-package"/></svg></span><span class="word"><span><b>USA</b>CARGOS</span><span class="shop" style="background:var(--deep);color:#fff">ADMIN</span></span></div>
+    <div class="brand logo adm-logo"><img src="/brand/logo.webp" srcset="/brand/logo.webp 1x, /brand/logo@2x.webp 2x" alt="USACARGOS Shopping" width="162" height="44"><span class="adm-tag">ADMIN</span></div>
     <h1>Ingresa a tu tienda</h1>
     <label class="field"><span>Contraseña</span><input id="pw" type="password" autocomplete="current-password" required></label>
     <p id="loginErr" class="alert" hidden></p>
@@ -25,10 +25,11 @@
 
 <div id="app" class="shell" hidden>
   <aside class="side">
-    <a class="brand" href="#/inicio"><span class="mark"><svg class="ico" style="color:#fff"><use href="#i-package"/></svg></span><span class="word"><span><b>USA</b>CARGOS</span><span class="shop">ADMIN</span></span></a>
+    <a class="brand logo adm-logo" href="#/inicio" aria-label="USACARGOS Shopping · Administración"><img src="/brand/logo.webp" srcset="/brand/logo.webp 1x, /brand/logo@2x.webp 2x" alt="" width="162" height="44"><span class="adm-tag">ADMIN</span></a>
     <nav id="nav">
       <a href="#/inicio" data-r="inicio"><svg class="ico"><use href="#i-home"/></svg>Inicio</a>
       <a href="#/pedidos" data-r="pedidos"><svg class="ico"><use href="#i-receipt"/></svg>Pedidos<span class="nb" id="nbShip" hidden></span></a>
+      <a href="#/estadisticas" data-r="estadisticas"><svg class="ico"><use href="#i-trend"/></svg>Estadísticas</a>
       <a href="#/productos" data-r="productos"><svg class="ico"><use href="#i-package"/></svg>Productos</a>
       <a href="#/vendedores" data-r="vendedores"><svg class="ico"><use href="#i-users"/></svg>Vendedores</a>
       <a href="#/mensajes" data-r="mensajes"><svg class="ico"><use href="#i-msg"/></svg>Mensajes<span class="nb" id="nbMsg" hidden></span></a>

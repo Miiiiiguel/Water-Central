@@ -116,6 +116,15 @@ create table if not exists shop.reviews (
 );
 create index if not exists reviews_product_idx on shop.reviews (product_id, status);
 
+-- Estadísticas anónimas agregadas por día (sin datos personales)
+create table if not exists shop.stats (
+  day date not null,
+  kind text not null,
+  key text not null,
+  n integer not null default 0,
+  primary key (day, kind, key)
+);
+
 alter table shop.products enable row level security;
 alter table shop.affiliates enable row level security;
 alter table shop.orders enable row level security;
@@ -123,6 +132,7 @@ alter table shop.order_events enable row level security;
 alter table shop.messages enable row level security;
 alter table shop.coupons enable row level security;
 alter table shop.reviews enable row level security;
+alter table shop.stats enable row level security;
 alter table shop_private.config enable row level security;
 
 create or replace function public.shop_api(p_secret text, p_action text, p_args jsonb default '{}'::jsonb)
@@ -190,6 +200,9 @@ begin
     return v;
   when 'order_get' then
     select to_jsonb(o) into v from shop.orders o where o.id = (p_args->>'id')::uuid;
+    return coalesce(v, 'null'::jsonb);
+  when 'order_by_code' then
+    select to_jsonb(o) into v from shop.orders o where o.code = upper(p_args->>'code') order by o.created_at desc limit 1;
     return coalesce(v, 'null'::jsonb);
   when 'order_update' then
     update shop.orders o set
@@ -272,6 +285,15 @@ begin
       reply = case when p_args ? 'reply' then nullif(p_args->>'reply', '') else reply end
     where id = (p_args->>'id')::uuid returning to_jsonb(reviews.*) into v;
     return coalesce(v, 'null'::jsonb);
+  -- ---------- estadísticas ----------
+  when 'stats_add' then
+    insert into shop.stats (day, kind, key, n)
+    select (r->>'day')::date, r->>'kind', r->>'key', (r->>'n')::int from jsonb_array_elements(p_args->'rows') r
+    on conflict (day, kind, key) do update set n = shop.stats.n + excluded.n;
+    return '{}'::jsonb;
+  when 'stats' then
+    return coalesce((select jsonb_agg(jsonb_build_object('day', to_char(s.day, 'YYYY-MM-DD'), 'kind', s.kind, 'key', s.key, 'n', s.n))
+      from shop.stats s where s.day >= (p_args->>'since')::date), '[]'::jsonb);
   else
     raise exception 'unknown action %', p_action;
   end case;

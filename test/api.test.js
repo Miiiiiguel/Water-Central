@@ -23,7 +23,7 @@ const customer = { name: 'Cliente Prueba', email: 'cliente@prueba.co', phone: '3
 before(async () => {
   if (fs.existsSync(DB)) backup = fs.readFileSync(DB);
   fs.rmSync(DB, { force: true });
-  const env = { ...process.env, PORT: String(PORT), NODE_ENV: 'production', BASE_URL: B, ADMIN_PASSWORD: 'clave-de-prueba', SESSION_SECRET: 'x', COD_ENABLED: 'true' };
+  const env = { ...process.env, PORT: String(PORT), NODE_ENV: 'production', BASE_URL: B, ADMIN_PASSWORD: 'clave-de-prueba', SESSION_SECRET: 'x', COD_ENABLED: 'true', RATE_LIMIT_FACTOR: '10' };
   for (const k of ['SUPABASE_URL', 'SUPABASE_KEY', 'SHOP_API_SECRET', 'MP_ACCESS_TOKEN']) delete env[k];
   srv = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: 'ignore' });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(`${B}/healthz`)).ok) return; } catch {} await new Promise(r => setTimeout(r, 100)); }
@@ -204,6 +204,32 @@ test('reseñas verificadas: solo pedidos entregados, moderación y publicación'
   const pub = (await j('/api/products/UCS-0005/reviews')).body;
   assert.equal(pub.list[0].reply, '¡Gracias, Laura!'); assert.ok(!('order_id' in pub.list[0]), 'no expone el pedido');
   assert.match(await (await fetch(`${B}/p/UCS-0005`)).text(), /"aggregateRating"/, 'datos estructurados con calificación');
+});
+
+test('rastrear pedido con número y celular', async () => {
+  const o = await j('/api/checkout', { method: 'POST', body: { items: [{ id: 'UCS-0013', qty: 1 }], customer: { ...customer, phone: '310 555 4321', email: 'rastreo@prueba.co' }, payment_method: 'contraentrega' } });
+  const code = o.body.code;
+  assert.equal((await j('/api/orders/lookup', { method: 'POST', body: { code, phone: '0000' } })).status, 404, 'celular equivocado');
+  assert.equal((await j('/api/orders/lookup', { method: 'POST', body: { code: 'ZZZZZZZZ', phone: '4321' } })).status, 400);
+  const r = await j('/api/orders/lookup', { method: 'POST', body: { code: code.toLowerCase(), phone: '3105554321' } });
+  assert.equal(r.status, 200); assert.equal(r.body.id, o.body.orderId); assert.ok(!('customer' in r.body));
+  assert.equal((await fetch(`${B}/rastrear`)).status, 200);
+});
+
+test('estadísticas anónimas y prueba social', async () => {
+  const send = ev => fetch(`${B}/api/e`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 prueba' }, body: JSON.stringify({ ev }) });
+  assert.equal((await send([['visit', 'celular'], ['src', 'instagram'], ['pv', 'inicio'], ['prod', 'UCS-0028'], ['prod', 'UCS-0028'], ['cart', 'UCS-0028'], ['q', 'lampara'], ['q0', 'drone'], ['co', '1'], ['raro', 'x']])).status, 204);
+  await fetch(`${B}/api/e`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Googlebot/2.1' }, body: JSON.stringify({ ev: [['visit', 'celular']] }) });
+  const login = await fetch(`${B}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'clave-de-prueba' }) });
+  cookie = login.headers.get('set-cookie').split(';')[0];
+  const s = (await j('/api/admin/stats?days=7')).body;
+  cookie = '';
+  assert.equal(s.visits, 1, 'los robots no cuentan'); assert.equal(s.productViews, 2); assert.equal(s.carts, 1); assert.equal(s.checkouts, 1);
+  assert.deepEqual(s.noResults[0], ['drone', 1]); assert.deepEqual(s.sources[0], ['instagram', 1]);
+  assert.equal(s.top.find(p => p.id === 'UCS-0028').views, 2);
+  assert.ok(s.orders >= 1 && s.series.length === 7);
+  const social = (await j('/api/social')).body;
+  assert.ok(social.recent.length >= 1, 'compras recientes reales'); assert.ok(social.recent.every(r => r.city && r.id && !('name' in r)), 'solo ciudad y producto');
 });
 
 test('páginas legales e informativas', async () => {

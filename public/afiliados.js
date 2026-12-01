@@ -65,7 +65,7 @@ function chart(months) {
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'chart'); svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', 'Comisiones de los últimos 6 meses: ' + months.map(m => `${MONTHS[+m.key.slice(5) - 1]} ${fmt(m.commission)}`).join(', '));
-  svg.innerHTML = '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF5A36"/><stop offset="1" stop-color="#FF8552"/></linearGradient></defs>';
+  svg.innerHTML = '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FD6301"/><stop offset="1" stop-color="#FF8A33"/></linearGradient></defs>';
   months.forEach((m, i) => {
     const bh = m.commission ? Math.max(6, m.commission / max * (H - 60)) : 3, x = i * bw + bw * .2, w = bw * .6;
     const r = document.createElementNS(NS, 'rect'); Object.entries({ x, y: H - 26 - bh, width: w, height: bh, rx: 8, fill: m.commission ? 'url(#g)' : 'var(--line)' }).forEach(([k, v]) => r.setAttribute(k, v)); svg.append(r);

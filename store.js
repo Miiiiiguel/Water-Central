@@ -31,6 +31,7 @@ const remote = {
   incClicks: code => rpc('inc_clicks', { code }),
   createOrder: o => rpc('order_create', o),
   getOrder: id => rpc('order_get', { id }),
+  getOrderByCode: code => rpc('order_by_code', { code }),
   updateOrder: (id, patch) => rpc('order_update', { id, patch }),
   listOrders: ({ ref, limit } = {}) => rpc('orders', { ...(ref ? { ref } : {}), ...(limit ? { limit } : {}) }),
   addEvent: (order_id, type, detail = '') => rpc('event_add', { order_id, type, detail }),
@@ -44,6 +45,8 @@ const remote = {
   useCoupon: code => rpc('coupon_use', { code }),
   releaseCoupon: code => rpc('coupon_release', { code }),
   createReview: r => rpc('review_create', r),
+  statsAdd: rows => rpc('stats_add', { rows }),
+  listStats: since => rpc('stats', { since }),
   listReviews: (f = {}) => rpc('reviews', f),
   updateReview: (id, patch) => rpc('review_update', { id, ...patch }),
 };
@@ -54,7 +57,7 @@ const SEED = path.join(__dirname, 'data', 'products.json');
 function read() {
   let db;
   try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { db = {}; }
-  db.affiliates ??= []; db.orders ??= []; db.events ??= []; db.messages ??= []; db.coupons ??= []; db.reviews ??= [];
+  db.affiliates ??= []; db.orders ??= []; db.events ??= []; db.messages ??= []; db.coupons ??= []; db.reviews ??= []; db.stats ??= [];
   if (!db.products) {
     const seed = JSON.parse(fs.readFileSync(SEED, 'utf8'));
     db.products = seed.map((p, i) => ({ active: true, sort: i, cost: null, ...p, updated_at: new Date().toISOString() }));
@@ -90,6 +93,7 @@ const local = {
     db.orders.push(row); write(db); return row;
   },
   async getOrder(id) { return read().orders.find(o => o.id === id) || null; },
+  async getOrderByCode(code) { return read().orders.find(o => o.code === code) || null; },
   async updateOrder(id, patch) { const db = read(), o = db.orders.find(x => x.id === id); if (!o) return null; Object.assign(o, patch, { updated_at: now() }); write(db); return o; },
   async listOrders({ ref, limit = 2000 } = {}) {
     let r = read().orders; if (ref) r = r.filter(o => o.ref_code === ref);
@@ -116,6 +120,12 @@ const local = {
     c.uses++; write(db); return c;
   },
   async releaseCoupon(code) { const db = read(), c = db.coupons.find(x => x.code === code); if (c && c.uses > 0) { c.uses--; write(db); } return c || null; },
+  async statsAdd(rows) {
+    const db = read();
+    for (const r of rows) { const e = db.stats.find(x => x.day === r.day && x.kind === r.kind && x.key === r.key); if (e) e.n += r.n; else db.stats.push({ ...r }); }
+    write(db); return {};
+  },
+  async listStats(since) { return read().stats.filter(r => r.day >= since); },
   async createReview(r) {
     const db = read();
     if (db.reviews.some(x => x.order_id === r.order_id && x.product_id === r.product_id)) return null;

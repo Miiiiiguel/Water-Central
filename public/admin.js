@@ -57,7 +57,7 @@ function barChart(series) {
   const W = 720, H = 220, pad = 24, max = Math.max(1, ...series.map(s => s.total)), bw = (W - pad * 2) / series.length;
   const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'chart'); svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', `Ventas de los últimos 30 días. Total ${fmt(series.reduce((s, x) => s + x.total, 0))}`);
-  svg.innerHTML = '<defs><linearGradient id="gbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF5A36"/><stop offset="1" stop-color="#FF8552"/></linearGradient></defs>';
+  svg.innerHTML = '<defs><linearGradient id="gbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FD6301"/><stop offset="1" stop-color="#FF8A33"/></linearGradient></defs>';
   series.forEach((s, i) => {
     const bh = s.total ? Math.max(4, (s.total / max) * (H - 50)) : 2;
     const r = document.createElementNS(SVGNS, 'rect');
@@ -299,6 +299,56 @@ async function viewSeller(m, code) {
     h('iframe', { class: 'frame', src: `/afiliados.html?code=${encodeURIComponent(code)}&admin=1`, title: `Panel de ${s.name}` }));
 }
 
+// ---------- Estadísticas ----------
+function visitsChart(series) {
+  const W = 720, H = 220, pad = 24, max = Math.max(1, ...series.map(s => s.visits)), bw = (W - pad * 2) / series.length;
+  const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'chart'); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `Visitas por día: ${series.reduce((t, x) => t + x.visits, 0)} en total y ${series.reduce((t, x) => t + x.orders, 0)} pedidos`);
+  svg.innerHTML = '<defs><linearGradient id="gvis" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0049A2"/><stop offset="1" stop-color="#7B8CF0"/></linearGradient></defs>';
+  const step = Math.max(1, Math.round(series.length / 6));
+  series.forEach((s, i) => {
+    const bh = s.visits ? Math.max(4, (s.visits / max) * (H - 60)) : 2;
+    const r = document.createElementNS(SVGNS, 'rect');
+    Object.entries({ x: pad + i * bw + 2, y: H - 24 - bh, width: Math.max(2, bw - 4), height: bh, rx: 4, fill: s.visits ? 'url(#gvis)' : 'var(--line)' }).forEach(([k, v]) => r.setAttribute(k, v));
+    const t = document.createElementNS(SVGNS, 'title'); t.textContent = `${s.day}: ${s.visits} visitas · ${s.orders} pedido(s)`; r.append(t); svg.append(r);
+    if (s.orders) { const c = document.createElementNS(SVGNS, 'circle'); Object.entries({ cx: pad + i * bw + bw / 2, cy: H - 30 - bh, r: 6, fill: '#FD6301', stroke: '#fff', 'stroke-width': 2 }).forEach(([k, v]) => c.setAttribute(k, v)); svg.append(c); }
+    if (i % step === 0 || i === series.length - 1) { const tx = document.createElementNS(SVGNS, 'text'); tx.setAttribute('x', pad + i * bw + bw / 2); tx.setAttribute('y', H - 6); tx.setAttribute('text-anchor', 'middle'); tx.textContent = s.day.slice(8, 10) + '/' + s.day.slice(5, 7); svg.append(tx); }
+  });
+  return svg;
+}
+const SRC_NAMES = { whatsapp: 'WhatsApp', tiktok: 'TikTok', youtube: 'YouTube', 'x / twitter': 'X / Twitter', 'mercado libre': 'Mercado Libre' };
+const srcName = t => SRC_NAMES[t] || (t ? t[0].toUpperCase() + t.slice(1) : t);
+async function viewStats(m, q) {
+  const days = [7, 30, 90].includes(Number(q.get('d'))) ? Number(q.get('d')) : 30;
+  const d = await api(`/api/admin/stats?days=${days}`);
+  const pct = (a, b) => b ? `${Math.round(a / b * 100)}%` : '—';
+  m.append(pageHead('Estadísticas', 'Cómo llegan, qué miran y qué compran tus clientes. Anónimas: sin cookies ni datos personales.'),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Periodo' }, [[7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [90, 'Últimos 90 días']].map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(k === days), on: { click: () => { location.hash = `#/estadisticas?d=${k}`; } } }, l))),
+    h('div', { class: 'kgrid' },
+      h('div', { class: 'kc navy' }, h('span', { class: 'lbl' }, icon('i-users'), 'Visitas'), h('b', {}, d.visits.toLocaleString('es-CO')), h('small', {}, `${d.pageviews.toLocaleString('es-CO')} páginas vistas`)),
+      h('div', { class: 'kc' }, h('span', { class: 'lbl' }, icon('i-package'), 'Productos vistos'), h('b', {}, d.productViews.toLocaleString('es-CO'))),
+      h('div', { class: 'kc' }, h('span', { class: 'lbl' }, icon('i-receipt'), 'Pedidos'), h('b', {}, String(d.orders)), h('small', {}, fmt(d.revenue))),
+      h('div', { class: 'kc hot' }, h('span', { class: 'lbl' }, icon('i-trend'), 'Conversión'), h('b', {}, `${String(d.conversion).replace('.', ',')}%`), h('small', {}, 'pedidos por cada 100 visitas'))));
+  if (!d.visits && !d.orders) { m.append(h('div', { class: 'card2', style: 'margin-top:16px' }, h('p', { class: 'empty-s' }, 'Aún no hay datos en este periodo. Las visitas se empiezan a contar desde ahora; vuelve en unas horas.'))); }
+  const steps = [['Visitas', d.visits], ['Vieron un producto', Math.min(d.visits, d.productViews)], ['Agregaron al carrito', d.carts], ['Iniciaron el pago', d.checkouts], ['Hicieron el pedido', d.orders]];
+  const top = Math.max(1, steps[0][1]);
+  m.append(h('div', { class: 'cols2' },
+    h('div', { class: 'card2' }, h('h2', {}, 'Visitas y pedidos por día'), visitsChart(d.series), h('p', { class: 'muted small', style: 'margin:6px 0 0' }, 'Barras: visitas. Puntos: días con pedidos.')),
+    h('div', { class: 'card2' }, h('h2', {}, 'Embudo de compra'), h('div', { class: 'funnel' }, steps.map(([l, n], i) => h('div', { class: 'fn-row' },
+      h('div', { class: 'fn-l' }, h('span', {}, l), h('b', {}, n.toLocaleString('es-CO'))),
+      h('div', { class: 'fn-bar' }, h('i', { style: `width:${Math.max(2, n / top * 100)}%` })),
+      i ? h('small', { class: 'muted' }, `${pct(n, steps[i - 1][1])} del paso anterior`) : null))))));
+  const table = (title, rows, empty, cols) => h('div', { class: 'card2' }, h('h2', {}, title), rows.length ? h('div', { class: 'stl' }, rows.map(r => h('div', { class: 'st-row' }, ...cols(r)))) : h('p', { class: 'empty-s' }, empty));
+  m.append(h('div', { class: 'cols2' },
+    table('Productos más vistos', d.top, 'Aún no hay vistas de productos.', p => [p.image ? h('img', { src: p.image.replace('/fotos/', '/fotos/s/'), alt: '' }) : h('span'), h('span', { class: 't' }, p.name), h('span', { class: 'nums' }, h('b', {}, `${p.views}`), ' vistas · ', h('b', {}, `${p.carts}`), ' al carrito · ', h('b', {}, `${p.sold}`), ' vendidos')]),
+    h('div', { style: 'display:grid;gap:16px;align-content:start' },
+      table('Lo que buscan y no encuentran', d.noResults, 'Todas las búsquedas encontraron productos.', ([t, n]) => [h('span', { class: 't' }, `“${t}”`), h('b', {}, String(n))]),
+      table('Búsquedas más frecuentes', d.searches, 'Aún no hay búsquedas.', ([t, n]) => [h('span', { class: 't' }, `“${t}”`), h('b', {}, String(n))]))));
+  m.append(h('div', { class: 'cols2' },
+    table('De dónde llegan', d.sources, 'Aún no hay datos.', ([t, n]) => [h('span', { class: 't' }, srcName(t)), h('b', {}, `${n} · ${pct(n, d.visits)}`)]),
+    table('Dispositivos', d.devices, 'Aún no hay datos.', ([t, n]) => [h('span', { class: 't' }, srcName(t)), h('b', {}, `${n} · ${pct(n, d.visits)}`)])));
+  if (d.noResults.length) m.append(h('p', { class: 'muted small' }, 'Consejo: “Lo que buscan y no encuentran” son productos que la gente quiere y aún no tienes, o que buscan con otro nombre. Puedes pedírselos al proveedor o agregar esa palabra a la descripción.'));
+}
 // ---------- Reseñas ----------
 const RV_ST = { pendiente: ['Por revisar', 'preparing'], aprobada: ['Publicada', 'delivered'], oculta: ['Oculta', 'cancelled'] };
 const starTxt = n => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
@@ -328,7 +378,7 @@ async function viewReviews(m, q) {
 // ---------- Más (menú en celular) ----------
 function viewMore(m) {
   m.append(pageHead('Más secciones', 'Todo lo de tu tienda en un solo lugar.'),
-    h('div', { class: 'more' }, [['#/vendedores', 'i-users', 'Vendedores', 'Referidos, comisiones y su panel'], ['#/cupones', 'i-ticket', 'Cupones', 'Descuentos para tus campañas'], ['#/resenas', 'i-star', 'Reseñas', 'Opiniones por publicar'], ['/', 'i-ext', 'Ver tienda', 'Abre la tienda en otra pestaña']]
+    h('div', { class: 'more' }, [['#/estadisticas', 'i-trend', 'Estadísticas', 'Visitas, embudo y búsquedas'], ['#/vendedores', 'i-users', 'Vendedores', 'Referidos, comisiones y su panel'], ['#/cupones', 'i-ticket', 'Cupones', 'Descuentos para tus campañas'], ['#/resenas', 'i-star', 'Reseñas', 'Opiniones por publicar'], ['/', 'i-ext', 'Ver tienda', 'Abre la tienda en otra pestaña']]
       .map(([href, i, t, d]) => h('a', { class: 'card2 more-i', href, target: href === '/' ? '_blank' : null, rel: href === '/' ? 'noopener' : null }, icon(i), h('span', {}, h('b', {}, t), h('small', { class: 'muted' }, d)), icon('i-chev-r', 'sm')))));
 }
 // ---------- Cupones ----------
@@ -407,7 +457,7 @@ function setBadges(n) { pendingShip = n; for (const id of ['nbShip', 'nbShip2'])
 async function route(opts = {}) {
   const m = $('#main'), [path, qs] = (location.hash.slice(1) || '/inicio').split('?'), q = new URLSearchParams(qs || ''), y = scrollY;
   const parts = path.split('/').filter(Boolean), sec = parts[0] || 'inicio';
-  const tabSec = ['vendedores', 'cupones', 'resenas'].includes(sec) ? 'mas' : sec;
+  const tabSec = ['vendedores', 'cupones', 'resenas', 'estadisticas'].includes(sec) ? 'mas' : sec;
   for (const a of $$('[data-r]')) (a.dataset.r === sec || (a.closest('.tabs') && a.dataset.r === tabSec)) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   if (!opts.silent) m.replaceChildren(h('div', { class: 'sk', style: 'height:140px;border-radius:18px' }));
   try {
@@ -420,6 +470,7 @@ async function route(opts = {}) {
     else if (sec === 'mensajes') await viewMessages(frag, q);
     else if (sec === 'cupones') await viewCoupons(frag);
     else if (sec === 'resenas') await viewReviews(frag, q);
+    else if (sec === 'estadisticas') await viewStats(frag, q);
     else if (sec === 'mas') viewMore(frag);
     else await viewHome(frag);
     m.replaceChildren(frag);

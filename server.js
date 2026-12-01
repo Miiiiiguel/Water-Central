@@ -38,14 +38,23 @@ const plainDesc = d => String(d || '').replace(/\s*\n\s*•\s*/g, ' · ').replac
 // ---------- Catálogo en memoria (se refresca desde la base de datos) ----------
 let allProducts = [], catalog = [], byId = new Map();
 let ratings = new Map(); // product_id -> { avg, count, list }
+let sales = { sold: new Map(), best: new Set(), recent: [] }; // prueba social calculada con pedidos reales
 async function loadProducts() {
-  const [list, revs] = await Promise.all([db.products(), db.listReviews({ status: 'aprobada' }).catch(() => [])]);
+  const [list, revs, ords] = await Promise.all([db.products(), db.listReviews({ status: 'aprobada' }).catch(() => []), db.listOrders({ limit: 600 }).catch(() => [])]);
   allProducts = list;
   catalog = list.filter(p => p.active);
   byId = new Map(list.map(p => [p.id, p]));
   const m = new Map();
   for (const r of revs) { const e = m.get(r.product_id) || { sum: 0, count: 0, list: [] }; e.sum += r.rating; e.count++; if (e.list.length < 30) e.list.push(r); m.set(r.product_id, e); }
   ratings = new Map([...m].map(([k, e]) => [k, { avg: Math.round(e.sum / e.count * 10) / 10, count: e.count, list: e.list }]));
+  const live = ords.filter(o => !['cancelled', 'failed'].includes(stage(o)) && (o.status === 'paid' || o.payment_method === 'contraentrega'));
+  const sold = new Map(), since = Date.now() - 90 * 864e5;
+  for (const o of live) if (new Date(o.created_at).getTime() >= since) for (const i of o.items || []) sold.set(i.id, (sold.get(i.id) || 0) + i.qty);
+  const best = new Set([...sold].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id]) => id));
+  const week = Date.now() - 7 * 864e5;
+  const recent = live.filter(o => new Date(o.created_at).getTime() >= week && o.customer?.city).slice(0, 12)
+    .map(o => { const i = (o.items || []).find(x => byId.get(x.id)?.active); return i ? { city: str(o.customer.city, 40), id: i.id, at: o.created_at } : null; }).filter(Boolean);
+  sales = { sold, best, recent };
 }
 const publicReview = r => ({ name: r.name, rating: r.rating, body: r.body || '', reply: r.reply || '', date: r.created_at });
 await loadProducts().catch(e => { console.error('No se pudo cargar el catálogo', e.message); });
@@ -73,8 +82,9 @@ function limit(key, max, windowMs) {
   if (arr.length >= max) return false; arr.push(t); hits.set(key, arr); return true;
 }
 setInterval(() => hits.clear(), 3600_000).unref();
+const RL_FACTOR = Math.max(1, Number(env.RATE_LIMIT_FACTOR) || 1); // solo para pruebas automáticas
 const rateLimit = (name, max, windowMs) => (req, res, next) =>
-  limit(`${name}:${req.ip}`, max, windowMs) ? next() : res.status(429).json({ error: 'Demasiadas solicitudes, intenta más tarde.' });
+  limit(`${name}:${req.ip}`, max * RL_FACTOR, windowMs) ? next() : res.status(429).json({ error: 'Demasiadas solicitudes, intenta más tarde.' });
 const str = (v, max = 200) => String(v ?? '').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, max);
 const isEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 const isPhone = s => /^\+?\d{7,15}$/.test(s.replace(/[\s-]/g, ''));
@@ -219,6 +229,41 @@ app.post('/api/orders/:id/reviews', rateLimit('review', 20, 3600_000), wrap(asyn
   if (!saved) return res.status(400).json({ error: 'Elige de 1 a 5 estrellas para al menos un producto (o ya habías opinado).' });
   res.json({ saved });
 }));
+// Rastrear un pedido desde cualquier dispositivo: número de pedido + últimos 4 dígitos del celular
+app.post('/api/orders/lookup', rateLimit('lookup', 12, 600_000), wrap(async (req, res) => {
+  const code = str(req.body?.code, 12).toUpperCase().replace(/[^0-9A-F]/g, ''), digits = String(req.body?.phone ?? '').replace(/\D/g, '');
+  if (code.length < 6 || digits.length < 4) return res.status(400).json({ error: 'Escribe el número de pedido y tu celular.' });
+  const o = await db.getOrderByCode(code);
+  const phone = String(o?.customer?.phone || '').replace(/\D/g, '');
+  if (!o || !phone.endsWith(digits.slice(-4))) return res.status(404).json({ error: 'No encontramos un pedido con esos datos. Revisa el número (está en la confirmación) y el celular con el que compraste.' });
+  res.json({ id: o.id, code: o.code, total: o.total, date: o.created_at, status: o.status, stage: stage(o) });
+}));
+// ---------- Estadísticas anónimas (sin cookies, sin IP, agregadas por día) ----------
+const STAT_KINDS = new Set(['visit', 'src', 'pv', 'prod', 'q', 'q0', 'cart', 'co']);
+const dayCO = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+const statBuf = new Map();
+async function flushStats() {
+  if (!statBuf.size) return;
+  const rows = [...statBuf].map(([k, n]) => { const [day, kind, key] = k.split('\u0001'); return { day, kind, key, n }; });
+  statBuf.clear();
+  try { await db.statsAdd(rows); } catch (e) { console.error('estadísticas', e.message); for (const r of rows) statBuf.set([r.day, r.kind, r.key].join('\u0001'), (statBuf.get([r.day, r.kind, r.key].join('\u0001')) || 0) + r.n); }
+}
+setInterval(flushStats, 20_000).unref?.();
+app.post('/api/e', rateLimit('ev', 240, 600_000), (req, res) => {
+  res.status(204).end();
+  if (/bot|crawl|spider|lighthouse|headless|preview|facebookexternalhit|whatsapp/i.test(req.get('user-agent') || '')) return;
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { return; } }
+  const ev = Array.isArray(body?.ev) ? body.ev.slice(0, 40) : [], day = dayCO();
+  for (const e of ev) {
+    if (!Array.isArray(e) || !STAT_KINDS.has(e[0])) continue;
+    const key = String(e[1] ?? '').toLowerCase().replace(/[\u0000-\u001f<>\u0001]/g, '').trim().slice(0, 60);
+    if (!key) continue;
+    const k = [day, e[0], key].join('\u0001');
+    statBuf.set(k, (statBuf.get(k) || 0) + 1);
+  }
+  if (statBuf.size > 500) flushStats();
+});
 app.post('/api/contact', rateLimit('contact', 5, 3600_000), wrap(async (req, res) => {
   const b = req.body || {};
   const m = { kind: MSG_KINDS[b.kind] ? b.kind : 'peticion', name: str(b.name, 80), email: str(b.email, 120).toLowerCase(), phone: str(b.phone, 20), order_code: str(b.order_code, 20).toUpperCase(), message: String(b.message ?? '').replace(/[\u0000-\u0008\u000b-\u001f<>]/g, '').trim().slice(0, 2000) };
@@ -230,7 +275,11 @@ app.post('/api/contact', rateLimit('contact', 5, 3600_000), wrap(async (req, res
 }));
 app.get('/api/products', (_req, res) => {
   res.set('Cache-Control', 'public, max-age=60');
-  res.json(catalog.map(({ id, name, category, description, price, stock, image }) => { const r = ratings.get(id); return { id, name, category, description, price, stock, image, ...(r ? { rating: r.avg, reviews: r.count } : {}) }; }));
+  res.json(catalog.map(({ id, name, category, description, price, stock, image }) => { const r = ratings.get(id), n = sales.sold.get(id) || 0; return { id, name, category, description, price, stock, image, ...(r ? { rating: r.avg, reviews: r.count } : {}), ...(n >= 3 ? { sold: n } : {}), ...(sales.best.has(id) ? { best: true } : {}) }; }));
+});
+app.get('/api/social', (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json({ recent: sales.recent.map(r => ({ city: r.city, id: r.id, at: r.at })) });
 });
 app.get('/api/products/:id/reviews', (req, res) => {
   const r = ratings.get(str(req.params.id, 20));
@@ -420,6 +469,28 @@ app.get('/api/admin/dashboard', adminOnly, wrap(async (_req, res) => {
   });
 }));
 const adminOrder = o => ({ ...o, stage: stage(o) });
+app.get('/api/admin/stats', adminOnly, wrap(async (req, res) => {
+  await flushStats();
+  const days = Math.min(90, Math.max(1, Number(req.query.days) || 30));
+  const list = []; for (let i = days - 1; i >= 0; i--) list.push(dayCO(new Date(Date.now() - i * 864e5)));
+  const since = list[0];
+  const [rows, orders] = await Promise.all([db.listStats(since), db.listOrders()]);
+  const sum = (kind, key) => rows.filter(r => r.kind === kind && (key == null || r.key === key)).reduce((t, r) => t + r.n, 0);
+  const group = kind => { const m = new Map(); for (const r of rows) if (r.kind === kind) m.set(r.key, (m.get(r.key) || 0) + r.n); return [...m].sort((a, b) => b[1] - a[1]); };
+  const live = orders.filter(o => dayCO(new Date(o.created_at)) >= since && !['cancelled', 'failed'].includes(stage(o)) && (o.status === 'paid' || o.payment_method === 'contraentrega'));
+  const series = list.map(d => ({ day: d, visits: rows.filter(r => r.kind === 'visit' && String(r.day).slice(0, 10) === d).reduce((t, r) => t + r.n, 0), orders: live.filter(o => dayCO(new Date(o.created_at)) === d).length }));
+  const views = new Map(group('prod')), carts = new Map(group('cart')), sold = new Map();
+  for (const o of live) for (const i of o.items || []) sold.set(i.id, (sold.get(i.id) || 0) + i.qty);
+  const ids = [...new Set([...views.keys(), ...carts.keys(), ...sold.keys()].map(x => x.toUpperCase()))];
+  const top = ids.map(id => ({ id, name: byId.get(id)?.name || id, image: byId.get(id)?.image || null, views: views.get(id.toLowerCase()) || 0, carts: carts.get(id.toLowerCase()) || 0, sold: sold.get(id) || 0 }))
+    .sort((a, b) => b.views - a.views || b.carts - a.carts || b.sold - a.sold).slice(0, 12);
+  const visits = sum('visit');
+  res.json({
+    days, visits, pageviews: sum('pv'), productViews: sum('prod'), carts: sum('cart'), checkouts: sum('co'), orders: live.length,
+    revenue: live.reduce((t, o) => t + o.total, 0), conversion: visits ? Math.round(live.length / visits * 1000) / 10 : 0,
+    series, top, searches: group('q').slice(0, 15), noResults: group('q0').slice(0, 15), sources: group('src').slice(0, 10), devices: group('visit'),
+  });
+}));
 app.get('/api/admin/reviews', adminOnly, wrap(async (_req, res) => {
   const list = await db.listReviews({});
   res.json(list.map(r => ({ ...r, product_name: byId.get(r.product_id)?.name || r.product_id, product_image: byId.get(r.product_id)?.image || null })));
@@ -555,13 +626,13 @@ const ADMIN_HTML = htmlFile('admin.html'), AFF_HTML = htmlFile('afiliados.html')
 const TEMPLATE = htmlFile('index.html');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const cop = n => '$' + Math.round(n).toLocaleString('es-CO');
-function page(res, { title, description, image, url, product, status = 200, noindex }) {
+function page(res, { title, description, image = `${BASE_URL}/og/marca.jpg?v=1`, url, product, status = 200, noindex }) {
   const meta = [
     `<meta name="description" content="${esc(description)}">`, `<link rel="canonical" href="${esc(url)}">`,
     noindex ? '<meta name="robots" content="noindex">' : '',
     `<meta property="og:site_name" content="${esc(STORE_NAME)}">`, `<meta property="og:type" content="${product ? 'product' : 'website'}">`,
     `<meta property="og:title" content="${esc(title)}">`, `<meta property="og:description" content="${esc(description)}">`, `<meta property="og:url" content="${esc(url)}">`,
-    image ? `<meta property="og:image" content="${esc(image)}">\n<meta property="og:image:width" content="600">\n<meta property="og:image:height" content="600">` : '',
+    image ? `<meta property="og:image" content="${esc(image)}">\n<meta property="og:image:width" content="${image.includes('/og/marca') ? 1200 : 600}">\n<meta property="og:image:height" content="${image.includes('/og/marca') ? 630 : 600}">` : '',
     '<meta name="twitter:card" content="summary_large_image">',
     product ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: product.name, sku: product.id, image, description: plainDesc(product.description), category: product.category, offers: { '@type': 'Offer', priceCurrency: 'COP', price: product.price, availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url }, ...(ratings.get(product.id) ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: ratings.get(product.id).avg, reviewCount: ratings.get(product.id).count, bestRating: 5, worstRating: 1 }, review: ratings.get(product.id).list.slice(0, 5).map(r => ({ '@type': 'Review', author: { '@type': 'Person', name: r.name }, reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 }, reviewBody: r.body || undefined, datePublished: String(r.created_at).slice(0, 10) })) } : {}) }).replace(/</g, '\\u003c')}</script>` : '',
   ].filter(Boolean).join('\n');
@@ -589,6 +660,7 @@ app.get('/c/:slug', (req, res, next) => {
   page(res, { title: `${name} · ${STORE_NAME}`, description: `${CAT_SEO[name][1]} ${list.length} productos de ${name.toLowerCase()} con envío a toda Colombia.`, image: list[0] ? `${BASE_URL}/og/${list[0].id}.jpg?v=6` : '', url: `${BASE_URL}/c/${req.params.slug}` });
 });
 const INFO_PAGES = {
+  '/rastrear': ['Rastrear mi pedido', 'Consulta el estado y la guía de tu pedido con tu número de pedido y tu celular.'],
   '/nosotros': ['Quiénes somos', 'Tienda colombiana en línea con bodega propia: productos para tu hogar, belleza, salud y mascotas con envío a todo el país.'],
   '/contacto': ['Contacto y PQRS', 'Escríbenos tus peticiones, quejas, reclamos, sugerencias, solicitudes de garantía o retracto. Te respondemos por correo.'],
   '/envios': ['Envíos y entregas', 'Cómo, cuándo y cuánto cuesta el envío de tu pedido a cualquier ciudad de Colombia.'],
@@ -598,7 +670,7 @@ const INFO_PAGES = {
 };
 app.get(Object.keys(INFO_PAGES), (req, res) => { const [t, d] = INFO_PAGES[req.path]; page(res, { title: `${t} · ${STORE_NAME}`, description: d, url: `${BASE_URL}${req.path}` }); });
 app.get(['/', '/c/:slug', '/buscar', '/favoritos', '/categorias', '/checkout', '/pedidos', '/pedido/:id'], (req, res) =>
-  page(res, { title: `${STORE_NAME} · Compra fácil, paga seguro, recíbelo en casa`, description: HOME_DESC(), image: catalog[0] ? `${BASE_URL}/og/${catalog[0].id}.jpg?v=6` : '', url: `${BASE_URL}${req.path}`, noindex: /^\/(checkout|pedido)/.test(req.path) }));
+  page(res, { title: `${STORE_NAME} · Compra fácil, paga seguro, recíbelo en casa`, description: HOME_DESC(), url: `${BASE_URL}${req.path}`, noindex: /^\/(checkout|pedido)/.test(req.path) }));
 app.get('/robots.txt', (_req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /checkout\nDisallow: /pedido/\nDisallow: /pedidos\nSitemap: ${BASE_URL}/sitemap.xml\n`));
 app.get('/sitemap.xml', (_req, res) => res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${BASE_URL}/</loc></url>\n${Object.keys(INFO_PAGES).map(u => `<url><loc>${BASE_URL}${u}</loc></url>`).join('\n')}\n${[...new Set(catalog.map(p => p.category))].filter(c => CAT_SEO[c]).map(c => `<url><loc>${BASE_URL}/c/${CAT_SEO[c][0]}</loc></url>`).join('\n')}\n${catalog.map(p => `<url><loc>${BASE_URL}/p/${p.id}</loc></url>`).join('\n')}\n</urlset>`));
 app.get('/index.html', (_req, res) => res.redirect(301, '/'));
