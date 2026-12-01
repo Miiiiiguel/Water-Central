@@ -25,6 +25,7 @@ def main() -> None:
         'pais': pais,
         'id': pid,
         'tipo': tipo,
+        'totales': {o: round(sum(por_origen[o].values())) for o in orden},
         'porOrigen': {o: [[n, round(v)] for n, v in sorted(por_origen[o].items(), key=lambda x: -x[1])[:14]] for o in orden},
     }
     viejas = [l for l in SALIDA.read_text(encoding='utf-8').splitlines() if l.strip()] if SALIDA.exists() else []
