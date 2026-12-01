@@ -18,8 +18,8 @@ def main() -> None:
     for f in filas:
         valores = list(f.values())
         total = f.get('GrandTotal')
-        if total is None:  # con timePeriod el total llega con otro nombre: el último número de la fila
-            total = next((x for x in reversed(valores) if isinstance(x, (int, float))), 0)
+        if total is None:  # con timePeriod llega un valor por período (P_2026_1, ...): se suman
+            total = sum(v for k, v in f.items() if k.startswith('P_') and isinstance(v, (int, float)))
         origen, empresa, v = str(valores[1]).strip(), str(valores[3]).strip(), float(total or 0)
         e = por_origen.setdefault(origen, {})
         e[empresa] = e.get(empresa, 0) + v
