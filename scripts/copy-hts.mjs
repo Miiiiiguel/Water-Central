@@ -32,10 +32,10 @@ if (existsSync('server/amazon/base-amazon')) {
     copiados++;
   }
 }
-// Comercio exterior (server/comercio/datos-comercio/): exportaciones a EE. UU. por país e importaciones de Colombia.
+// Comercio exterior (server/comercio/datos-comercio/): exportaciones a EE. UU. y al mundo, e importaciones, por país.
 if (existsSync('server/comercio/datos-comercio')) {
   mkdirSync(join(hasta, 'datos-comercio'), { recursive: true });
-  for (const archivo of readdirSync('server/comercio/datos-comercio').filter((f) => /^([A-Z]{2}|importaciones-[A-Z]{2})\.json$/.test(f))) {
+  for (const archivo of readdirSync('server/comercio/datos-comercio').filter((f) => /^([A-Z]{2}|(importaciones|exportaciones)-[A-Z]{2})\.json$/.test(f))) {
     copyFileSync(join('server/comercio/datos-comercio', archivo), join(hasta, 'datos-comercio', archivo));
     copiados++;
   }

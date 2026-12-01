@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { normalizar } from '../hts/glosario';
 import type { ResearchResult, ResearchRow } from '../connectors';
 import { buscarImportaciones, cargarTodas, pideImportaciones } from './importaciones';
+import { buscarExportaciones, cargarExportaciones, pideExportaciones } from './exportaciones';
 
 // Lo que exporta cada país latino a EE. UU. en los últimos 12 meses con
 // datos: las partidas que más pesan, quién exporta y, donde la aduana lo
@@ -93,7 +94,7 @@ export function usarComercio(datos: DatosPais[] | null): void {
 }
 
 export function hayComercio(): boolean {
-  return !!cargarComercio()?.length || cargarTodas().length > 0;
+  return !!cargarComercio()?.length || cargarTodas().length > 0 || cargarExportaciones().length > 0;
 }
 
 // Cómo puede aparecer cada país en lo que escribe el cliente.
@@ -320,6 +321,11 @@ function respuestaGrupos(producto: string, encontrados: Array<{ pais: DatosPais;
  * país. Sin coincidencias, lo dice.
  */
 export function buscarComercio(consulta: string, pais?: string): ResearchResult {
+  // "Café de Colombia a Alemania", "a dónde exporta Perú arándanos": exportaciones al mundo.
+  if (pideExportaciones(consulta)) {
+    const r = buscarExportaciones(consulta);
+    if (r) return r;
+  }
   // "Quién importa calzado de China", "calzado en México": la base de importaciones.
   if (pideImportaciones(consulta)) {
     const r = buscarImportaciones(consulta);
@@ -351,6 +357,9 @@ export function buscarComercio(consulta: string, pais?: string): ResearchResult 
     // Puede que el producto no esté entre las líneas grandes pero sí sea un grupo ("ropa", "tequila").
     const porNombre = enJuego.map((p) => ({ pais: p, grupos: gruposDe(p, [], palabras) })).filter((x) => x.grupos.length);
     if (porNombre.length) return respuestaGrupos(texto, porNombre);
+    // Puede estar en las exportaciones al mundo ("madera de Chile", "acero de México").
+    const expo = buscarExportaciones(consulta);
+    if (expo) return expo;
     // Lo que no se exporta puede ser algo que se importa ("calzado", "juguetes").
     const impo = buscarImportaciones(consulta);
     if (impo) return impo;
