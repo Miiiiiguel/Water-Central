@@ -120,8 +120,8 @@ export const SOURCE_BLURB: Record<ResearchSource, { es: string; en: string }> = 
     en: 'products, sales and competition on TikTok Shop',
   },
   aduanas: {
-    es: 'lo que 11 países de Latinoamérica exportan a EE. UU. (quién exporta y quién compra) y lo que Colombia importa (quién lo trae y de quién). Busca "café Perú" o "calzado de China"',
-    en: 'what 11 Latin American countries export to the US (who exports, who buys) and what Colombia imports (who brings it in, from whom). Search in Spanish: "café Perú" or "calzado de China"',
+    es: 'lo que 11 países de Latinoamérica exportan a EE. UU. (quién exporta y quién compra) y lo que esos mismos países importan (quién lo trae y de dónde). Busca "café Perú", "calzado de China" o "juguetes en México"',
+    en: 'what 11 Latin American countries export to the US (who exports, who buys) and what those countries import (who brings it in, from where). Search in Spanish: "café Perú", "calzado de China" or "juguetes en México"',
   },
   amazon: {
     es: 'los productos que más venden en Amazon EE. UU., con precio, compras al mes, estrellas y cuántos vendedores compiten',

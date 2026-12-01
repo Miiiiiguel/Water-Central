@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { buscarComercio, usarComercio } from './base';
-import { buscarImportaciones, cargarImportaciones, origenDe, pideImportaciones, usarImportaciones, type DatosImpo } from './importaciones';
+import { buscarImportaciones, cargarImportaciones, cargarTodas, importadorDe, origenDe, pideImportaciones, usarImportaciones, type DatosImpo } from './importaciones';
 
 const datos: DatosImpo = {
   pais: 'Colombia',
@@ -27,6 +27,36 @@ const datos: DatosImpo = {
   ],
 };
 
+const mexico: DatosImpo = {
+  pais: 'México',
+  iso: 'MX',
+  desde: '2025-09-01',
+  hasta: '2026-08-31',
+  metrica: 'FOB',
+  productos: [
+    {
+      id: 'juguetes',
+      nombre: 'Juguetes, juegos y videojuegos',
+      prefijos: ['9503'],
+      sinonimos: ['juguetes', 'toys'],
+      origenes: [
+        ['China', 900_000_000],
+        ['Vietnam', 200_000_000],
+      ],
+      porOrigen: [],
+      importadores: [['MATTEL DE MEXICO SA DE CV', 150_000_000]],
+      proveedores: [['MATTEL EUROPA BV', 90_000_000]],
+    },
+  ],
+};
+
+const chile: DatosImpo = {
+  ...mexico,
+  pais: 'Chile',
+  iso: 'CL',
+  productos: [{ ...mexico.productos[0], importadores: [['MATTEL CHILE S A', 30_000_000]], proveedores: [] }],
+};
+
 afterEach(() => {
   usarImportaciones(undefined);
   usarComercio(undefined as unknown as null);
@@ -48,6 +78,26 @@ describe('qué pregunta el cliente', () => {
     // Ecuador también exporta: "camarón ecuador" sigue siendo exportaciones.
     expect(pideImportaciones('camarón ecuador')).toBe(false);
     expect(pideImportaciones('café colombia')).toBe(false);
+  });
+
+  it('sabe qué país importa: "en México", el gentilicio, o el único país nombrado', () => {
+    expect(importadorDe('juguetes en México')?.iso).toBe('MX');
+    expect(importadorDe('importadores peruanos de ropa')?.iso).toBe('PE');
+    expect(importadorDe('quién trae calzado a Costa Rica')?.iso).toBe('CR');
+    expect(importadorDe('importadores de calzado Ecuador')?.iso).toBe('EC');
+    // "de Colombia" es el origen; el que importa es el de "en".
+    expect(importadorDe('ropa de Colombia en Ecuador')?.iso).toBe('EC');
+    expect(origenDe('ropa de Colombia en Ecuador', 'Ecuador')).toBe('Colombia');
+    expect(importadorDe('calzado de China')).toBeNull();
+    // Un país sin datos sólo cuenta si se dice "en".
+    expect(importadorDe('calzado de Brasil')).toBeNull();
+    expect(importadorDe('importadores de calzado en Brasil')?.iso).toBe('BR');
+  });
+
+  it('"juguetes en México" es una importación; "café colombiano" no', () => {
+    usarImportaciones([datos, mexico]);
+    expect(pideImportaciones('juguetes en México')).toBe(true);
+    expect(pideImportaciones('café colombiano')).toBe(false);
   });
 });
 
@@ -85,13 +135,57 @@ describe('buscar importaciones', () => {
     expect(buscarImportaciones('importaciones de vino')!.summary).toContain('Por ahora hay importaciones de Colombia de: calzado');
   });
 
+  it('otro país: de dónde viene y quién lo importa en total', () => {
+    usarImportaciones([datos, mexico]);
+    const r = buscarImportaciones('importadores de juguetes en México')!;
+    expect(r.summary).toContain('De dónde importa México juguetes');
+    expect(r.rows.filter((x) => x.tipo === 'resumen').map((x) => x.label)).toEqual(['China', 'Vietnam']);
+    expect(r.rows.find((x) => x.tipo === 'importador')).toEqual({ label: 'Mattel de Mexico SA de CV', value: 'Todos los orígenes · US$ 150 M', tipo: 'importador' });
+    expect(r.rows.find((x) => x.tipo === 'proveedor')?.value).toBe('Le vende a México · US$ 90,0 M');
+  });
+
+  it('otro país con origen: el valor de ese origen y los importadores en total, avisando', () => {
+    usarImportaciones([datos, mexico]);
+    const r = buscarImportaciones('juguetes de China en México')!;
+    expect(r.rows[0]).toEqual({ label: 'Desde China', value: 'US$ 900 M', tipo: 'resumen' });
+    expect(r.summary).toContain('no separa a los importadores por origen');
+    expect(r.rows.some((x) => x.tipo === 'importador')).toBe(true);
+  });
+
+  it('dice cuando la aduana no publica proveedores', () => {
+    usarImportaciones([datos, chile]);
+    expect(buscarImportaciones('importadores chilenos de juguetes')!.summary).toContain('no publica quién se lo vende');
+  });
+
+  it('un país sin importaciones lo dice, con los que sí hay', () => {
+    usarImportaciones([datos, mexico]);
+    const r = buscarImportaciones('importadores de calzado en Brasil')!;
+    expect(r.summary).toBe('Por ahora no tenemos las importaciones de Brasil. Las hay de Colombia y México.');
+  });
+
   it('el buscador de comercio exterior manda ahí las importaciones y deja las exportaciones como estaban', () => {
     usarImportaciones(datos);
     usarComercio([]);
     expect(buscarComercio('calzado de China').summary).toContain('Quién importa calzado de China');
   });
 
-  it('la base guardada trae los 8 productos, sin entidades públicas ni bancos', () => {
+  it('la base guardada trae 11 países, Colombia primero, cada uno con sus 8 productos', () => {
+    const todas = cargarTodas();
+    expect(todas.map((d) => d.iso)).toEqual(['CO', 'AR', 'CL', 'CR', 'EC', 'MX', 'PA', 'PY', 'PE', 'UY', 'VE']);
+    for (const d of todas.slice(1)) {
+      expect(d.productos).toHaveLength(8);
+      for (const p of d.productos) {
+        expect(p.origenes.length).toBeGreaterThanOrEqual(3);
+        expect(p.origenes.some(([o]) => o === d.pais)).toBe(false);
+        expect(p.importadores!.length).toBeGreaterThanOrEqual(3);
+        for (const [n] of [...p.importadores!, ...(p.proveedores ?? [])]) {
+          expect(n).not.toMatch(/^(DESCONOCIDO|SE DESCONOCE|MINISTERIO|INSTITUTO|AUTORIDAD|PDVSA|PETROLEOS)|INTERMODAL|LOGISTIC|CARGO\b| - RUC/);
+        }
+      }
+    }
+  });
+
+  it('la base de Colombia trae los 8 productos, sin entidades públicas ni bancos', () => {
     const d = cargarImportaciones()!;
     expect(d.productos.map((p) => p.id)).toEqual(['calzado', 'ropa', 'juguetes', 'electronica', 'cosmeticos', 'maquinaria', 'autopartes', 'muebles']);
     for (const p of d.productos) {
@@ -101,7 +195,7 @@ describe('buscar importaciones', () => {
   });
 
   it('nunca nombra al proveedor de los datos', () => {
-    for (const q of ['calzado de China', 'juguetes', 'importaciones de vino']) {
+    for (const q of ['calzado de China', 'juguetes', 'importaciones de vino', 'juguetes en México', 'importadores chilenos de ropa']) {
       const r = buscarComercio(q);
       expect([r.summary, ...r.rows.map((x) => `${x.label} ${x.value}`)].join(' ')).not.toMatch(/sicex|keepa|kalodata|jungle/i);
     }

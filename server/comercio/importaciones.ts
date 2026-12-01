@@ -1,13 +1,14 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizar } from '../hts/glosario';
 import type { ResearchResult, ResearchRow } from '../connectors';
 
-// Lo que Colombia importa de los productos que más preguntan los clientes
-// (calzado, ropa, juguetes, electrónica, cosméticos, maquinaria,
-// autopartes, muebles): de dónde viene y, por cada origen principal, quién
-// lo trae y quién se lo vende afuera. Lo arma
+// Lo que importan Colombia y los demás países de la base de los productos
+// que más preguntan los clientes (calzado, ropa, juguetes, electrónica,
+// cosméticos, maquinaria, autopartes, muebles): de dónde viene y quién lo
+// trae. Colombia trae el detalle por origen (quién lo trae de China, de
+// Vietnam...); los demás, los importadores y proveedores en total. Lo arma
 // scripts/comercio/armar_importaciones.py y viaja con la app.
 
 /** [nombre, valor USD] */
@@ -28,6 +29,9 @@ export interface ProductoImpo {
   origenes: Array<[string, number]>;
   /** Detalle de empresas, para los orígenes que más pesan. */
   porOrigen: OrigenImpo[];
+  /** Quién lo importa y quién se lo vende, sumando todos los orígenes. */
+  importadores?: Empresa[];
+  proveedores?: Empresa[];
 }
 
 export interface DatosImpo {
@@ -39,24 +43,36 @@ export interface DatosImpo {
   productos: ProductoImpo[];
 }
 
-const archivo = () => join(dirname(fileURLToPath(import.meta.url)), 'datos-comercio', 'importaciones-CO.json');
+const carpeta = () => join(dirname(fileURLToPath(import.meta.url)), 'datos-comercio');
 
-let cache: DatosImpo | null | undefined;
+let cache: DatosImpo[] | undefined;
 
-export function cargarImportaciones(): DatosImpo | null {
+/** Las importaciones de todos los países guardados, Colombia primero. */
+export function cargarTodas(): DatosImpo[] {
   if (cache !== undefined) return cache;
-  const f = archivo();
-  if (!existsSync(f)) return (cache = null);
-  try {
-    return (cache = JSON.parse(readFileSync(f, 'utf8')) as DatosImpo);
-  } catch {
-    return (cache = null);
+  const dir = carpeta();
+  const todas: DatosImpo[] = [];
+  if (existsSync(dir)) {
+    for (const f of readdirSync(dir).filter((x) => /^importaciones-[A-Z]{2}\.json$/.test(x)).sort()) {
+      try {
+        todas.push(JSON.parse(readFileSync(join(dir, f), 'utf8')) as DatosImpo);
+      } catch {
+        // Un archivo dañado no tumba a los demás.
+      }
+    }
   }
+  todas.sort((x, y) => (x.iso === 'CO' ? -1 : y.iso === 'CO' ? 1 : x.pais.localeCompare(y.pais, 'es')));
+  return (cache = todas);
+}
+
+/** Las importaciones de un país (Colombia si no se dice). */
+export function cargarImportaciones(iso = 'CO'): DatosImpo | null {
+  return cargarTodas().find((d) => d.iso === iso) ?? null;
 }
 
 /** Sólo para las pruebas. */
-export function usarImportaciones(d: DatosImpo | null | undefined): void {
-  cache = d;
+export function usarImportaciones(d: DatosImpo | DatosImpo[] | null | undefined): void {
+  cache = d === undefined ? undefined : d === null ? [] : Array.isArray(d) ? d : [d];
 }
 
 // Cómo se escribe cada origen (en español y en inglés), normalizado.
@@ -84,27 +100,102 @@ const ORIGENES: Record<string, string[]> = {
   India: ['india'],
   'Corea del Sur': ['corea', 'korea'],
   Polonia: ['polonia', 'poland'],
+  Colombia: ['colombia'],
+  Argentina: ['argentina'],
+  'Panamá': ['panama'],
+  Uruguay: ['uruguay'],
+  Paraguay: ['paraguay'],
+  Chile: ['chile'],
+  'Costa Rica': ['costa rica'],
+  Venezuela: ['venezuela'],
+  'El Salvador': ['el salvador'],
+  Malasia: ['malasia', 'malaysia'],
+  'Canadá': ['canada'],
+  'Hong Kong': ['hong kong'],
+  'Pakistán': ['pakistan'],
+  Suecia: ['suecia', 'sweden'],
+  'Emiratos Árabes Unidos': ['emiratos', 'dubai'],
 };
 
-// Los que también son países de la base de exportaciones: nombrarlos solos
-// no basta para saber que se pregunta por importaciones.
-const TAMBIEN_EXPORTAN = new Set(['Ecuador', 'Perú', 'México']);
+// Los países de la base de exportaciones: nombrarlos solos no basta para
+// saber que se pregunta por importaciones ("café colombia" es exportación).
+const TAMBIEN_EXPORTAN = new Set(['Colombia', 'México', 'Chile', 'Perú', 'Argentina', 'Ecuador', 'Panamá', 'Costa Rica', 'Uruguay', 'Paraguay', 'Venezuela']);
 
-/** El origen nombrado en la consulta, si hay uno. */
-export function origenDe(consulta: string): string | null {
+// Quién importa: el país y cómo se le nombra. Los que no tenemos sólo se
+// reconocen con "en <país>" o el gentilicio, para avisar que no están.
+const IMPORTADORES: Array<{ iso: string; pais: string; nombres: string[]; gentilicio: RegExp }> = [
+  { iso: 'CO', pais: 'Colombia', nombres: ['colombia'], gentilicio: /colombian[oa]s?/ },
+  { iso: 'MX', pais: 'México', nombres: ['mexico'], gentilicio: /mexican[oa]s?/ },
+  { iso: 'CL', pais: 'Chile', nombres: ['chile'], gentilicio: /chilen[oa]s?/ },
+  { iso: 'PE', pais: 'Perú', nombres: ['peru'], gentilicio: /peruan[oa]s?/ },
+  { iso: 'AR', pais: 'Argentina', nombres: ['argentina'], gentilicio: /argentin[oa]s/ },
+  { iso: 'EC', pais: 'Ecuador', nombres: ['ecuador'], gentilicio: /ecuatorian[oa]s?/ },
+  { iso: 'PA', pais: 'Panamá', nombres: ['panama'], gentilicio: /panamen[oa]s?/ },
+  { iso: 'CR', pais: 'Costa Rica', nombres: ['costa rica'], gentilicio: /(costarricenses?|ticos?)/ },
+  { iso: 'UY', pais: 'Uruguay', nombres: ['uruguay'], gentilicio: /uruguay[oa]s?/ },
+  { iso: 'PY', pais: 'Paraguay', nombres: ['paraguay'], gentilicio: /paraguay[oa]s?/ },
+  { iso: 'VE', pais: 'Venezuela', nombres: ['venezuela'], gentilicio: /venezolan[oa]s?/ },
+  { iso: 'BR', pais: 'Brasil', nombres: ['brasil', 'brazil'], gentilicio: /brasilen[oa]s?/ },
+  { iso: 'US', pais: 'Estados Unidos', nombres: ['estados unidos', 'eeuu', 'ee uu', 'usa'], gentilicio: /estadounidenses?/ },
+  { iso: 'GT', pais: 'Guatemala', nombres: ['guatemala'], gentilicio: /guatemaltec[oa]s?/ },
+  { iso: 'HN', pais: 'Honduras', nombres: ['honduras'], gentilicio: /honduren[oa]s?/ },
+  { iso: 'SV', pais: 'El Salvador', nombres: ['el salvador'], gentilicio: /salvadoren[oa]s?/ },
+  { iso: 'BO', pais: 'Bolivia', nombres: ['bolivia'], gentilicio: /bolivian[oa]s?/ },
+  { iso: 'DO', pais: 'República Dominicana', nombres: ['republica dominicana'], gentilicio: /dominican[oa]s?/ },
+];
+
+const LATAM_CON_DATOS = new Set(['CO', 'MX', 'CL', 'PE', 'AR', 'EC', 'PA', 'CR', 'UY', 'PY', 'VE']);
+
+/**
+ * El país que importa, si la consulta lo dice: "en México", "a Chile",
+ * "importadores peruanos" o, si es el único país de la base nombrado y no
+ * viene con "desde", "calzado Ecuador".
+ */
+export function importadorDe(consulta: string): { iso: string; pais: string } | null {
   const t = ` ${normalizar(consulta)} `;
-  for (const [origen, nombres] of Object.entries(ORIGENES)) {
-    if (nombres.some((n) => t.includes(` ${n} `))) return origen;
+  const fuertes: Array<{ iso: string; pais: string; pos: number }> = [];
+  const debiles: Array<{ iso: string; pais: string; pos: number }> = [];
+  for (const imp of IMPORTADORES) {
+    const g = new RegExp(` ${imp.gentilicio.source} `).exec(t);
+    if (g) fuertes.push({ ...imp, pos: g.index });
+    for (const n of imp.nombres) {
+      const f = new RegExp(` (en|a|al|hacia|para|to|into) ${n} `).exec(t);
+      if (f) fuertes.push({ ...imp, pos: f.index });
+      const d = new RegExp(`( \\w+)? ${n} `).exec(t);
+      if (d && LATAM_CON_DATOS.has(imp.iso) && !/^ (desde|from|de)$/.test(d[1] ?? '')) debiles.push({ ...imp, pos: d.index });
+    }
   }
-  return null;
+  const elegido = [...fuertes].sort((x, y) => x.pos - y.pos)[0] ?? [...debiles].sort((x, y) => x.pos - y.pos)[0];
+  return elegido ? { iso: elegido.iso, pais: elegido.pais } : null;
 }
 
-/** ¿Pregunta por importaciones? ("quién importa", "importadores", "traen de"). */
+/** El origen nombrado en la consulta, si hay uno (sin contar al que importa). */
+export function origenDe(consulta: string, importador?: string): string | null {
+  const t = ` ${normalizar(consulta)} `;
+  let mejor: { origen: string; pos: number } | null = null;
+  for (const [origen, nombres] of Object.entries(ORIGENES)) {
+    if (origen === importador) continue;
+    for (const n of nombres) {
+      const i = t.indexOf(` ${n} `);
+      if (i >= 0 && (!mejor || i < mejor.pos)) mejor = { origen, pos: i };
+    }
+  }
+  return mejor?.origen ?? null;
+}
+
+const PALABRAS_IMPO = / (importa\w*|import\w*|trae[n]?|traer) /;
+
+/** ¿Pregunta por importaciones? ("quién importa", "importadores", "traen de", "calzado en México"). */
 export function pideImportaciones(consulta: string): boolean {
   const t = ` ${normalizar(consulta)} `;
-  if (/ (importa\w*|import\w*|trae[n]?|traer) /.test(t)) return true;
-  const o = origenDe(consulta);
-  return !!o && !TAMBIEN_EXPORTAN.has(o);
+  if (PALABRAS_IMPO.test(t)) return true;
+  const imp = importadorDe(consulta);
+  const o = origenDe(consulta, imp?.pais);
+  if (o && !TAMBIEN_EXPORTAN.has(o)) return true;
+  // "calzado en México": un producto de la base, comprado en un país.
+  if (!imp || !new RegExp(` (en|a|al) ${normalizar(imp.pais)} `).test(t)) return false;
+  const datos = cargarTodas().find((d) => d.iso === imp.iso);
+  return !!datos && !!productoDe(consulta, datos);
 }
 
 const raiz = (w: string) => (w.length <= 4 ? w : w.replace(/(es|s)$/, '').slice(0, Math.max(4, w.length - 2)));
@@ -144,7 +235,7 @@ function nombreEmpresa(n: string): string {
     .split(/\s+/)
     .map((w, i) => {
       if (/^([A-Za-z]\.){2,}[A-Za-z]?\.?$/.test(w)) return w.toUpperCase();
-      if (i > 0 && /^(DE|DEL|LA|LOS|LAS|Y|E)$/.test(w)) return w.toLowerCase();
+      if (i > 0 && /^(DE|DEL|LA|LOS|LAS|Y|E|EN|POR)$/.test(w)) return w.toLowerCase();
       if (siglas.test(w) && !(i === 0 && w.length > 3)) return w;
       if (/^[A-ZÁÉÍÓÚÑÜ0-9&.'/-]+$/.test(w) && w.length > 1) return w[0] + w.slice(1).toLowerCase();
       return w;
@@ -156,29 +247,48 @@ const resumen = (label: string, value: string): ResearchRow => ({ label, value, 
 const importador = (n: string, value: string): ResearchRow => ({ label: nombreEmpresa(n), value, tipo: 'importador' });
 const proveedor = (n: string, value: string): ResearchRow => ({ label: nombreEmpresa(n), value, tipo: 'proveedor' });
 
+const enLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : xs[0] ?? '');
+
 /**
- * Responde "quién importa X (de Y) a Colombia". Devuelve null si la base no
- * está o si no hay un producto suyo en la consulta: entonces sigue la
- * búsqueda de exportaciones.
+ * Responde "quién importa X (de Y) en <país>" (Colombia si no se dice).
+ * Devuelve null si la base no está o si no hay un producto suyo en la
+ * consulta: entonces sigue la búsqueda de exportaciones.
  */
 export function buscarImportaciones(consulta: string): ResearchResult | null {
-  const datos = cargarImportaciones();
-  if (!datos) return null;
+  const todas = cargarTodas();
+  if (!todas.length) return null;
+  const imp = importadorDe(consulta);
+  const paises = todas.map((d) => d.pais);
+  const datos = imp ? todas.find((d) => d.iso === imp.iso) : todas.find((d) => d.iso === 'CO') ?? todas[0];
+  if (!datos) {
+    if (!pideImportaciones(consulta)) return null;
+    return { summary: `Por ahora no tenemos las importaciones de ${imp!.pais}. Las hay de ${enLista(paises)}.`, rows: [] };
+  }
+  const pais = datos.pais;
   const p = productoDe(consulta, datos);
-  const disponibles = datos.productos.map((x) => x.id.replace('electronica', 'electrónica').replace('cosmeticos', 'cosméticos'));
   if (!p) {
     if (!pideImportaciones(consulta)) return null;
+    const disponibles = datos.productos.map((x) => x.id.replace('electronica', 'electrónica').replace('cosmeticos', 'cosméticos'));
+    const otrosPaises = paises.filter((x) => x !== pais);
     return {
-      summary: `Por ahora hay importaciones de Colombia de: ${disponibles.length > 1 ? `${disponibles.slice(0, -1).join(', ')} y ${disponibles[disponibles.length - 1]}` : disponibles[0]}. Escribe uno ("calzado de China", "juguetes", "cosméticos de España").`,
+      summary: `Por ahora hay importaciones de ${pais} de: ${enLista(disponibles)}. Escribe uno ("calzado de China", "juguetes", "cosméticos de España").${otrosPaises.length ? ` También hay de ${enLista(otrosPaises)} ("calzado en México").` : ''}`,
       rows: [],
     };
   }
 
   const nombre = p.nombre.toLowerCase();
-  const origen = origenDe(consulta);
+  const corto = p.nombre.split(/[,:]/)[0].toLowerCase();
+  const origen = origenDe(consulta, pais);
   const puesto = origen ? p.origenes.findIndex(([o]) => o === origen) : -1;
   const otros = p.origenes.filter(([o]) => o !== origen).slice(0, 4).map(([o]) => o);
+  const generales = { importadores: p.importadores ?? [], proveedores: p.proveedores ?? [] };
+  const hayGenerales = generales.importadores.length > 0;
   const rows: ResearchRow[] = [];
+  const ponerGenerales = (n = 8, m = 5) => {
+    for (const [e, v] of generales.importadores.slice(0, n)) rows.push(importador(e, `Todos los orígenes · ${usd(v)}`));
+    for (const [e, v] of generales.proveedores.slice(0, m)) rows.push(proveedor(e, `Le vende a ${pais} · ${usd(v)}`));
+  };
+  const sinProveedores = hayGenerales && !generales.proveedores.length ? ` La aduana de ${pais} no publica quién se lo vende desde afuera.` : '';
 
   if (origen && puesto >= 0) {
     const [, valor] = p.origenes[puesto];
@@ -188,28 +298,33 @@ export function buscarImportaciones(consulta: string): ResearchResult | null {
     rows.push(resumen('Período', periodo(datos)));
     if (detalle) {
       for (const [n, v] of detalle.importadores) rows.push(importador(n, `Lo trae de ${origen} · ${usd(v)}`));
-      for (const [n, v] of detalle.proveedores) rows.push(proveedor(n, `Le vende a Colombia · ${usd(v)}`));
+      for (const [n, v] of detalle.proveedores) rows.push(proveedor(n, `Le vende a ${pais} · ${usd(v)}`));
+    } else if (hayGenerales) {
+      ponerGenerales();
     }
-    return {
-      summary: detalle
-        ? `Quién importa ${nombre} de ${origen} a Colombia (${periodo(datos)}, valor ${datos.metrica}). ${origen} es el ${puesto + 1}.º origen; los otros principales: ${otros.join(', ')}.`
-        : `Colombia importó ${usd(valor)} de ${nombre} desde ${origen} (${periodo(datos)}), pero por ahora el detalle de empresas lo tenemos para ${p.porOrigen.map((x) => x.origen).join(', ')}.`,
-      rows,
-      total: rows.length,
-    };
+    let summary: string;
+    if (detalle) {
+      summary = `Quién importa ${nombre} de ${origen} a ${pais} (${periodo(datos)}, valor ${datos.metrica}). ${origen} es el ${puesto + 1}.º origen; los otros principales: ${otros.join(', ')}.`;
+    } else if (hayGenerales) {
+      summary = `${pais} importó ${usd(valor)} de ${nombre} desde ${origen} (${periodo(datos)}, valor ${datos.metrica}); es el ${puesto + 1}.º origen, y los otros principales son ${otros.join(', ')}. La aduana de ${pais} no separa a los importadores por origen: estos son los que más ${corto} traen en total.${sinProveedores}`;
+    } else {
+      summary = `${pais} importó ${usd(valor)} de ${nombre} desde ${origen} (${periodo(datos)}), pero por ahora el detalle de empresas lo tenemos para ${p.porOrigen.map((x) => x.origen).join(', ')}.`;
+    }
+    return { summary, rows, total: rows.length };
   }
 
-  // Sin origen (o uno que no está entre los principales): de dónde viene y quién lo trae del primero.
+  // Sin origen (o uno que no está entre los principales): de dónde viene y quién lo trae.
   for (const [o, v] of p.origenes) rows.push(resumen(o, usd(v)));
   const primero = p.porOrigen[0];
   if (primero) {
     for (const [n, v] of primero.importadores.slice(0, 6)) rows.push(importador(n, `Lo trae de ${primero.origen} · ${usd(v)}`));
-    for (const [n, v] of primero.proveedores.slice(0, 4)) rows.push(proveedor(n, `Le vende a Colombia · ${usd(v)}`));
+    for (const [n, v] of primero.proveedores.slice(0, 4)) rows.push(proveedor(n, `Le vende a ${pais} · ${usd(v)}`));
+  } else {
+    ponerGenerales();
   }
-  const aviso = origen ? `${origen} no está entre los orígenes principales de ${nombre}. ` : '';
-  return {
-    summary: `${aviso}De dónde importa Colombia ${nombre} (${periodo(datos)}, valor ${datos.metrica}) y quién lo trae de ${primero?.origen ?? p.origenes[0][0]}. Agrega el país ("${p.nombre.split(/[,:]/)[0].toLowerCase()} de ${p.porOrigen[1]?.origen ?? 'China'}") para ver quién lo trae de ahí.`,
-    rows,
-    total: rows.length,
-  };
+  const aviso = origen ? `${origen} no está entre los orígenes principales de ${nombre}${pais === 'Colombia' ? '' : ` en ${pais}`}. ` : '';
+  const summary = primero
+    ? `${aviso}De dónde importa ${pais} ${nombre} (${periodo(datos)}, valor ${datos.metrica}) y quién lo trae de ${primero.origen}. Agrega el país ("${corto} de ${p.porOrigen[1]?.origen ?? 'China'}") para ver quién lo trae de ahí.`
+    : `${aviso}De dónde importa ${pais} ${nombre} (${periodo(datos)}, valor ${datos.metrica}) y quiénes son los que más lo traen, sumando todos los orígenes.${sinProveedores}`;
+  return { summary, rows, total: rows.length };
 }
