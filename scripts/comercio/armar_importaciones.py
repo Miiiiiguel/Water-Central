@@ -1,8 +1,11 @@
-"""Arma server/comercio/datos-comercio/importaciones-CO.json desde
-scripts/comercio/descargas/impo-CO.jsonl: lo que Colombia importa de los
-productos que más le preguntan los clientes (calzado, ropa, juguetes...),
-de dónde viene y, por cada origen principal, quién lo importa y quién se
-lo vende afuera.
+"""Arma server/comercio/datos-comercio/importaciones-<ISO>.json: lo que
+cada país importa de los productos que más preguntan los clientes
+(calzado, ropa, juguetes...) y de dónde viene.
+
+- Colombia (descargas/impo-CO.jsonl): por cada origen principal, quién lo
+  importa y quién se lo vende afuera.
+- Los demás (descargas/impo-otros.jsonl, una línea por país y producto):
+  quién lo importa y quién se lo vende, en total (sin separar por origen).
 
 Uso: python3 scripts/comercio/armar_importaciones.py
 """
@@ -11,20 +14,52 @@ import re
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1].parent
-ENTRADA = RAIZ / 'scripts' / 'comercio' / 'descargas' / 'impo-CO.jsonl'
-SALIDA = RAIZ / 'server' / 'comercio' / 'datos-comercio' / 'importaciones-CO.json'
+DESCARGAS = RAIZ / 'scripts' / 'comercio' / 'descargas'
+ENTRADA = DESCARGAS / 'impo-CO.jsonl'
+OTROS = DESCARGAS / 'impo-otros.jsonl'
+DATOS = RAIZ / 'server' / 'comercio' / 'datos-comercio'
+SALIDA = DATOS / 'importaciones-CO.json'
+
+# País importador: nombre, período consultado y métrica de su aduana.
+IMPORTADORES = {
+    'MX': ('México', '2025-09-01', '2026-08-31', 'FOB'),
+    'CL': ('Chile', '2025-11-01', '2026-10-31', 'FOB'),
+    'PE': ('Perú', '2025-11-01', '2026-10-31', 'FOB'),
+    'AR': ('Argentina', '2025-11-01', '2026-10-31', 'FOB'),
+    'EC': ('Ecuador', '2025-11-01', '2026-10-31', 'FOB'),
+    'PA': ('Panamá', '2025-11-01', '2026-10-31', 'FOB'),
+    'CR': ('Costa Rica', '2025-06-01', '2026-05-31', 'CIF'),
+    'UY': ('Uruguay', '2025-11-01', '2026-10-31', 'FOB'),
+    'PY': ('Paraguay', '2025-11-01', '2026-10-31', 'FOB'),
+    'VE': ('Venezuela', '2023-09-01', '2024-08-31', 'FOB'),
+}
 
 PAISES = {
     'CHINA': 'China', 'VIETNAM': 'Vietnam', 'INDONESIA': 'Indonesia', 'BRAZIL': 'Brasil', 'ECUADOR': 'Ecuador',
     'CAMBODIA': 'Camboya', 'BANGLADESH': 'Bangladés', 'TURKEY': 'Turquía', 'PERU': 'Perú', 'UNITED STATES': 'Estados Unidos',
     'MEXICO': 'México', 'SLOVENIA': 'Eslovenia', 'BULGARIA': 'Bulgaria', 'TAIWAN': 'Taiwán', 'THAILAND': 'Tailandia',
     'SPAIN': 'España', 'FRANCE': 'Francia', 'GERMANY': 'Alemania', 'ITALY': 'Italia', 'JAPAN': 'Japón', 'INDIA': 'India',
-    'SOUTH KOREA': 'Corea del Sur', 'POLAND': 'Polonia',
+    'SOUTH KOREA': 'Corea del Sur', 'POLAND': 'Polonia', 'MALAYSIA': 'Malasia', 'CANADA': 'Canadá',
+    'COLOMBIA': 'Colombia', 'ARGENTINA': 'Argentina', 'PAKISTAN': 'Pakistán', 'PANAMA': 'Panamá',
+    'URUGUAY': 'Uruguay', 'HONG KONG': 'Hong Kong', 'SWEDEN': 'Suecia', 'EL SALVADOR': 'El Salvador',
+    'UNITED ARAB EMIRATES': 'Emiratos Árabes Unidos', 'CHILE': 'Chile', 'PARAGUAY': 'Paraguay',
 }
 
 # Lo que no es una empresa a la que se le pueda vender: entidades públicas,
-# bancos que importan maquinaria en leasing, embajadas.
-EXCLUIR = re.compile(r'^(BANCO|BANCOLOMBIA|FONDO ROTATORIO|FUERZA AEREA|EMBAJADA|UNION TEMPORAL|UNIDAD ADMINISTRATIVA)', re.I)
+# bancos que importan maquinaria en leasing, embajadas, registros sin
+# nombre y razones sociales que son un número.
+EXCLUIR = re.compile(
+    r'^(BANCO|BANCOLOMBIA|FONDO ROTATORIO|FUERZA AEREA|EMBAJADA|UNION TEMPORAL|UNIDAD ADMINISTRATIVA|DESCONOCIDO|SE DESCONOCE'
+    r'|MINISTERIO|INSTITUTO|AUTORIDAD|ADMINISTRACION NAL|DIRECCION GENERAL|EMP PUBLICA|CORP ELECTRICA DEL ECUADOR'
+    r'|PETROLEOS DE VENEZUELA|PDVSA|CORP VENEZOLANA|C A VENEZOLANA DE INDUSTRIAS|FUNDACION|MINERIA BINACIONAL'
+    r'|METANOL DE ORIENTE|TRANSPORTE MASIVO|\d)', re.I)
+# Agentes de carga y operadores logísticos: mueven la mercancía, no la compran.
+CARGA = re.compile(r'INTERMODAL|LOGISTIC|SHIPPING|CARGO\b|FORWARDING|EXPEDITE|AEROCAMIONES|KUEHNE|\bDHL\b|DAMCO|APM ', re.I)
+# Personas naturales que importan a su nombre: no se publican.
+PERSONAS = {
+    'NAVATTA MANZONI CESAR HUGO', 'SILVA NAUAR JORGE FERNANDO', 'SKUNCA SPINELLI CAROLINA',
+    'IRAOLA GARATEGUY ROBERTO', 'HERNANDEZ BERMUDEZ GUSTAVO ADOLFO',
+}
 
 PRODUCTOS = {
     'calzado': ('Calzado', ['64'], 'calzado zapatos zapato tenis zapatillas botas sandalias shoes footwear sneakers'),
@@ -52,6 +87,55 @@ RENOMBRAR = {
 def lista(filas, n):
     vistas = [[RENOMBRAR.get(nombre.strip(), nombre.strip()), round(v)] for nombre, v in filas if not EXCLUIR.match(nombre.strip()) and v >= 100_000]
     return sorted(vistas, key=lambda x: -x[1])[:n]
+
+
+def limpiar(nombre: str, iso: str) -> str:
+    """Quita lo que la aduana pega al nombre: RUC, IDs, sufijos cortados."""
+    n = nombre.strip().replace('`', "'")
+    n = n.split(' - ')[0].strip()
+    n = re.sub(r'\s+X$', '', n)
+    n = re.sub(r'\s+SIN TIPO DE SOCIEDAD$', '', n)
+    if iso == 'CR':
+        # La aduana de Costa Rica corta el nombre a 40 letras ("... SOCIEDAD DE RESPONSAB").
+        n = re.sub(r'\s+(SOC\w*|SO)(\s.*)?$', '', n)
+    return n
+
+
+def empresas(filas, iso: str, n: int):
+    total = {}
+    for nombre, v in filas:
+        crudo = nombre.strip()
+        if EXCLUIR.match(crudo) or CARGA.search(crudo) or crudo in PERSONAS or v < 100_000:
+            continue
+        limpio = limpiar(crudo, iso)
+        total[limpio] = total.get(limpio, 0) + round(v)
+    return sorted(([k, v] for k, v in total.items()), key=lambda x: -x[1])[:n]
+
+
+def otros_paises() -> None:
+    registros = [json.loads(l) for l in OTROS.read_text(encoding='utf-8').splitlines() if l.strip()]
+    for iso, (pais, desde, hasta, metrica) in IMPORTADORES.items():
+        productos = []
+        for pid, (nombre, prefijos, sinonimos) in PRODUCTOS.items():
+            r = next((x for x in registros if x['pais'] == iso and x['id'] == pid), None)
+            if not r:
+                continue
+            origenes = [[PAISES[o], round(v)] for o, v in sorted(r['origenes'], key=lambda x: -x[1])
+                        if o != 'UNKNOWN' and PAISES[o] != pais]
+            productos.append({
+                'id': pid,
+                'nombre': nombre,
+                'prefijos': prefijos,
+                'sinonimos': sinonimos.split(),
+                'origenes': origenes,
+                'porOrigen': [],
+                'importadores': empresas(r['imp'], iso, 8),
+                'proveedores': empresas(r['prov'], iso, 5),
+            })
+        datos = {'pais': pais, 'iso': iso, 'desde': desde, 'hasta': hasta, 'metrica': metrica, 'productos': productos}
+        salida = DATOS / f'importaciones-{iso}.json'
+        salida.write_text(json.dumps(datos, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        print(salida.name, len(productos), 'productos')
 
 
 def main() -> None:
@@ -84,6 +168,7 @@ def main() -> None:
     }
     SALIDA.write_text(json.dumps(datos, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(SALIDA.name, len(productos), 'productos', sum(len(p['porOrigen']) for p in productos), 'orígenes con empresas')
+    otros_paises()
 
 
 if __name__ == '__main__':
