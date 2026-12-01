@@ -29,7 +29,8 @@ IMPORTADORES = {
     'AR': ('Argentina', '2025-11-01', '2026-10-31', 'FOB'),
     'EC': ('Ecuador', '2025-11-01', '2026-10-31', 'FOB'),
     'PA': ('Panamá', '2025-11-01', '2026-10-31', 'FOB'),
-    'CR': ('Costa Rica', '2025-06-01', '2026-05-31', 'CIF'),
+    # Costa Rica: la aduana sólo responde por trimestre y jun–ago 2025 no carga; todo sale del detalle sep–may.
+    'CR': ('Costa Rica', '2025-09-01', '2026-05-31', 'CIF'),
     'UY': ('Uruguay', '2025-11-01', '2026-10-31', 'FOB'),
     'PY': ('Paraguay', '2025-11-01', '2026-10-31', 'FOB'),
     'VE': ('Venezuela', '2023-09-01', '2024-08-31', 'FOB'),
@@ -62,11 +63,12 @@ EXCLUIR = re.compile(
     r'^(BANCO|BANCOLOMBIA|FONDO ROTATORIO|FUERZA AEREA|EMBAJADA|UNION TEMPORAL|UNIDAD ADMINISTRATIVA|DESCONOCIDO|SE DESCONOCE'
     r'|MINISTERIO|INSTITUTO|AUTORIDAD|ADMINISTRACION NAL|DIRECCION GENERAL|EMP PUBLICA|CORP ELECTRICA DEL ECUADOR'
     r'|PETROLEOS DE VENEZUELA|PDVSA|CORP VENEZOLANA|C A VENEZOLANA DE INDUSTRIAS|FUNDACION|MINERIA BINACIONAL'
-    r'|METANOL DE ORIENTE|TRANSPORTE MASIVO|REGISTRO NACIONAL|FIDEICOMISO|CLASIFICACION GENERAL|OFICINA SANITARIA|\d+ \d{3} \d{6})', re.I)
+    r'|METANOL DE ORIENTE|TRANSPORTE MASIVO|REGISTRO NACIONAL|FIDEICOMISO|CLASIFICACION GENERAL|OFICINA SANITARIA|CAJA COSTARRICENSE|CONSEJO NACIONAL|CORREOS DE|\d+ \d{3} \d{6})', re.I)
 # Agentes de carga y operadores logísticos: mueven la mercancía, no la compran.
 CARGA = re.compile(r'INTERMODAL|LOGISTIC|SHIPPING|CARGO\b|FORWARDING|EXPEDITE|AEROCAMIONES|KUEHNE|\bDHL\b|DAMCO|APM |COURIER|PARCEL|DB SERVICES', re.I)
 # Personas naturales que importan a su nombre: no se publican.
 PERSONAS = {
+    'HERRERA VIQUEZ PEDRO ANDRES',
     'NAVATTA MANZONI CESAR HUGO', 'SILVA NAUAR JORGE FERNANDO', 'SKUNCA SPINELLI CAROLINA',
     'IRAOLA GARATEGUY ROBERTO', 'HERNANDEZ BERMUDEZ GUSTAVO ADOLFO', 'LUIS URETA DIAZ',
     'AGUIRRE SERRANO SANTIAGO FERNANDO', 'ALBAN ORDONEZ JOSE LUIS', 'CASTILLO CALLE JEANNETTE SARVELLA',
@@ -128,6 +130,11 @@ def limpiar(nombre: str, iso: str) -> str:
     n = re.sub(r'\s+SIN TIPO DE SOCIEDAD$', '', n)
     n = re.sub(r'^[A-Z&]{3,4}\d{6}[A-Z0-9]{3}\s+', '', n)  # RFC pegado al nombre
     n = re.sub(r'\s+\d$', '', n)
+    n = n.replace('&AMP;', '&').replace('&AMP', '&')
+    # Dirección pegada al nombre: "LTD11 LOCHSIDE PLACE...", "CORPORATION56 GOSAN RO..."
+    n = re.sub(r'(?<=[A-Z]{3})\d+\s.*$', '', n)
+    n = re.sub(r'\s+(ROD DR|CELESTINE|KINGBIRD)\b.*$', '', n)
+    n = n.replace('LA CORUNA DE ZARAGO', 'LA CORUÑA DE ZARAGOZ').replace('ZARAGOZZ', 'ZARAGOZ').replace('LOS NINOS DE', 'LOS NIÑOS DE')
     n = n.replace('COMPA&IA', 'COMPAÑIA').replace('COMPA?IA', 'COMPAÑIA').replace('COMPAIA', 'COMPAÑIA').replace('DISEOS', 'DISEÑOS')
     if iso == 'CR':
         # La aduana de Costa Rica corta el nombre a 40 letras ("... SOCIEDAD DE RESPONSAB").
@@ -186,13 +193,17 @@ def desde_detalle(detalle, iso, pid, pais):
     }
 
 
+# Países que se arman sólo con la consulta origen × empresa (misma ventana para todo).
+SOLO_DETALLE = {'CR'}
+
+
 def otros_paises() -> None:
     registros = [json.loads(l) for l in OTROS.read_text(encoding='utf-8').splitlines() if l.strip()]
     detalle = [json.loads(l) for l in DETALLE.read_text(encoding='utf-8').splitlines() if l.strip()] if DETALLE.exists() else []
     for iso, (pais, desde, hasta, metrica) in IMPORTADORES.items():
         productos = []
         for pid, (nombre, prefijos, sinonimos) in PRODUCTOS.items():
-            r = next((x for x in registros if x['pais'] == iso and x['id'] == pid), None)
+            r = None if iso in SOLO_DETALLE else next((x for x in registros if x['pais'] == iso and x['id'] == pid), None)
             if not r:
                 derivado = desde_detalle(detalle, iso, pid, pais)
                 if derivado and len(derivado['importadores']) >= 3:

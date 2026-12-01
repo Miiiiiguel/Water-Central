@@ -2,7 +2,8 @@
 en una línea de descargas/impo-detalle.jsonl: por cada origen principal,
 las empresas que más traen de ahí.
 
-Uso: python3 scripts/comercio/extraer_detalle.py PAIS PRODUCTO imp|prov ARCHIVO
+Uso: python3 scripts/comercio/extraer_detalle.py PAIS PRODUCTO imp|prov ARCHIVO [ARCHIVO...]
+Varios archivos (p. ej. un trimestre cada uno) se suman en una sola línea.
 """
 import json
 import sys
@@ -12,8 +13,10 @@ SALIDA = Path(__file__).resolve().parent / 'descargas' / 'impo-detalle.jsonl'
 
 
 def main() -> None:
-    pais, pid, tipo, archivo = sys.argv[1:5]
-    filas = json.loads(Path(archivo).read_text(encoding='utf-8'))['data']['pivotData']['pivotResults']
+    pais, pid, tipo = sys.argv[1:4]
+    filas = []
+    for archivo in sys.argv[4:]:
+        filas += json.loads(Path(archivo).read_text(encoding='utf-8'))['data']['pivotData']['pivotResults']
     por_origen: dict[str, dict[str, float]] = {}
     for f in filas:
         valores = list(f.values())
