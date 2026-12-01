@@ -17,6 +17,7 @@ RAIZ = Path(__file__).resolve().parents[1].parent
 DESCARGAS = RAIZ / 'scripts' / 'comercio' / 'descargas'
 ENTRADA = DESCARGAS / 'impo-CO.jsonl'
 OTROS = DESCARGAS / 'impo-otros.jsonl'
+DETALLE = DESCARGAS / 'impo-detalle.jsonl'
 DATOS = RAIZ / 'server' / 'comercio' / 'datos-comercio'
 SALIDA = DATOS / 'importaciones-CO.json'
 
@@ -52,13 +53,16 @@ EXCLUIR = re.compile(
     r'^(BANCO|BANCOLOMBIA|FONDO ROTATORIO|FUERZA AEREA|EMBAJADA|UNION TEMPORAL|UNIDAD ADMINISTRATIVA|DESCONOCIDO|SE DESCONOCE'
     r'|MINISTERIO|INSTITUTO|AUTORIDAD|ADMINISTRACION NAL|DIRECCION GENERAL|EMP PUBLICA|CORP ELECTRICA DEL ECUADOR'
     r'|PETROLEOS DE VENEZUELA|PDVSA|CORP VENEZOLANA|C A VENEZOLANA DE INDUSTRIAS|FUNDACION|MINERIA BINACIONAL'
-    r'|METANOL DE ORIENTE|TRANSPORTE MASIVO|\d+ \d{3} \d{6})', re.I)
+    r'|METANOL DE ORIENTE|TRANSPORTE MASIVO|REGISTRO NACIONAL|FIDEICOMISO|CLASIFICACION GENERAL|\d+ \d{3} \d{6})', re.I)
 # Agentes de carga y operadores logísticos: mueven la mercancía, no la compran.
-CARGA = re.compile(r'INTERMODAL|LOGISTIC|SHIPPING|CARGO\b|FORWARDING|EXPEDITE|AEROCAMIONES|KUEHNE|\bDHL\b|DAMCO|APM ', re.I)
+CARGA = re.compile(r'INTERMODAL|LOGISTIC|SHIPPING|CARGO\b|FORWARDING|EXPEDITE|AEROCAMIONES|KUEHNE|\bDHL\b|DAMCO|APM |COURIER|PARCEL|DB SERVICES', re.I)
 # Personas naturales que importan a su nombre: no se publican.
 PERSONAS = {
     'NAVATTA MANZONI CESAR HUGO', 'SILVA NAUAR JORGE FERNANDO', 'SKUNCA SPINELLI CAROLINA',
-    'IRAOLA GARATEGUY ROBERTO', 'HERNANDEZ BERMUDEZ GUSTAVO ADOLFO',
+    'IRAOLA GARATEGUY ROBERTO', 'HERNANDEZ BERMUDEZ GUSTAVO ADOLFO', 'LUIS URETA DIAZ',
+    'AGUIRRE SERRANO SANTIAGO FERNANDO', 'ALBAN ORDONEZ JOSE LUIS', 'CASTILLO CALLE JEANNETTE SARVELLA',
+    'MERO PILLIGUA GLORIA MARIA', 'PEREZ PADILLA CARLOS ANDRES', 'SOLIS GOMEZJURADO HUGO MARCELO',
+    'ZHUO YAO GUOLONG', 'IRIARTE VARGAS JUAN CARLOS', 'BOLÍVAR VALLARINO',
 }
 
 PRODUCTOS = {
@@ -95,6 +99,7 @@ def limpiar(nombre: str, iso: str) -> str:
     n = n.split(' - ')[0].strip()
     n = re.sub(r'\s+X$', '', n)
     n = re.sub(r'\s+SIN TIPO DE SOCIEDAD$', '', n)
+    n = n.replace('COMPA?IA', 'COMPAÑIA')
     if iso == 'CR':
         # La aduana de Costa Rica corta el nombre a 40 letras ("... SOCIEDAD DE RESPONSAB").
         n = re.sub(r'\s+(SOC\w*|SO)(\s.*)?$', '', n)
@@ -112,8 +117,26 @@ def empresas(filas, iso: str, n: int):
     return sorted(([k, v] for k, v in total.items()), key=lambda x: -x[1])[:n]
 
 
+def detalle_por_origen(detalle, iso, pid, origenes):
+    """Quién trae el producto de cada origen principal (y quién se lo vende)."""
+    imp = next((d['porOrigen'] for d in detalle if d['pais'] == iso and d['id'] == pid and d['tipo'] == 'imp'), {})
+    prov = next((d['porOrigen'] for d in detalle if d['pais'] == iso and d['id'] == pid and d['tipo'] == 'prov'), {})
+    por_nombre = {PAISES.get(o, o): o for o in imp}
+    salida = []
+    for origen, _ in origenes:
+        crudo = por_nombre.get(origen)
+        if not crudo:
+            continue
+        importadores = empresas(imp[crudo], iso, 8)
+        if len(importadores) < 2:
+            continue
+        salida.append({'origen': origen, 'importadores': importadores, 'proveedores': empresas(prov.get(crudo, []), iso, 5)})
+    return salida
+
+
 def otros_paises() -> None:
     registros = [json.loads(l) for l in OTROS.read_text(encoding='utf-8').splitlines() if l.strip()]
+    detalle = [json.loads(l) for l in DETALLE.read_text(encoding='utf-8').splitlines() if l.strip()] if DETALLE.exists() else []
     for iso, (pais, desde, hasta, metrica) in IMPORTADORES.items():
         productos = []
         for pid, (nombre, prefijos, sinonimos) in PRODUCTOS.items():
@@ -128,14 +151,14 @@ def otros_paises() -> None:
                 'prefijos': prefijos,
                 'sinonimos': sinonimos.split(),
                 'origenes': origenes,
-                'porOrigen': [],
+                'porOrigen': detalle_por_origen(detalle, iso, pid, origenes),
                 'importadores': empresas(r['imp'], iso, 8),
                 'proveedores': empresas(r['prov'], iso, 5),
             })
         datos = {'pais': pais, 'iso': iso, 'desde': desde, 'hasta': hasta, 'metrica': metrica, 'productos': productos}
         salida = DATOS / f'importaciones-{iso}.json'
         salida.write_text(json.dumps(datos, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-        print(salida.name, len(productos), 'productos')
+        print(salida.name, len(productos), 'productos', sum(len(p['porOrigen']) for p in productos), 'orígenes con empresas')
 
 
 def main() -> None:

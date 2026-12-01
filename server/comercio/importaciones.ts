@@ -306,7 +306,10 @@ export function buscarImportaciones(consulta: string): ResearchResult | null {
     if (detalle) {
       summary = `Quién importa ${nombre} de ${origen} a ${pais} (${periodo(datos)}, valor ${datos.metrica}). ${origen} es el ${puesto + 1}.º origen; los otros principales: ${otros.join(', ')}.`;
     } else if (hayGenerales) {
-      summary = `${pais} importó ${usd(valor)} de ${nombre} desde ${origen} (${periodo(datos)}, valor ${datos.metrica}); es el ${puesto + 1}.º origen, y los otros principales son ${otros.join(', ')}. La aduana de ${pais} no separa a los importadores por origen: estos son los que más ${corto} traen en total.${sinProveedores}`;
+      const porOrigen = p.porOrigen.length
+        ? `El detalle por origen lo tenemos para ${p.porOrigen.map((x) => x.origen).join(', ')}; estos son los que más ${corto} traen en total.`
+        : `La aduana de ${pais} no separa a los importadores por origen: estos son los que más ${corto} traen en total.`;
+      summary = `${pais} importó ${usd(valor)} de ${nombre} desde ${origen} (${periodo(datos)}, valor ${datos.metrica}); es el ${puesto + 1}.º origen, y los otros principales son ${otros.join(', ')}. ${porOrigen}${sinProveedores}`;
     } else {
       summary = `${pais} importó ${usd(valor)} de ${nombre} desde ${origen} (${periodo(datos)}), pero por ahora el detalle de empresas lo tenemos para ${p.porOrigen.map((x) => x.origen).join(', ')}.`;
     }
@@ -315,7 +318,8 @@ export function buscarImportaciones(consulta: string): ResearchResult | null {
 
   // Sin origen (o uno que no está entre los principales): de dónde viene y quién lo trae.
   for (const [o, v] of p.origenes) rows.push(resumen(o, usd(v)));
-  const primero = p.porOrigen[0];
+  // Con importadores en total (los demás países), esos; si no (Colombia), los del primer origen.
+  const primero = hayGenerales ? undefined : p.porOrigen[0];
   if (primero) {
     for (const [n, v] of primero.importadores.slice(0, 6)) rows.push(importador(n, `Lo trae de ${primero.origen} · ${usd(v)}`));
     for (const [n, v] of primero.proveedores.slice(0, 4)) rows.push(proveedor(n, `Le vende a ${pais} · ${usd(v)}`));
@@ -325,6 +329,6 @@ export function buscarImportaciones(consulta: string): ResearchResult | null {
   const aviso = origen ? `${origen} no está entre los orígenes principales de ${nombre}${pais === 'Colombia' ? '' : ` en ${pais}`}. ` : '';
   const summary = primero
     ? `${aviso}De dónde importa ${pais} ${nombre} (${periodo(datos)}, valor ${datos.metrica}) y quién lo trae de ${primero.origen}. Agrega el país ("${corto} de ${p.porOrigen[1]?.origen ?? 'China'}") para ver quién lo trae de ahí.`
-    : `${aviso}De dónde importa ${pais} ${nombre} (${periodo(datos)}, valor ${datos.metrica}) y quiénes son los que más lo traen, sumando todos los orígenes.${sinProveedores}`;
+    : `${aviso}De dónde importa ${pais} ${nombre} (${periodo(datos)}, valor ${datos.metrica}) y quiénes son los que más lo traen, sumando todos los orígenes.${p.porOrigen.length ? ` Agrega el origen ("${corto} de ${p.porOrigen[0].origen} a ${pais}") para ver quién lo trae de ahí.` : ''}${sinProveedores}`;
   return { summary, rows, total: rows.length };
 }

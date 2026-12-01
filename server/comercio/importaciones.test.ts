@@ -152,6 +152,24 @@ describe('buscar importaciones', () => {
     expect(r.rows.some((x) => x.tipo === 'importador')).toBe(true);
   });
 
+  it('otro país con detalle por origen: quién lo trae de ahí', () => {
+    const conDetalle: DatosImpo = {
+      ...mexico,
+      productos: [{ ...mexico.productos[0], porOrigen: [{ origen: 'Vietnam', importadores: [['LEGO MEXICO SA DE CV', 50_000_000]], proveedores: [['LEGO SYSTEMS A S', 40_000_000]] }] }],
+    };
+    usarImportaciones([datos, conDetalle]);
+    const r = buscarImportaciones('juguetes de Vietnam a México')!;
+    expect(r.summary).toContain('Quién importa juguetes, juegos y videojuegos de Vietnam a México');
+    expect(r.rows.find((x) => x.tipo === 'importador')).toEqual({ label: 'Lego Mexico SA de CV', value: 'Lo trae de Vietnam · US$ 50,0 M', tipo: 'importador' });
+    expect(r.rows.find((x) => x.tipo === 'proveedor')?.value).toBe('Le vende a México · US$ 40,0 M');
+    // Sin origen: los que más traen en total, y cómo pedir el detalle.
+    const general = buscarImportaciones('juguetes en México')!;
+    expect(general.rows.find((x) => x.tipo === 'importador')?.value).toBe('Todos los orígenes · US$ 150 M');
+    expect(general.summary).toContain('"juguetes de Vietnam a México"');
+    // Un origen sin detalle: el valor, los de siempre, y para cuáles hay detalle.
+    expect(buscarImportaciones('juguetes de China en México')!.summary).toContain('El detalle por origen lo tenemos para Vietnam');
+  });
+
   it('dice cuando la aduana no publica proveedores', () => {
     usarImportaciones([datos, chile]);
     expect(buscarImportaciones('importadores chilenos de juguetes')!.summary).toContain('no publica quién se lo vende');
