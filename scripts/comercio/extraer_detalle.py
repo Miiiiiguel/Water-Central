@@ -17,7 +17,10 @@ def main() -> None:
     por_origen: dict[str, dict[str, float]] = {}
     for f in filas:
         valores = list(f.values())
-        origen, empresa, v = str(valores[1]).strip(), str(valores[3]).strip(), float(f['GrandTotal'] or 0)
+        total = f.get('GrandTotal')
+        if total is None:  # con timePeriod el total llega con otro nombre: el último número de la fila
+            total = next((x for x in reversed(valores) if isinstance(x, (int, float))), 0)
+        origen, empresa, v = str(valores[1]).strip(), str(valores[3]).strip(), float(total or 0)
         e = por_origen.setdefault(origen, {})
         e[empresa] = e.get(empresa, 0) + v
     orden = sorted(por_origen, key=lambda o: -sum(por_origen[o].values()))[:8]
