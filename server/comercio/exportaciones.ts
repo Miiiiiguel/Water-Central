@@ -2,6 +2,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizar } from '../hts/glosario';
+import { PALABRAS_COMUNES } from './entender';
 import type { ResearchResult, ResearchRow } from '../connectors';
 
 // Lo que exporta cada país de la base al mundo, por grupo de producto
@@ -108,6 +109,16 @@ for (const n of ['Francia', 'Italia', 'España', 'Alemania', 'China', 'Japón', 
 
 const DESTINO_PREP = '(a|al|hacia|para|to|en)';
 
+/** Las palabras que esta base sabe leer, para corregir la ortografía de la consulta. */
+export function palabrasExportaciones(): string[] {
+  const out = [...Object.values(EXPORTADORES).flat(), ...Object.keys(ALIAS_DESTINO), 'destino destinos mercado mercados compradores clientes'];
+  for (const d of cargarExportaciones()) {
+    out.push(d.pais);
+    for (const p of d.productos) out.push(p.nombre, ...p.sinonimos, ...p.destinos.map(([n]) => n));
+  }
+  return out;
+}
+
 /** El país que exporta: "café de Colombia", "flores colombianas", "Perú exporta". */
 export function exportadorDe(consulta: string): DatosExpo | null {
   const t = ` ${normalizar(consulta)} `;
@@ -116,8 +127,8 @@ export function exportadorDe(consulta: string): DatosExpo | null {
     for (const n of EXPORTADORES[d.iso] ?? [normalizar(d.pais)]) {
       const m = new RegExp(`( \\w+)? ${n} `).exec(t);
       if (!m) continue;
-      // "a Colombia" es destino, no origen.
-      if (new RegExp(`^ ${DESTINO_PREP}$`).test(m[1] ?? '')) continue;
+      // "a Colombia" es destino, no origen... salvo "le compran cacao a Ecuador".
+      if (new RegExp(`^ ${DESTINO_PREP}$`).test(m[1] ?? '') && !new RegExp(` compra\\w* .*${m[1]} ${n} `).test(t)) continue;
       if (!mejor || m.index < mejor.pos) mejor = { d, pos: m.index };
     }
   }
@@ -147,9 +158,11 @@ const raiz = (w: string) => (w.length <= 4 ? w : w.replace(/(es|s)$/, '').slice(
 
 /** El grupo de producto que tiene que ver con lo que se busca. */
 export function productoExpo(consulta: string, datos: DatosExpo): ProductoExpo | null {
+  // Los países y las palabras de todos los días no dicen qué producto es ("España" no es "espárragos").
+  const paises = new Set(Array.from(nombresDestino().keys()).concat(Object.values(EXPORTADORES).flat()).flatMap((n) => n.split(' ')));
   const palabras = normalizar(consulta)
     .split(' ')
-    .filter((w) => w.length > 2);
+    .filter((w) => w.length > 2 && !PALABRAS_COMUNES.has(w) && !paises.has(w));
   let mejor: { p: ProductoExpo; puntos: number } | null = null;
   for (const p of datos.productos) {
     const texto = ` ${normalizar([p.nombre, ...p.sinonimos].join(' '))} `;
@@ -162,7 +175,8 @@ export function productoExpo(consulta: string, datos: DatosExpo): ProductoExpo |
 
 const REGION = new Set(['Colombia', 'México', 'Perú', 'Ecuador', 'Chile', 'Argentina', 'Uruguay', 'Paraguay', 'Panamá', 'Costa Rica', 'Venezuela', 'Estados Unidos']);
 
-const PIDE_DESTINOS = / (destino\w*|mercado\w*|a donde|adonde|a que pais\w*|hacia donde|a quien\w* le vende\w*|quien\w* compra\w*|compradores|clientes) /;
+const PIDE_DESTINOS =
+  / (destino\w*|mercado\w*|a donde|adonde|a que pais\w*|que pais\w* (le |lo |la |se )?compra\w*|hacia donde|(?<!de )donde (se )?(le )?(vende|exporta|manda|envia|lleva)\w*|a quien\w* (le |se )?(vende|exporta|manda)\w*|quien\w* (le |lo |se )?compra\w*|compradores|clientes) /;
 
 /**
  * ¿Pregunta por exportaciones a destinos? "café de Colombia a Alemania",
@@ -178,7 +192,10 @@ export function pideExportaciones(consulta: string): boolean {
     return !!dest && !REGION.has(dest) && cargarExportaciones().some((d) => productoExpo(consulta, d)?.destinos.some(([n]) => n === dest));
   }
   if (!productoExpo(consulta, exp)) return false;
+  // Los países sin empresas no están en la base de exportaciones a EE. UU.: todo lo suyo se contesta acá.
+  if (exp.conEmpresas === false) return true;
   const dest = destinoDe(consulta, exp.pais);
+  // A EE. UU. contesta la base de exportaciones a EE. UU.
   return (!!dest && dest !== 'Estados Unidos') || PIDE_DESTINOS.test(t);
 }
 

@@ -2,6 +2,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizar } from '../hts/glosario';
+import { PALABRAS_COMUNES } from './entender';
 import type { ResearchResult, ResearchRow } from '../connectors';
 
 // Lo que importan Colombia y los demás países de la base de los productos
@@ -198,7 +199,14 @@ export function origenDe(consulta: string, importador?: string): string | null {
   return mejor?.origen ?? null;
 }
 
-const PALABRAS_IMPO = / (importa\w*|import\w*|trae[n]?|traer) /;
+/** Las palabras que esta base sabe leer, para corregir la ortografía de la consulta. */
+export function palabrasImportaciones(): string[] {
+  const out = [...Object.values(ORIGENES).flat(), ...IMPORTADORES.flatMap((i) => [...i.nombres, i.pais]), 'importa importan importar importadores proveedores trae traen traer'];
+  for (const d of cargarTodas()) for (const p of d.productos) out.push(p.nombre, ...p.sinonimos);
+  return out;
+}
+
+const PALABRAS_IMPO = / (importa\w*|import\w*|trae[n]?|traer|proveedor\w*) /;
 
 /** ¿Pregunta por importaciones? ("quién importa", "importadores", "traen de", "calzado en México"). */
 export function pideImportaciones(consulta: string): boolean {
@@ -208,7 +216,7 @@ export function pideImportaciones(consulta: string): boolean {
   const o = origenDe(consulta, imp?.pais);
   if (o && !TAMBIEN_EXPORTAN.has(o)) return true;
   // "calzado en México": un producto de la base, comprado en un país.
-  if (!imp || !new RegExp(` (en|a|al) ${normalizar(imp.pais)} `).test(t)) return false;
+  if (!imp || !new RegExp(` (en|a|al|para|hacia) ${normalizar(imp.pais)} `).test(t)) return false;
   const datos = cargarTodas().find((d) => d.iso === imp.iso);
   return !!datos && !!productoDe(consulta, datos);
 }
@@ -217,9 +225,10 @@ const raiz = (w: string) => (w.length <= 4 ? w : w.replace(/(es|s)$/, '').slice(
 
 /** El producto de la base que tiene que ver con lo que se busca. */
 export function productoDe(consulta: string, datos: DatosImpo): ProductoImpo | null {
+  const paises = new Set([...Object.values(ORIGENES).flat(), ...IMPORTADORES.flatMap((i) => i.nombres)].flatMap((n) => n.split(' ')));
   const palabras = normalizar(consulta)
     .split(' ')
-    .filter((w) => w.length > 2);
+    .filter((w) => w.length > 2 && !PALABRAS_COMUNES.has(w) && !paises.has(w));
   let mejor: { p: ProductoImpo; puntos: number } | null = null;
   for (const p of datos.productos) {
     const texto = ` ${normalizar([p.nombre, ...p.sinonimos].join(' '))} `;

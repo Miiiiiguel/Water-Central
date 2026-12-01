@@ -120,8 +120,8 @@ export const SOURCE_BLURB: Record<ResearchSource, { es: string; en: string }> = 
     en: 'products, sales and competition on TikTok Shop',
   },
   aduanas: {
-    es: 'lo que 11 países de Latinoamérica exportan (a qué destinos, quién exporta y quién compra) y lo que importan (quién lo trae y de dónde). Busca "café de Colombia a Alemania", "a dónde exporta Perú arándanos", "calzado de China" o "juguetes en México"',
-    en: 'what 11 Latin American countries export (to which destinations, who exports, who buys) and what they import (who brings it in, from where). Search in Spanish: "café de Colombia a Alemania", "a dónde exporta Perú arándanos", "calzado de China" or "juguetes en México"',
+    es: 'lo que 17 países de Latinoamérica exportan (a qué destinos, quién exporta y quién compra) y lo que importan (quién lo trae y de dónde). Escribe como hablas, aunque sea con errores: "café de Colombia a Alemania", "a dónde exporta Perú arándanos", "kien inporta calsado de china" o "juguetes en México"',
+    en: 'what 17 Latin American countries export (to which destinations, who exports, who buys) and what they import (who brings it in, from where). Search in plain Spanish, typos are fine: "café de Colombia a Alemania", "a dónde exporta Perú arándanos", "calzado de China" or "juguetes en México"',
   },
   amazon: {
     es: 'los productos que más venden en Amazon EE. UU., con precio, compras al mes, estrellas y cuántos vendedores compiten',

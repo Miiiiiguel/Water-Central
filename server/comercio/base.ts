@@ -3,8 +3,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizar } from '../hts/glosario';
 import type { ResearchResult, ResearchRow } from '../connectors';
-import { buscarImportaciones, cargarTodas, pideImportaciones } from './importaciones';
-import { buscarExportaciones, cargarExportaciones, pideExportaciones } from './exportaciones';
+import { buscarImportaciones, cargarTodas, palabrasImportaciones, pideImportaciones } from './importaciones';
+import { buscarExportaciones, cargarExportaciones, palabrasExportaciones, pideExportaciones } from './exportaciones';
+import { armarVocabulario, entenderConsulta, type Vocabulario } from './entender';
 
 // Lo que exporta cada país latino a EE. UU. en los últimos 12 meses con
 // datos: las partidas que más pesan, quién exporta y, donde la aduana lo
@@ -320,7 +321,27 @@ function respuestaGrupos(producto: string, encontrados: Array<{ pais: DatosPais;
  * sus exportadores y compradores; "camarón" → quién lo exporta, país por
  * país. Sin coincidencias, lo dice.
  */
+// El vocabulario se arma una vez por juego de datos (en las pruebas cambian).
+let vocabulario: { claves: unknown[]; v: Vocabulario } | undefined;
+function vocabularioComercio(): Vocabulario {
+  const claves = [cargarComercio(), cargarTodas(), cargarExportaciones()];
+  if (vocabulario && vocabulario.claves.every((c, i) => c === claves[i])) return vocabulario.v;
+  const textos: string[] = [...Object.values(NOMBRES).flat(), ...Array.from(VACIAS), ...Object.keys(SINONIMOS), ...Object.values(SINONIMOS).flat()];
+  for (const p of cargarComercio() ?? []) {
+    textos.push(p.pais);
+    for (const [, desc, , , cuatro] of p.partidas) textos.push(desc, cuatro ?? '');
+    for (const g of p.productos ?? []) textos.push(g.nombre);
+  }
+  textos.push(...palabrasImportaciones(), ...palabrasExportaciones());
+  vocabulario = { claves, v: armarVocabulario(textos) };
+  return vocabulario.v;
+}
+
 export function buscarComercio(consulta: string, pais?: string): ResearchResult {
+  // Como lo escribe la gente: "kien esporta kamaron d ecuador pa china".
+  // Si ya estaba bien escrita se deja como vino, para repetirla con sus tildes ("café").
+  const entendida = entenderConsulta(consulta, vocabularioComercio());
+  if (entendida && entendida !== normalizar(consulta)) consulta = entendida;
   // "Café de Colombia a Alemania", "a dónde exporta Perú arándanos": exportaciones al mundo.
   if (pideExportaciones(consulta)) {
     const r = buscarExportaciones(consulta);
