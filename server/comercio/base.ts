@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizar } from '../hts/glosario';
 import type { ResearchResult, ResearchRow } from '../connectors';
+import { buscarImportaciones, cargarImportaciones, pideImportaciones } from './importaciones';
 
 // Lo que exporta cada país latino a EE. UU. en los últimos 12 meses con
 // datos: las partidas que más pesan, quién exporta y, donde la aduana lo
@@ -92,7 +93,7 @@ export function usarComercio(datos: DatosPais[] | null): void {
 }
 
 export function hayComercio(): boolean {
-  return !!cargarComercio()?.length;
+  return !!cargarComercio()?.length || !!cargarImportaciones();
 }
 
 // Cómo puede aparecer cada país en lo que escribe el cliente.
@@ -319,6 +320,11 @@ function respuestaGrupos(producto: string, encontrados: Array<{ pais: DatosPais;
  * país. Sin coincidencias, lo dice.
  */
 export function buscarComercio(consulta: string, pais?: string): ResearchResult {
+  // "Quién importa calzado de China": la base de importaciones de Colombia.
+  if (pideImportaciones(consulta)) {
+    const r = buscarImportaciones(consulta);
+    if (r) return r;
+  }
   const todos = cargarComercio() ?? [];
   const { paises: nombrados, palabras, texto } = leerConsulta(consulta);
   const producto = texto;
@@ -345,6 +351,9 @@ export function buscarComercio(consulta: string, pais?: string): ResearchResult 
     // Puede que el producto no esté entre las líneas grandes pero sí sea un grupo ("ropa", "tequila").
     const porNombre = enJuego.map((p) => ({ pais: p, grupos: gruposDe(p, [], palabras) })).filter((x) => x.grupos.length);
     if (porNombre.length) return respuestaGrupos(texto, porNombre);
+    // Lo que no se exporta puede ser algo que Colombia importa ("calzado", "juguetes").
+    const impo = buscarImportaciones(consulta);
+    if (impo) return impo;
     const donde = filtro.size ? `en las exportaciones de ${enJuego.map((p) => p.pais).join(' y ')}` : 'entre los productos que más exportan a EE. UU. los países que cubrimos';
     return {
       summary: `"${consulta}" no aparece ${donde}. Prueba con el nombre genérico del producto ("café", "flores", "camarón", "aguacate") o con el código HS.`,

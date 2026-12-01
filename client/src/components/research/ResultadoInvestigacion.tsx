@@ -100,10 +100,11 @@ function Producto({ fila, puesto }: { fila: ResearchRow; puesto: number }) {
 function Empresa({ fila, puesto }: { fila: ResearchRow; puesto: number }) {
   const datos = partes(fila.value);
   const detalle = datos.length > 1 && !/\d/.test(datos[0]) ? datos.shift() : null;
-  const Icono = fila.tipo === 'comprador' ? Store : Factory;
+  const compra = fila.tipo === 'comprador' || fila.tipo === 'importador';
+  const Icono = compra ? Store : Factory;
   return (
     <div className="flex items-center gap-2.5 rounded-2xl border border-gray-100 bg-white px-2.5 py-2">
-      <span className={`relative flex h-9 w-9 flex-none items-center justify-center rounded-xl ${fila.tipo === 'comprador' ? 'bg-green-50 text-green-700' : 'bg-[#eaf1ff] text-[#1d4ed8]'}`}>
+      <span className={`relative flex h-9 w-9 flex-none items-center justify-center rounded-xl ${compra ? 'bg-green-50 text-green-700' : 'bg-[#eaf1ff] text-[#1d4ed8]'}`}>
         <Icono size={16} />
         <span className="absolute -left-1 -top-1 rounded-full bg-primary px-1 text-[9px] font-black leading-[14px] text-white">{puesto}</span>
       </span>
@@ -156,10 +157,12 @@ export default function ResultadoInvestigacion({
   const productos = resultado.rows.filter((r) => !r.tipo);
   const exportadores = resultado.rows.filter((r) => r.tipo === 'exportador');
   const compradores = resultado.rows.filter((r) => r.tipo === 'comprador');
+  const importadores = resultado.rows.filter((r) => r.tipo === 'importador');
+  const proveedores = resultado.rows.filter((r) => r.tipo === 'proveedor');
   const corte = <T,>(lista: T[]) => (todos ? lista : lista.slice(0, VISIBLES));
   const visibles = corte(productos);
-  const hayMas = [productos, exportadores, compradores].some((l) => l.length > VISIBLES);
-  const empresas = exportadores.length + compradores.length;
+  const hayMas = [productos, exportadores, compradores, importadores, proveedores].some((l) => l.length > VISIBLES);
+  const empresas = exportadores.length + compradores.length + importadores.length + proveedores.length;
   const cuenta = productos.length || empresas;
 
   return (
@@ -212,6 +215,21 @@ export default function ResultadoInvestigacion({
           <Seccion titulo={es ? 'Quién compra en EE. UU.' : 'Who buys in the US'}>
             {corte(compradores).map((r, i) => (
               <Empresa key={`c-${r.label}-${i}`} fila={r} puesto={i + 1} />
+            ))}
+          </Seccion>
+        )}
+
+        {importadores.length > 0 && (
+          <Seccion titulo={es ? 'Quién lo importa' : 'Who imports it'}>
+            {corte(importadores).map((r, i) => (
+              <Empresa key={`i-${r.label}-${i}`} fila={r} puesto={i + 1} />
+            ))}
+          </Seccion>
+        )}
+        {proveedores.length > 0 && (
+          <Seccion titulo={es ? 'Quién se lo vende (proveedores)' : 'Who sells it to them (suppliers)'}>
+            {corte(proveedores).map((r, i) => (
+              <Empresa key={`p-${r.label}-${i}`} fila={r} puesto={i + 1} />
             ))}
           </Seccion>
         )}

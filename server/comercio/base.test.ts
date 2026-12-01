@@ -175,7 +175,7 @@ describe('buscar', () => {
 
   it('sin coincidencias lo dice, sin inventar', () => {
     usarComercio([colombia, peru]);
-    const r = buscarComercio('zapatos');
+    const r = buscarComercio('satélites');
     expect(r.rows).toEqual([]);
     expect(r.summary).toContain('no aparece');
   });

@@ -58,8 +58,8 @@ export interface ResearchRow {
   /** Dónde verlo (la página del producto en el marketplace). */
   url?: string;
   /** 'resumen': un dato del conjunto (rango de precios, total), no un producto. */
-  /** 'resumen': un dato del conjunto; 'exportador' / 'comprador': una empresa (comercio exterior). */
-  tipo?: 'resumen' | 'exportador' | 'comprador';
+  /** 'resumen': un dato del conjunto; el resto: una empresa (comercio exterior). */
+  tipo?: 'resumen' | 'exportador' | 'comprador' | 'importador' | 'proveedor';
 }
 
 export interface ResearchQuota {
@@ -120,8 +120,8 @@ export const SOURCE_BLURB: Record<ResearchSource, { es: string; en: string }> = 
     en: 'products, sales and competition on TikTok Shop',
   },
   aduanas: {
-    es: 'lo que 11 países de Latinoamérica exportan a EE. UU.: productos, cuánto venden, quién exporta y quién compra. Busca un producto ("café"), un país ("Perú") o los dos',
-    en: 'what 11 Latin American countries export to the US: products, how much they sell, who exports and who buys. Search a product in Spanish ("café"), a country ("Perú") or both',
+    es: 'lo que 11 países de Latinoamérica exportan a EE. UU. (quién exporta y quién compra) y lo que Colombia importa (quién lo trae y de quién). Busca "café Perú" o "calzado de China"',
+    en: 'what 11 Latin American countries export to the US (who exports, who buys) and what Colombia imports (who brings it in, from whom). Search in Spanish: "café Perú" or "calzado de China"',
   },
   amazon: {
     es: 'los productos que más venden en Amazon EE. UU., con precio, compras al mes, estrellas y cuántos vendedores compiten',
