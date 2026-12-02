@@ -21,7 +21,9 @@
 import { isConfigured as kalodataConfigured, missingConfig as kalodataMissing, runKalodata as kalodataQuery, type Kind } from './kalodata';
 import { isConfigured as jungleConfigured, missingConfig as jungleMissing, runJungleScout } from './junglescout';
 import { isConfigured as datosConfigured, missingConfig as datosMissing, runAmazonDatos } from './amazon/fuente';
-import { hayComercio, buscarComercio } from './comercio/base';
+import { hayComercio, buscarComercio, coberturaLocal } from './comercio/base';
+import { buscarEnVivo, cubreLaBase, hayVivo, planDe } from './comercio/vivo/consulta';
+import { entornoReal } from './comercio/vivo/route';
 
 // Amazon tiene dos fuentes posibles: la de ventas estimadas por marca
 // (server/junglescout.ts) y la de datos de producto con la base guardada
@@ -211,7 +213,28 @@ export function runAmazon(query: string, country?: string): Promise<ResearchResu
 // Comercio exterior: las exportaciones a EE. UU. guardadas con la app
 // (server/comercio/base.ts). El conector HTTP genérico queda para cuando
 // la fuente exponga una API directa y no haya base.
-export function runSicex(query: string, country?: string): Promise<ResearchResult> {
-  if (hayComercio()) return Promise.resolve(buscarComercio(query, country));
-  return call(readConfig('sicex'), query, country);
+//
+// Lo que la base guardada no tiene (otro país, otro producto, una empresa
+// puntual) se consulta en vivo en la aduana, si una cuenta maestra conectó
+// la consulta en vivo (server/comercio/vivo).
+export async function runSicex(query: string, country?: string): Promise<ResearchResult> {
+  const local = hayComercio() ? buscarComercio(query, country) : null;
+  if (!(await hayVivo(entornoReal))) {
+    if (local) return local;
+    return call(readConfig('sicex'), query, country);
+  }
+  try {
+    const plan = await planDe(query, country);
+    // La base responde lo que tiene; si la pregunta es de un país (o de una
+    // clase de dato) que no está guardado, o la base no encontró nada, se
+    // pregunta en vivo.
+    if (local?.rows.length && (!plan.entendida || cubreLaBase(plan, coberturaLocal()))) return local;
+    const vivo = await buscarEnVivo(entornoReal, query, country, plan);
+    if (vivo && (vivo.rows.length || !local?.rows.length)) return vivo;
+  } catch (err) {
+    // En el log va el detalle; al cliente le queda lo que diga la base.
+    console.error('[aduanas en vivo] falló:', (err as Error).message);
+    if (!local) throw err;
+  }
+  return local ?? call(readConfig('sicex'), query, country);
 }

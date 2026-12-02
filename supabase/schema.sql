@@ -1045,3 +1045,27 @@ alter table public.amazon_busquedas enable row level security;
 
 grant select, insert, update, delete on public.amazon_productos to service_role;
 grant select, insert, update, delete on public.amazon_busquedas to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Comercio exterior en vivo (server/comercio/vivo)
+-- ---------------------------------------------------------------------------
+-- La conexión con la fuente de aduanas: el token de refresco OAuth, cifrado
+-- con INTEGRATIONS_ENC_KEY. Sólo el servidor (service_role) la lee; sin
+-- políticas, nadie más la ve.
+create table if not exists public.comercio_conexion (
+  servicio text primary key,
+  datos_cifrados text not null,
+  actualizado timestamptz not null default now()
+);
+alter table public.comercio_conexion enable row level security;
+
+-- Las respuestas de las búsquedas en vivo, para no repetirlas (30 días).
+create table if not exists public.comercio_busquedas (
+  clave text primary key,
+  resultado jsonb not null,
+  creado timestamptz not null default now()
+);
+alter table public.comercio_busquedas enable row level security;
+
+grant select, insert, update, delete on public.comercio_conexion to service_role;
+grant select, insert, update, delete on public.comercio_busquedas to service_role;

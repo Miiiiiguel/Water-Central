@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { ArrowLeft, Check, Coins, Copy, KeyRound, Loader2, Pause, Play, Plus, Trash2, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import ConexionComercioVivo from '@/components/ConexionComercioVivo';
 import {
   borrarMovimiento,
   cambiarEstado,
@@ -338,6 +339,7 @@ export default function AdminRevendedores() {
         </div>
       </header>
       <div className="container py-8 md:py-12">
+        {user && <ConexionComercioVivo token={token} />}
         <h1 className="mb-6 text-3xl font-black text-primary">Revendedores</h1>
         {cuerpo}
       </div>

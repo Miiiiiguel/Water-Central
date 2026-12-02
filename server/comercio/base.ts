@@ -73,6 +73,20 @@ function empresasDe(grupos: GrupoProducto[], cual: 'exportadores' | 'compradores
 
 const carpeta = () => join(dirname(fileURLToPath(import.meta.url)), 'datos-comercio');
 
+/** Qué países tiene la base guardada, por tipo de dato: para saber cuándo hace falta consultar en vivo. */
+export function coberturaLocal(): { expo: Set<string>; impo: Set<string>; pares: Set<string> } {
+  const c = { expo: new Set<string>(), impo: new Set<string>(), pares: new Set<string>() };
+  const dir = carpeta();
+  if (!existsSync(dir)) return c;
+  for (const f of readdirSync(dir)) {
+    const m = f.match(/^(?:(exportaciones|importaciones|pares)-)?([A-Z]{2})\.json$/);
+    if (!m) continue;
+    const tipo = m[1] === 'importaciones' ? 'impo' : m[1] === 'pares' ? 'pares' : 'expo';
+    c[tipo].add(m[2]);
+  }
+  return c;
+}
+
 let cache: DatosPais[] | null | undefined;
 
 export function cargarComercio(): DatosPais[] | null {
