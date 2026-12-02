@@ -87,9 +87,18 @@ GRUPOS = {
     'medicamentos': ('Medicamentos', ['3002', '3003', '3004'], 'medicamentos farmaceuticos vacunas'),
     'cosmeticos': ('Cosméticos y aseo', ['3303', '3304', '3305', '3307', '3401'], 'cosmeticos maquillaje perfumes champu jabon'),
     'acero': ('Hierro, acero y aluminio', ['72', '73', '76'], 'acero hierro aluminio metal tubos varillas'),
+    'calzado': ('Calzado', ['64'], 'calzado zapatos zapatillas botas sandalias tenis shoes'),
+    'muebles': ('Muebles y colchones', ['94'], 'muebles mueble sillas mesas colchones lamparas furniture'),
+    'juguetes': ('Juguetes y artículos deportivos', ['95'], 'juguetes juegos munecas deportivos balones toys'),
+    'maquinaria': ('Maquinaria y equipos', ['840', '841', '842', '843', '844', '845', '846', '8470', '8472', '8474', '8475', '8476', '8477', '8478', '8479', '848'], 'maquinaria maquinas equipos bombas motores compresores calderas refrigeradores valvulas'),
+    'quimicos': ('Químicos y fertilizantes', ['28', '29', '31', '38'], 'quimicos quimica fertilizantes abonos insecticidas plaguicidas reactivos'),
+    'tabaco': ('Tabaco y cigarros', ['24'], 'tabaco cigarros cigarrillos puros habanos'),
+    'textiles': ('Hilados y telas', ['50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60'], 'textiles telas hilados hilos algodon tejidos lana'),
+    'cuero': ('Cuero y marroquinería', ['41', '42'], 'cuero cueros pieles marroquineria bolsos carteras maletas billeteras'),
+    'mineria': ('Minerales, oro y cobre', ['26', '7106', '7108', '74'], 'mineria minerales oro plata cobre concentrado'),
 }
 
-NO_EMPRESA = re.compile(r'^(DESCONOCIDO|A LA ORDEN|TO THE ORDER|TO ORDER|OTROS|SIN NOMBRE|VARIOS|CLIENTES VARIOS|Y CLIENTES VARIOS)\b|LOGIST\b', re.I)
+NO_EMPRESA = re.compile(r'^(DESCONOCIDO|A LA ORDEN|TO THE ORDER|TO ORDER|OTROS|SIN NOMBRE|VARIOS|CLIENTES VARIOS|Y CLIENTES VARIOS|EMPTY FIELD|PATIOS\b|ALMACEN Y DEPOSITO|ALDEPOSITOS)\b|LOGIST\b|DEPOSITO INTERNACIONAL DE CARGA', re.I)
 
 # Personas naturales: un nombre de pila y ninguna palabra de empresa. No se publican.
 NOMBRES_PILA = set('''JOSE JUAN LUIS CARLOS MARIA JORGE EDUARDO FERNANDO HECTOR ELISEO XIOMARA RODOLFO MATTHEW STEPHEN
@@ -154,6 +163,20 @@ PERSONAS_EXPO = {
     'CARBAJO VICENTE',
     'PERSONA NATURAL',
     'BORDON EVERTH',
+    'REMACHE SABANDO EDMUNDO VLADIMIR',
+    'VERONICA DEL PILAR MONT CAM',
+    'MARCELINA MERMA CONDORI',
+    'MEREDITH KUBICKI',
+    'CHIANG VILLANUEVA KLEBER ARMANDO',
+    'HEREDIA ALOMIA PIERINA ASHLY',
+    'BLANCO MARCELO',
+    'SALIM GENI',
+    'AROCENA ORTIZ DE TARANCO IGNACIO',
+    'GRAJALES BERMUDEZ MAURICIO FABIAN',
+    'PATEL MARTINS KARTER',
+    'EMILSON OMAR SANCHEZ',
+    'HUMBERTO CEBALLOS VALDEZ',
+    'SALMERON SOLANO OLMAN',
 }
 
 
