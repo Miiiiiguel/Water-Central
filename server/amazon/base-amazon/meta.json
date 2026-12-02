@@ -160,42 +160,42 @@
    "nombre": "Belleza y cuidado personal",
    "nombreEn": "Beauty & personal care",
    "nodo": 3760911,
-   "productos": 5
+   "productos": 25
   },
   {
    "id": "deportes",
    "nombre": "Deportes y aire libre",
    "nombreEn": "Sports & outdoors",
    "nodo": 3375251,
-   "productos": 10
+   "productos": 30
   },
   {
    "id": "manualidades",
    "nombre": "Manualidades y costura",
    "nombreEn": "Arts, crafts & sewing",
    "nodo": 2617941011,
-   "productos": 0
+   "productos": 30
   },
   {
    "id": "hecho-a-mano",
    "nombre": "Hecho a mano",
    "nombreEn": "Handmade",
    "nodo": 11260432011,
-   "productos": 0
+   "productos": 30
   },
   {
    "id": "jardin",
    "nombre": "Jardín y exteriores",
    "nombreEn": "Patio, lawn & garden",
    "nodo": 2972638011,
-   "productos": 0
+   "productos": 30
   },
   {
    "id": "herramientas",
    "nombre": "Herramientas y mejoras del hogar",
    "nombreEn": "Tools & home improvement",
    "nodo": 228013,
-   "productos": 0
+   "productos": 20
   },
   {
    "id": "oficina",
@@ -212,7 +212,7 @@
    "productos": 0
   }
  ],
- "productos": 615,
- "actualizado": "2026-12-01",
+ "productos": 765,
+ "actualizado": "2026-12-02",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
