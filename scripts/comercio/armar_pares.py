@@ -9,6 +9,7 @@ Sale de descargas/pares.jsonl, que llena extraer_pares.py.
 Uso: python3 scripts/comercio/armar_pares.py
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -22,11 +23,17 @@ DATOS = AQUI.parents[1] / 'server' / 'comercio' / 'datos-comercio'
 PAISES = {'CO': 'Colombia', 'MX': 'México', 'PE': 'Perú', 'EC': 'Ecuador'}
 VENTANA_IMPO = {'CO': ('2025-10-01', '2026-09-30', 'FOB')}
 MINIMO = 20_000
+# Registros sin razón social ("RFC-RAZON SOCIAL NO DETERMINADA", "ACCOUNT 1937...").
+SIN_NOMBRE = re.compile(r'RAZON SOCIAL NO DETERMINADA|^ACCOUNT \d|FOR THE ACCOUNT OF$')
+# Identificación fiscal pegada al final ("CAFE Y CIA S A 891410182", "... CNPJ BR0106...").
+ID_FISCAL = re.compile(r'\s+(?:NIT |CNPJ |ID NO |OEA )?[A-Z]{0,2}\d{6,}$')
 POR_PRODUCTO = 200
 
 
 def nombre(crudo: str, iso: str) -> str | None:
-    n = str(crudo).strip()
+    n = ID_FISCAL.sub('', str(crudo).strip())
+    if SIN_NOMBRE.search(n):
+        return None
     if (not n or NO_EMPRESA.match(n) or EXCLUIR.match(n) or CARGA.search(n) or n in PERSONAS
             or n.upper() in PERSONAS_EXPO or es_persona(n)):
         return None
