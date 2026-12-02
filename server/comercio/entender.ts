@@ -106,7 +106,7 @@ export interface Vocabulario {
 }
 
 /** Arma el vocabulario con las palabras de la base (países, productos, intención). */
-export function armarVocabulario(textos: Iterable<string>): Vocabulario {
+export function armarVocabulario(textos: Iterable<string>, soloSiSuenaIgual: Iterable<string> = []): Vocabulario {
   const palabras = new Set<string>(COMUNES.split(/\s+/).filter(Boolean));
   for (const t of Array.from(textos)) for (const w of normalizar(t).split(' ')) if (w.length > 1 && !/\d/.test(w)) palabras.add(w);
   const porSonido = new Map<string, string>();
@@ -115,6 +115,14 @@ export function armarVocabulario(textos: Iterable<string>): Vocabulario {
     const s = sonido(w);
     if (!porSonido.has(s)) porSonido.set(s, w);
     lista.push([w, s]);
+  }
+  // Nombres propios (empresas): sólo se corrigen si suenan igual ("starbuks"); con una letra
+  // de diferencia, cualquier palabra rara se volvería una empresa ("songa" → "zhong").
+  for (const w of Array.from(soloSiSuenaIgual)) {
+    if (palabras.has(w)) continue;
+    palabras.add(w);
+    const s = sonido(w);
+    if (!porSonido.has(s)) porSonido.set(s, w);
   }
   return { palabras, porSonido, lista };
 }

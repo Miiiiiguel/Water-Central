@@ -6,6 +6,7 @@ import type { ResearchResult, ResearchRow } from '../connectors';
 import { buscarImportaciones, cargarTodas, palabrasImportaciones, pideImportaciones } from './importaciones';
 import { buscarExportaciones, cargarExportaciones, palabrasExportaciones, pideExportaciones } from './exportaciones';
 import { armarVocabulario, entenderConsulta, type Vocabulario } from './entender';
+import { buscarPares, cargarPares, palabrasEmpresas } from './pares';
 
 // Lo que exporta cada país latino a EE. UU. en los últimos 12 meses con
 // datos: las partidas que más pesan, quién exporta y, donde la aduana lo
@@ -322,9 +323,9 @@ function respuestaGrupos(producto: string, encontrados: Array<{ pais: DatosPais;
  * país. Sin coincidencias, lo dice.
  */
 // El vocabulario se arma una vez por juego de datos (en las pruebas cambian).
-let vocabulario: { claves: unknown[]; v: Vocabulario } | undefined;
+let vocabulario: { claves: unknown[]; v: Vocabulario; noEmpresa: Set<string> } | undefined;
 function vocabularioComercio(): Vocabulario {
-  const claves = [cargarComercio(), cargarTodas(), cargarExportaciones()];
+  const claves = [cargarComercio(), cargarTodas(), cargarExportaciones(), cargarPares()];
   if (vocabulario && vocabulario.claves.every((c, i) => c === claves[i])) return vocabulario.v;
   const textos: string[] = [...Object.values(NOMBRES).flat(), ...Array.from(VACIAS), ...Object.keys(SINONIMOS), ...Object.values(SINONIMOS).flat()];
   for (const p of cargarComercio() ?? []) {
@@ -333,8 +334,16 @@ function vocabularioComercio(): Vocabulario {
     for (const g of p.productos ?? []) textos.push(g.nombre);
   }
   textos.push(...palabrasImportaciones(), ...palabrasExportaciones());
-  vocabulario = { claves, v: armarVocabulario(textos) };
+  // Las palabras de producto y de país nunca son el nombre de una empresa ("avocado", "colombia").
+  const noEmpresa = new Set(armarVocabulario(textos).palabras);
+  vocabulario = { claves, v: armarVocabulario(textos, palabrasEmpresas()), noEmpresa };
   return vocabulario.v;
+}
+
+/** La consulta como la lee la búsqueda (corregida), y las palabras que no pueden ser una empresa. Para pruebas. */
+export function entenderComercio(consulta: string): { texto: string; noEmpresa: ReadonlySet<string> } {
+  const v = vocabularioComercio();
+  return { texto: entenderConsulta(consulta, v), noEmpresa: vocabulario!.noEmpresa };
 }
 
 export function buscarComercio(consulta: string, pais?: string): ResearchResult {
@@ -342,6 +351,9 @@ export function buscarComercio(consulta: string, pais?: string): ResearchResult 
   // Si ya estaba bien escrita se deja como vino, para repetirla con sus tildes ("café").
   const entendida = entenderConsulta(consulta, vocabularioComercio());
   if (entendida && entendida !== normalizar(consulta)) consulta = entendida;
+  // "quién le vende café a Starbucks", "clientes de Carcafé": la consulta nombra una empresa.
+  const conEmpresa = buscarPares(consulta, vocabulario?.noEmpresa);
+  if (conEmpresa) return conEmpresa;
   // "Café de Colombia a Alemania", "a dónde exporta Perú arándanos": exportaciones al mundo.
   if (pideExportaciones(consulta)) {
     const r = buscarExportaciones(consulta);
