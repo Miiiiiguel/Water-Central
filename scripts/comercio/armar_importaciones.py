@@ -63,7 +63,7 @@ EXCLUIR = re.compile(
     r'^(BANCO|BANCOLOMBIA|FONDO ROTATORIO|FUERZA AEREA|EMBAJADA|UNION TEMPORAL|UNIDAD ADMINISTRATIVA|DESCONOCIDO|SE DESCONOCE'
     r'|MINISTERIO|INSTITUTO|AUTORIDAD|ADMINISTRACION NAL|DIRECCION GENERAL|EMP PUBLICA|CORP ELECTRICA DEL ECUADOR'
     r'|PETROLEOS DE VENEZUELA|PDVSA|CORP VENEZOLANA|C A VENEZOLANA DE INDUSTRIAS|FUNDACION|MINERIA BINACIONAL'
-    r'|METANOL DE ORIENTE|TRANSPORTE MASIVO|REGISTRO NACIONAL|FIDEICOMISO|CLASIFICACION GENERAL|OFICINA SANITARIA|CAJA COSTARRICENSE|CONSEJO NACIONAL|CORREOS DE|\d+ \d{3} \d{6})', re.I)
+    r'|METANOL DE ORIENTE|TRANSPORTE MASIVO|REGISTRO NACIONAL|FIDEICOMISO|CLASIFICACION GENERAL|OFICINA SANITARIA|CAJA COSTARRICENSE|CAJA DEL SEGURO|CONSEJO NACIONAL|CORREOS DE|ARZOBISPADO|PETROLEOS|PEMEX|PRELATURA|CENTRO DE INTELIGENCIA|IND MILITAR|SISTEMA METROPOLITANO|\d+ \d{3} \d{6})', re.I)
 # Agentes de carga y operadores logísticos: mueven la mercancía, no la compran.
 CARGA = re.compile(r'INTERMODAL|LOGISTIC|SHIPPING|CARGO\b|FORWARDING|EXPEDITE|AEROCAMIONES|KUEHNE|\bDHL\b|DAMCO|APM |COURIER|PARCEL|DB SERVICES', re.I)
 # Personas naturales que importan a su nombre: no se publican.
@@ -80,6 +80,7 @@ PERSONAS = {
     'SANCHEZ CANO ADRIAN MARCEL', 'SCHRAMM MOSCA GUILLERMO', 'VIDELA BENTANCOUR LUIS EDUARDO',
     'IZQUIERDO OSVALDO RU', 'CALDERON TERREROS KARINA', 'CARRERA NUNEZ EDISON MARCELO', 'NARANJO AGUILAR ROLANDO ARIOLFO',
     'ARZAMENDIA FERREIRA CARLOS DARIO', 'ROJAS GIMENEZ ATANACIO', 'BUERO GARI ISABEL', 'TURCHII SANCHEZ JUAN ALBERTO',
+    'SANCHEZ CASTANEDA LUZ ENITH', 'PERSONA NATURAL', 'DI BENEDETTO MATIAS JOSE', 'VALVERDE DIEGO MAURICIO', 'BOBADILLA MORAN JAVIER EDUARDO', 'GOMEZ NARANJO JHONATHAN ALEXANDER', 'HARRY STRUZ', 'ANIANO MASSIMINO PABLO DANIEL', 'MIERES ADRIANA', 'SILVA COLOMER GERARDO', 'INSAURRALDE FLORENTIN EDWIN PEDRO CANUTO', 'ORTIZ SILVA FLAMINIO', 'MICHEL AGUILAR ARAYA', 'YOUNG HEE KIM', 'WEI MIN HU', 'GARBIN EVERALDO', 'SANTA CRUZ BUTRON GUNNAR',
 }
 
 PRODUCTOS = {
@@ -93,7 +94,7 @@ PRODUCTOS = {
     'maquinaria': ('Maquinaria, equipos y electrodomésticos', ['84 (sin 8471)'],
                    'maquinaria maquinas equipos electrodomesticos neveras lavadoras compresores bombas machinery'),
     'autopartes': ('Autopartes y llantas', ['8708', '4011', '8409', '8511', '8512'],
-                   'autopartes repuestos llantas neumaticos partes carros autos vehiculos tires'),
+                   'autopartes repuestos llantas neumaticos partes piezas tires'),
     'muebles': ('Muebles y colchones', ['9401', '9403', '9404'], 'muebles mueble sillas mesas colchones sofas furniture'),
     'alimentos': ('Alimentos procesados: dulces, chocolates, galletas, conservas y salsas', ['16', '17', '18', '19', '20', '21'],
                   'alimentos alimento comida procesados dulces confites chocolates galletas pastas cereales conservas enlatados salsas snacks food'),
@@ -107,6 +108,18 @@ PRODUCTOS = {
                      'medicamentos medicamento medicinas farmacos farmaceuticos vacunas pharma medicines drugs'),
     'textiles': ('Telas, hilos y fibras textiles', ['50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60'],
                  'textiles textil telas tela hilos hilados tejidos fibras algodon poliester fabrics yarn'),
+    'granos': ('Cereales y soya: maíz, trigo, arroz y torta de soya', ['1001', '1005', '1006', '1201', '2304'],
+               'granos cereales maiz trigo arroz soya soja torta grains corn wheat rice'),
+    'carnes': ('Carnes y lácteos', ['02', '04'], 'carne carnes cerdo pollo res lacteos leche queso quesos mantequilla meat dairy cheese milk'),
+    'vehiculos': ('Vehículos: carros, camionetas y motos', ['8703', '8704', '8711'],
+                  'vehiculos vehiculo carros carro autos automoviles camionetas camiones motos motocicletas cars trucks motorcycles'),
+    'quimicos': ('Químicos y fertilizantes', ['28', '29', '31', '38'],
+                 'quimicos quimica productos quimicos fertilizantes abonos insecticidas plaguicidas reactivos chemicals fertilizers'),
+    'papel': ('Papel, cartón y empaques de papel', ['48'], 'papel carton cajas empaques etiquetas paper cardboard'),
+    'medicos': ('Equipos y dispositivos médicos', ['9018', '9019', '9020', '9021', '9022'],
+                'equipos medicos dispositivos jeringas catéteres protesis rayos ortopedia medical devices'),
+    'electrico': ('Material eléctrico: cables, interruptores e iluminación', ['8536', '8537', '8539', '8544', '9405'],
+                  'material electrico cables interruptores tableros lamparas iluminacion bombillos luminarias led electrical lighting'),
 }
 
 
@@ -206,7 +219,7 @@ def otros_paises() -> None:
             r = None if iso in SOLO_DETALLE else next((x for x in registros if x['pais'] == iso and x['id'] == pid), None)
             if not r:
                 derivado = desde_detalle(detalle, iso, pid, pais)
-                if derivado and len(derivado['importadores']) >= 3:
+                if derivado and len(derivado['importadores']) >= 3 and len(derivado['origenes']) >= 3:
                     productos.append(derivado)
                 continue
             origenes = [[PAISES[o], round(v)] for o, v in sorted(r['origenes'], key=lambda x: -x[1])

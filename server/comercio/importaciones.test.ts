@@ -203,11 +203,12 @@ describe('buscar importaciones', () => {
     }
   });
 
-  it('la base de Colombia trae sus 14 productos, sin entidades públicas ni bancos', () => {
+  it('la base de Colombia trae sus 21 productos, sin entidades públicas ni bancos', () => {
     const d = cargarImportaciones()!;
     expect(d.productos.map((p) => p.id)).toEqual([
       'calzado', 'ropa', 'juguetes', 'electronica', 'cosmeticos', 'maquinaria', 'autopartes', 'muebles',
       'alimentos', 'bebidas', 'plasticos', 'acero', 'medicamentos', 'textiles',
+      'granos', 'carnes', 'vehiculos', 'quimicos', 'papel', 'medicos', 'electrico',
     ]);
     for (const p of d.productos) {
       expect(p.porOrigen.length).toBeGreaterThanOrEqual(3);
