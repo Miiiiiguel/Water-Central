@@ -45,6 +45,18 @@ async function sinSaldo(res: express.Response, userId: string, maestra: boolean,
   });
 }
 
+// Repetir la misma búsqueda (mismo cliente, área y mercado) dentro de 24 h no
+// se cobra otra vez: el resultado ya lo tiene, sólo volvió a mirarlo.
+const yaPagadas = new Map<string, number>();
+const claveDe = (userId: string, area: string, pais?: string) => `${userId}|${(pais ?? 'US').toUpperCase()}|${area.trim().toLowerCase()}`;
+export function yaPagada(userId: string, area: string, pais?: string, ahora = Date.now()): boolean {
+  return (yaPagadas.get(claveDe(userId, area, pais)) ?? 0) > ahora;
+}
+function marcarPagada(userId: string, area: string, pais?: string) {
+  if (yaPagadas.size > 5000) yaPagadas.delete(yaPagadas.keys().next().value as string);
+  yaPagadas.set(claveDe(userId, area, pais), Date.now() + 24 * 3_600_000);
+}
+
 export const viralesRouter = express.Router();
 const lim = makeLimiter('virales', 30);
 
@@ -57,18 +69,21 @@ viralesRouter.post('/virales/buscar', lim, requireUser(), express.json({ limit: 
   }
   if (!process.env.KALODATA_API_KEY) return res.status(503).json({ error: 'source_not_connected', message: 'Los videos de TikTok todavía no están disponibles.' });
   const maestra = esCuentaMaestra(auth.user);
-  const cobro = await cobrarConsulta(auth.user.id, 'kalodata', `virales: ${p.data.area}`, { maestra });
+  const repetida = yaPagada(auth.user.id, p.data.area, p.data.pais);
+  const cobro = repetida ? ({ ok: true, billed: 'repetida' } as const) : await cobrarConsulta(auth.user.id, 'kalodata', `virales: ${p.data.area}`, { maestra });
   if (!cobro.ok) {
     if (cobro.motivo === 'sin_saldo') return sinSaldo(res, auth.user.id, maestra, cobro.dailyLimit);
     return res.status(cobro.motivo === 'sin_base' ? 503 : 500).json({ error: 'quota_check_failed' });
   }
+  const devolver = () => (repetida ? Promise.resolve() : devolverConsulta(auth.user.id, cobro.billed));
   try {
     const r = await buscarVirales(p.data.area, p.data.pais, p.data.idioma);
     // Una búsqueda sin videos no se cobra.
-    if (!r.videos.length) await devolverConsulta(auth.user.id, cobro.billed);
-    res.json({ ...r, billed: r.videos.length ? cobro.billed : null, quota: await getQuota(auth.user.id, maestra), guiones: hayGuiones() });
+    if (!r.videos.length) await devolver();
+    else if (!repetida) marcarPagada(auth.user.id, p.data.area, p.data.pais);
+    res.json({ ...r, billed: r.videos.length && !repetida ? cobro.billed : null, quota: await getQuota(auth.user.id, maestra), guiones: hayGuiones() });
   } catch (err) {
-    await devolverConsulta(auth.user.id, cobro.billed);
+    await devolver();
     console.error('[virales] la búsqueda falló:', (err as Error).message);
     const detalle = maestra ? ` Detalle para el equipo: ${(err as Error).message.slice(0, 200)}` : '';
     res.status(502).json({ error: 'source_failed', message: `La fuente de videos no respondió. No te descontamos la consulta.${detalle}` });

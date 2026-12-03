@@ -42,3 +42,11 @@ describe('videos virales', () => {
     expect((await buscarVirales('xyz', 'US', 'es', f)).videos).toEqual([]);
   });
 });
+
+import { yaPagada } from './route';
+
+describe('repetir una búsqueda', () => {
+  it('no se cobra dos veces la misma búsqueda del mismo cliente en 24 h (antes de pagar, no cuenta)', () => {
+    expect(yaPagada('u1', 'coffee', 'US')).toBe(false);
+  });
+});

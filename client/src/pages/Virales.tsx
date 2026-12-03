@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import {
-  ArrowLeft, Check, Clapperboard, Copy, Download, ExternalLink, Eye, Flame, Loader2, MessageCircle, RefreshCw, Search, ShoppingCart, Sparkles, X,
+  ArrowLeft, BookmarkCheck, Check, ChevronDown, ChevronUp, Clapperboard, Copy, Download, ExternalLink, Eye, Flame, Loader2, Maximize2, MessageCircle, RefreshCw, Search, ShoppingCart, Sparkles, Trash2, X,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -99,6 +99,55 @@ const guardar = (k: string, v: string) => {
     /* sin almacenamiento */
   }
 };
+
+// "Mis guiones": los últimos guiones que pidió el cliente, en este navegador.
+// Cada uno costó una consulta: cerrar el panel no puede perderlo.
+interface GuionGuardado {
+  clave: string;
+  fecha: string;
+  area: string;
+  producto: string;
+  video: Pick<Video, 'id' | 'titulo' | 'creador' | 'url'>;
+  guion: Guion;
+}
+const MAX_GUARDADOS = 30;
+function leerGuardados(): GuionGuardado[] {
+  try {
+    const x = JSON.parse(localStorage.getItem('virales.guiones') ?? '[]') as GuionGuardado[];
+    return Array.isArray(x) ? x : [];
+  } catch {
+    return [];
+  }
+}
+function escribirGuardados(lista: GuionGuardado[]) {
+  try {
+    localStorage.setItem('virales.guiones', JSON.stringify(lista.slice(0, MAX_GUARDADOS)));
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+// La última búsqueda, para que volver a la página no obligue a buscar otra vez.
+interface Ultima {
+  videos: Video[];
+  buscada: string;
+  mercado: string;
+}
+function leerUltima(): Ultima | null {
+  try {
+    const x = JSON.parse(sessionStorage.getItem('virales.ultima') ?? 'null') as Ultima | null;
+    return x && Array.isArray(x.videos) ? x : null;
+  } catch {
+    return null;
+  }
+}
+function guardarUltima(u: Ultima) {
+  try {
+    sessionStorage.setItem('virales.ultima', JSON.stringify(u));
+  } catch {
+    /* sin almacenamiento */
+  }
+}
 
 type Respuesta<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
 
@@ -275,14 +324,15 @@ function VistaGuion({ g, es, onOtro }: { g: Guion; es: boolean; onOtro: () => vo
 }
 
 function PanelGuion({
-  video, area, es, token, onCerrar, onQuota,
+  video, area, es, token, onCerrar, onQuota, inicial = null, onGuardado,
 }: {
   video: Video; area: string; es: boolean; token: string | null; onCerrar: () => void; onQuota: (q: ResearchQuota) => void;
+  inicial?: Guion | null; onGuardado?: (g: GuionGuardado) => void;
 }) {
   const [producto, setProducto] = useState(() => leer('producto'));
   const [tono, setTono] = useState<Tono>(() => (leer('tono', 'natural') as Tono) || 'natural');
   const [ocupado, setOcupado] = useState(false);
-  const [guion, setGuion] = useState<Guion | null>(null);
+  const [guion, setGuion] = useState<Guion | null>(inicial);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
   const [verVideo, setVerVideo] = useState(false);
 
@@ -310,6 +360,14 @@ function PanelGuion({
     if (r.ok) {
       setGuion(r.data.guion);
       if (r.data.quota) onQuota(r.data.quota);
+      onGuardado?.({
+        clave: `${Date.now()}`,
+        fecha: new Date().toISOString(),
+        area,
+        producto: producto.trim(),
+        video: { id: video.id, titulo: video.titulo, creador: video.creador, url: video.url },
+        guion: r.data.guion,
+      });
     } else setError(r);
   };
 
@@ -389,7 +447,12 @@ function PanelGuion({
                 </button>
               </form>
             ) : (
-              <VistaGuion g={guion} es={es} onOtro={() => setGuion(null)} />
+              <>
+                <p className="mb-2 inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-bold text-green-700">
+                  <BookmarkCheck size={13} /> {es ? 'Guardado en Mis guiones' : 'Saved to My scripts'}
+                </p>
+                <VistaGuion g={guion} es={es} onOtro={() => setGuion(null)} />
+              </>
             )}
           </div>
         </div>
@@ -398,11 +461,142 @@ function PanelGuion({
   );
 }
 
-function Tarjeta({ v, puesto, es, onGuion }: { v: Video; puesto: number; es: boolean; onGuion: () => void }) {
+/**
+ * Los videos a pantalla completa, uno a la vez, como en TikTok: se pasa al
+ * siguiente con las flechas, deslizando sobre la franja de abajo o con el
+ * teclado. Sólo hay un reproductor cargado a la vez.
+ */
+function Visor({ videos, inicio, es, onCerrar, onGuion }: { videos: Video[]; inicio: number; es: boolean; onCerrar: () => void; onGuion: (v: Video) => void }) {
+  const [i, setI] = useState(inicio);
+  const v = videos[i];
+  const ir = useCallback((d: number) => setI((x) => Math.min(videos.length - 1, Math.max(0, x + d))), [videos.length]);
+  const toque = useRef<number | null>(null);
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCerrar();
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') ir(1);
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') ir(-1);
+    };
+    window.addEventListener('keydown', tecla);
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', tecla);
+      document.body.style.overflow = antes;
+    };
+  }, [ir, onCerrar]);
+
+  if (!v) return null;
+  return (
+    <div className="fixed inset-0 z-[70] flex flex-col bg-black text-white" role="dialog" aria-modal="true">
+      <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-black">
+            {i + 1} / {videos.length}
+          </span>
+          {v.factor !== null && v.factor >= 1.5 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-black">
+              <Flame size={12} /> {v.factor.toLocaleString(es ? 'es-CO' : 'en-US', { maximumFractionDigits: 1 })}× {es ? 'lo normal' : 'typical'}
+            </span>
+          )}
+        </div>
+        <button type="button" onClick={onCerrar} aria-label={es ? 'Cerrar' : 'Close'} className="tap-scale-sm rounded-full bg-white/15 p-2">
+          <X size={20} />
+        </button>
+      </div>
+
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-2">
+        <div key={`${v.id}-${i}`} className="h-full max-h-full" style={{ aspectRatio: '9 / 16', maxWidth: '100%' }}>
+          <Reproductor video={v} className="h-full rounded-2xl" />
+        </div>
+        <div className="absolute right-2 top-1/2 flex -translate-y-1/2 flex-col gap-2">
+          <button type="button" disabled={i === 0} onClick={() => ir(-1)} aria-label={es ? 'Anterior' : 'Previous'} className="tap-scale-sm rounded-full bg-white/20 p-2.5 backdrop-blur disabled:opacity-30">
+            <ChevronUp size={22} />
+          </button>
+          <button type="button" disabled={i === videos.length - 1} onClick={() => ir(1)} aria-label={es ? 'Siguiente' : 'Next'} className="tap-scale-sm rounded-full bg-white/20 p-2.5 backdrop-blur disabled:opacity-30">
+            <ChevronDown size={22} />
+          </button>
+        </div>
+      </div>
+
+      <div
+        className="px-4 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-3"
+        onTouchStart={(e) => (toque.current = e.touches[0].clientY)}
+        onTouchEnd={(e) => {
+          if (toque.current === null) return;
+          const d = e.changedTouches[0].clientY - toque.current;
+          toque.current = null;
+          if (Math.abs(d) > 40) ir(d < 0 ? 1 : -1);
+        }}
+      >
+        <p className="line-clamp-2 text-sm font-bold">{v.titulo || (es ? 'Video sin título' : 'Untitled video')}</p>
+        <p className="mt-0.5 text-xs text-white/70">
+          {v.creador ? `@${v.creador} · ` : ''}
+          {compacto(v.vistas)} {es ? 'vistas' : 'views'}
+          {v.ventas !== null && ` · ${compacto(v.ventas)} ${es ? 'ventas' : 'sales'}`}
+          {v.ingresos !== null && ` · US$ ${compacto(v.ingresos)}`}
+        </p>
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={() => onGuion(v)} className="tap-scale inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-3 text-sm font-bold">
+            <Sparkles size={16} /> {es ? 'Hacer mi guion con este' : 'Write my script from this'}
+          </button>
+          {v.url && (
+            <button type="button" onClick={() => openExternal(v.url!)} aria-label={es ? 'Abrir en TikTok' : 'Open in TikTok'} className="tap-scale-sm rounded-full bg-white/15 px-4">
+              <ExternalLink size={16} />
+            </button>
+          )}
+        </div>
+        <p className="mt-2 text-center text-[11px] text-white/50">{es ? 'Desliza aquí arriba o abajo para cambiar de video' : 'Swipe here to change video'}</p>
+      </div>
+    </div>
+  );
+}
+
+function MisGuiones({ lista, es, onAbrir, onBorrar, onCerrar }: { lista: GuionGuardado[]; es: boolean; onAbrir: (g: GuionGuardado) => void; onBorrar: (clave: string) => void; onCerrar: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" onClick={onCerrar}>
+      <div onClick={(e) => e.stopPropagation()} className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-gray-50 p-5 pb-[calc(env(safe-area-inset-bottom)+20px)] sm:rounded-3xl">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-black text-primary">{es ? 'Mis guiones' : 'My scripts'}</h2>
+          <button type="button" onClick={onCerrar} aria-label={es ? 'Cerrar' : 'Close'} className="tap-scale-sm rounded-full bg-white p-2 text-primary shadow-sm">
+            <X size={18} />
+          </button>
+        </div>
+        {!lista.length && <p className="text-sm text-muted-foreground">{es ? 'Todavía no has pedido guiones. Toca "Hacer mi guion" en un video.' : 'No scripts yet.'}</p>}
+        <ul className="space-y-2">
+          {lista.map((g) => (
+            <li key={g.clave} className="flex items-start gap-2 rounded-2xl border border-gray-100 bg-white p-3">
+              <button type="button" onClick={() => onAbrir(g)} className="min-w-0 flex-1 text-left">
+                <p className="line-clamp-2 text-sm font-bold text-primary">{g.guion.gancho}</p>
+                <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                  {g.producto} · {new Date(g.fecha).toLocaleDateString(es ? 'es-CO' : 'en-US', { day: 'numeric', month: 'short' })}
+                </p>
+              </button>
+              <button type="button" onClick={() => onBorrar(g.clave)} aria-label={es ? 'Borrar' : 'Delete'} className="tap-scale-sm rounded-full p-2 text-muted-foreground hover:text-red-600">
+                <Trash2 size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function Tarjeta({ v, puesto, es, onGuion, onVer }: { v: Video; puesto: number; es: boolean; onGuion: () => void; onVer: () => void }) {
   return (
     <article className="overflow-hidden rounded-3xl border border-gray-100 bg-white app-shadow">
       <div className="relative">
         <Reproductor video={v} />
+        <button
+          type="button"
+          onClick={onVer}
+          aria-label={es ? 'Ver en pantalla completa' : 'Full screen'}
+          className="tap-scale-sm absolute right-2.5 top-2.5 rounded-full bg-black/60 p-2 text-white backdrop-blur"
+        >
+          <Maximize2 size={15} />
+        </button>
         <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
           <span className="rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-black text-white backdrop-blur">#{puesto}</span>
           {v.factor !== null && v.factor >= 1.5 && (
@@ -459,6 +653,36 @@ export default function Virales() {
   const [elegido, setElegido] = useState<Video | null>(null);
   const [orden, setOrden] = useState<Orden>('virales');
   const [quota, setQuota] = useState<ResearchQuota | null>(null);
+  const [visor, setVisor] = useState<number | null>(null);
+  const [guardados, setGuardados] = useState<GuionGuardado[]>(() => leerGuardados());
+  const [verGuardados, setVerGuardados] = useState(false);
+  const [abierto, setAbierto] = useState<GuionGuardado | null>(null);
+
+  // Al volver a la página, la última búsqueda sigue ahí.
+  useEffect(() => {
+    const u = leerUltima();
+    if (u && !videos) {
+      setVideos(u.videos);
+      setBuscada(u.buscada);
+      setMercado(u.mercado);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const guardarGuion = (g: GuionGuardado) => {
+    setGuardados((l) => {
+      const nueva = [g, ...l].slice(0, MAX_GUARDADOS);
+      escribirGuardados(nueva);
+      return nueva;
+    });
+  };
+  const borrarGuion = (clave: string) => {
+    setGuardados((l) => {
+      const nueva = l.filter((g) => g.clave !== clave);
+      escribirGuardados(nueva);
+      return nueva;
+    });
+  };
 
   useEffect(() => {
     if (user) void fetchQuota(getAccessToken()).then((q) => q && setQuota(q));
@@ -485,6 +709,7 @@ export default function Virales() {
       setVideos(r.data.videos ?? []);
       setBuscada(t);
       setOrden('virales');
+      if (r.data.videos?.length) guardarUltima({ videos: r.data.videos, buscada: t, mercado: enMercado });
       if (r.data.quota) setQuota(r.data.quota);
     } else setError(r);
   };
@@ -567,11 +792,18 @@ export default function Virales() {
                 </button>
               ))}
             </div>
+            <div className="flex items-center gap-2">
+            {guardados.length > 0 && (
+              <button type="button" onClick={() => setVerGuardados(true)} className="tap-scale-sm inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-accent">
+                <BookmarkCheck size={13} /> {es ? 'Mis guiones' : 'My scripts'} ({guardados.length})
+              </button>
+            )}
             {restantes !== null && (
               <span className="text-xs font-semibold text-muted-foreground">
                 {es ? `Te quedan ${restantes} consulta${restantes === 1 ? '' : 's'}` : `${restantes} lookup${restantes === 1 ? '' : 's'} left`}
               </span>
             )}
+            </div>
           </div>
         </form>
 
@@ -626,6 +858,9 @@ export default function Virales() {
                   {ordenados.length} {es ? 'videos' : 'videos'} · TikTok Shop {mercadoActual.bandera} {es ? mercadoActual.es : mercadoActual.en} · {es ? 'últimos 30 días' : 'last 30 days'}
                 </p>
               </div>
+              <button type="button" onClick={() => setVisor(0)} className="tap-scale-sm inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-xs font-bold text-white">
+                <Maximize2 size={14} /> {es ? 'Verlos como en TikTok' : 'Watch like TikTok'}
+              </button>
               <div className="flex rounded-full bg-secondary/60 p-1 text-xs font-bold">
                 {(
                   [
@@ -642,13 +877,49 @@ export default function Virales() {
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {ordenados.map((v, i) => (
-                <Tarjeta key={`${v.id}-${i}`} v={v} puesto={i + 1} es={es} onGuion={() => setElegido(v)} />
+                <Tarjeta key={`${v.id}-${i}`} v={v} puesto={i + 1} es={es} onGuion={() => setElegido(v)} onVer={() => setVisor(i)} />
               ))}
             </div>
           </>
         )}
+        {visor !== null && ordenados && (
+          <Visor
+            videos={ordenados}
+            inicio={visor}
+            es={es}
+            onCerrar={() => setVisor(null)}
+            onGuion={(v) => {
+              setVisor(null);
+              setElegido(v);
+            }}
+          />
+        )}
         {elegido && (
-          <PanelGuion video={elegido} area={buscada} es={es} token={getAccessToken()} onCerrar={() => setElegido(null)} onQuota={setQuota} />
+          <PanelGuion video={elegido} area={buscada} es={es} token={getAccessToken()} onCerrar={() => setElegido(null)} onQuota={setQuota} onGuardado={guardarGuion} />
+        )}
+        {verGuardados && (
+          <MisGuiones
+            lista={guardados}
+            es={es}
+            onCerrar={() => setVerGuardados(false)}
+            onBorrar={borrarGuion}
+            onAbrir={(g) => {
+              setVerGuardados(false);
+              setAbierto(g);
+            }}
+          />
+        )}
+        {abierto && (
+          <PanelGuion
+            video={{ ...abierto.video, vistas: null, ventas: null, ingresos: null, gpm: null, factor: null, portada: null, producto: null, duracion: null }}
+            area={abierto.area}
+            es={es}
+            token={getAccessToken()}
+            inicial={abierto.guion}
+            onCerrar={() => setAbierto(null)}
+            onQuota={setQuota}
+            onGuardado={guardarGuion}
+          />
         )}
       </>
     );
