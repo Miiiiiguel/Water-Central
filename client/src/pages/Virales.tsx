@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import {
-  ArrowLeft, BookmarkCheck, Check, ChevronDown, ChevronUp, Clapperboard, Copy, Download, ExternalLink, Eye, Flame, Loader2, Maximize2, MessageCircle, RefreshCw, Search, ShoppingCart, Sparkles, Trash2, X,
+  ArrowLeft, BookmarkCheck, Check, ChevronDown, ChevronUp, Clapperboard, Copy, Download, ExternalLink, Eye, Flame, Lightbulb, Loader2, Maximize2, MessageCircle, Pause, Play, RefreshCw, ScrollText, Search, ShoppingCart, Sparkles, Trash2, X,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -234,8 +234,109 @@ function Esqueleto() {
   );
 }
 
+/**
+ * Teleprompter: el guion en letra grande y desplazándose solo, para leerlo
+ * mientras se graba con el celular. La pantalla no se apaga mientras está
+ * abierto (si el navegador lo permite).
+ */
+const sinSignos = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9ñ ]/g, '').replace(/\s+/g, ' ').trim();
+const mismaFrase = (a: string, b: string) => {
+  const x = sinSignos(a);
+  const y = sinSignos(b);
+  return Boolean(x) && (y.startsWith(x) || x.startsWith(y));
+};
+
+function Teleprompter({ g, es, onCerrar }: { g: Guion; es: boolean; onCerrar: () => void }) {
+  const caja = useRef<HTMLDivElement | null>(null);
+  const [andando, setAndando] = useState(false);
+  const [velocidad, setVelocidad] = useState(1);
+
+  useEffect(() => {
+    let candado: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
+    nav.wakeLock?.request('screen').then((c) => (candado = c)).catch(() => undefined);
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCerrar();
+      if (e.key === ' ') {
+        e.preventDefault();
+        setAndando((x) => !x);
+      }
+    };
+    window.addEventListener('keydown', tecla);
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      void candado?.release().catch(() => undefined);
+      window.removeEventListener('keydown', tecla);
+      document.body.style.overflow = antes;
+    };
+  }, [onCerrar]);
+
+  useEffect(() => {
+    if (!andando) return;
+    let id = 0;
+    let antes = performance.now();
+    const paso = (ahora: number) => {
+      const el = caja.current;
+      if (el) {
+        el.scrollTop += ((ahora - antes) / 1000) * 38 * velocidad;
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) setAndando(false);
+      }
+      antes = ahora;
+      id = requestAnimationFrame(paso);
+    };
+    id = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(id);
+  }, [andando, velocidad]);
+
+  return (
+    <div className="fixed inset-0 z-[80] flex flex-col bg-black text-white" role="dialog" aria-modal="true">
+      <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+10px)]">
+        <span className="text-xs font-bold uppercase tracking-wider text-white/60">Teleprompter</span>
+        <button type="button" onClick={onCerrar} aria-label={es ? 'Cerrar' : 'Close'} className="tap-scale-sm rounded-full bg-white/15 p-2">
+          <X size={20} />
+        </button>
+      </div>
+      <div ref={caja} onClick={() => setAndando((x) => !x)} className="min-h-0 flex-1 overflow-y-auto px-6 [&::-webkit-scrollbar]:hidden">
+        <div className="h-[35vh]" />
+        {/* El gancho suele ser la primera frase de la primera escena: no se repite. */}
+        {!mismaFrase(g.gancho, g.escenas[0]?.voz ?? '') && (
+          <p className="mb-10 text-3xl font-black leading-snug text-orange-400 sm:text-4xl">{g.gancho.replace(/^["“]|["”]$/g, '')}</p>
+        )}
+        {g.escenas.map((e, i) => (
+          <div key={i} className="mb-10">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/40">
+              {e.segundos} s · {e.visual}
+            </p>
+            <p className="text-3xl font-bold leading-snug sm:text-4xl">{e.voz}</p>
+          </div>
+        ))}
+        <p className="mb-10 text-3xl font-black leading-snug text-orange-400 sm:text-4xl">{g.llamado_a_la_accion}</p>
+        <div className="h-[60vh]" />
+      </div>
+      <div className="flex items-center justify-center gap-3 px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3">
+        <button type="button" onClick={() => setAndando((x) => !x)} className="tap-scale inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-bold">
+          {andando ? <Pause size={18} /> : <Play size={18} />} {andando ? (es ? 'Pausa' : 'Pause') : es ? 'Empezar' : 'Start'}
+        </button>
+        <div className="flex rounded-full bg-white/15 p-1 text-xs font-bold">
+          {[
+            [0.6, es ? 'Lento' : 'Slow'],
+            [1, 'Normal'],
+            [1.6, es ? 'Rápido' : 'Fast'],
+          ].map(([v, n]) => (
+            <button key={String(v)} type="button" onClick={() => setVelocidad(v as number)} className={`rounded-full px-3 py-2 ${velocidad === v ? 'bg-white text-black' : 'text-white/80'}`}>
+              {n}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function VistaGuion({ g, es, onOtro }: { g: Guion; es: boolean; onOtro: () => void }) {
   const [copiado, setCopiado] = useState(false);
+  const [prompter, setPrompter] = useState(false);
   const texto = textoGuion(g, es);
   const descargar = () => {
     const url = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
@@ -304,6 +405,11 @@ function VistaGuion({ g, es, onOtro }: { g: Guion; es: boolean; onOtro: () => vo
         {g.hashtags.length > 0 && <p className="mt-3 text-xs font-semibold text-accent">{g.hashtags.join(' ')}</p>}
       </details>
 
+      <button type="button" onClick={() => setPrompter(true)} className="tap-scale inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-bold text-white">
+        <ScrollText size={17} /> {es ? 'Grabar con teleprompter' : 'Record with teleprompter'}
+      </button>
+      {prompter && <Teleprompter g={g} es={es} onCerrar={() => setPrompter(false)} />}
+
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <button type="button" onClick={() => void navigator.clipboard.writeText(texto).then(() => setCopiado(true))} className="tap-scale-sm inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-3 py-2.5 text-sm font-bold text-white">
           {copiado ? <Check size={15} /> : <Copy size={15} />}
@@ -331,6 +437,7 @@ function PanelGuion({
 }) {
   const [producto, setProducto] = useState(() => leer('producto'));
   const [tono, setTono] = useState<Tono>(() => (leer('tono', 'natural') as Tono) || 'natural');
+  const [idioma, setIdioma] = useState<'es' | 'en'>(() => (leer('idioma', es ? 'es' : 'en') === 'en' ? 'en' : 'es'));
   const [ocupado, setOcupado] = useState(false);
   const [guion, setGuion] = useState<Guion | null>(inicial);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
@@ -353,9 +460,10 @@ function PanelGuion({
     if (producto.trim().length < 3) return;
     guardar('producto', producto.trim());
     guardar('tono', tono);
+    guardar('idioma', idioma);
     setOcupado(true);
     setError(null);
-    const r = await llamar<{ guion: Guion; quota?: ResearchQuota }>('/api/virales/guion', token, { area, producto: producto.trim(), idioma: es ? 'es' : 'en', tono, video });
+    const r = await llamar<{ guion: Guion; quota?: ResearchQuota }>('/api/virales/guion', token, { area, producto: producto.trim(), idioma, tono, video });
     setOcupado(false);
     if (r.ok) {
       setGuion(r.data.guion);
@@ -420,6 +528,27 @@ function PanelGuion({
                     {es ? 'Qué es, para quién, qué lo hace distinto y dónde se vende: entre más detalle, mejor guion.' : 'What it is, who it is for, what makes it different and where it sells.'}
                   </span>
                 </label>
+                <div>
+                  <span className="mb-1 block text-sm font-bold text-primary">{es ? 'Idioma del video' : 'Video language'}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ['es', es ? '🇪🇸 Español' : '🇪🇸 Spanish'],
+                        ['en', es ? '🇺🇸 Inglés (EE. UU.)' : '🇺🇸 English (US)'],
+                      ] as Array<['es' | 'en', string]>
+                    ).map(([id, nombre]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={idioma === id}
+                        onClick={() => setIdioma(id)}
+                        className={`tap-scale-sm rounded-full px-3 py-1.5 text-xs font-bold ${idioma === id ? 'bg-primary text-white' : 'border border-gray-200 bg-white text-primary'}`}
+                      >
+                        {nombre}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div>
                   <span className="mb-1 block text-sm font-bold text-primary">{es ? 'Tono' : 'Tone'}</span>
                   <div className="flex flex-wrap gap-1.5">
@@ -584,6 +713,40 @@ function MisGuiones({ lista, es, onAbrir, onBorrar, onCerrar }: { lista: GuionGu
   );
 }
 
+/** Lo que se puede aprender de la búsqueda, con los números que trae (sin IA). */
+function Aprendizajes({ videos, es }: { videos: Video[]; es: boolean }) {
+  const top = [...videos].sort((a, b) => (b.factor ?? 0) - (a.factor ?? 0)).slice(0, 5);
+  const duraciones = top.map((v) => v.duracion).filter((d): d is number => d !== null && d > 0);
+  const durMedia = duraciones.length ? Math.round(duraciones.reduce((a, b) => a + b, 0) / duraciones.length) : null;
+  const conVentas = videos.filter((v) => (v.ventas ?? 0) > 0 || (v.ingresos ?? 0) > 0).length;
+  const ingresos = videos.reduce((s, v) => s + (v.ingresos ?? 0), 0);
+  const porCreador = new Map<string, number>();
+  for (const v of videos) if (v.creador) porCreador.set(v.creador, (porCreador.get(v.creador) ?? 0) + 1);
+  const repetidos = Array.from(porCreador.entries()).filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const maxFactor = top[0]?.factor ?? null;
+  const ideas: string[] = [];
+  if (maxFactor && maxFactor >= 2) ideas.push(es ? `El más viral tuvo ${maxFactor.toLocaleString('es-CO', { maximumFractionDigits: 1 })} veces las vistas de un video típico: ahí está el gancho a estudiar.` : `The top video got ${maxFactor}× the views of a typical one.`);
+  if (durMedia) ideas.push(es ? `Los 5 más virales duran ${durMedia} segundos en promedio: apunta a esa duración.` : `The top 5 last ${durMedia} s on average.`);
+  if (videos.length) ideas.push(es ? `${conVentas} de ${videos.length} videos vendieron${ingresos > 0 ? `, US$ ${compacto(ingresos)} entre todos en 30 días` : ''}.` : `${conVentas} of ${videos.length} videos sold.`);
+  if (repetidos.length) ideas.push(es ? `Creadores que se repiten (buenos para colaborar): ${repetidos.map(([c, n]) => `@${c} (${n})`).join(', ')}.` : `Recurring creators: ${repetidos.map(([c]) => `@${c}`).join(', ')}.`);
+  if (!ideas.length) return null;
+  return (
+    <div className="mb-4 rounded-3xl border border-orange-100 bg-orange-50/60 p-4">
+      <p className="flex items-center gap-1.5 text-sm font-black text-primary">
+        <Lightbulb size={16} className="text-accent" /> {es ? 'Qué aprender de esta búsqueda' : 'What to learn from this search'}
+      </p>
+      <ul className="mt-2 space-y-1 text-sm text-primary">
+        {ideas.map((x, i) => (
+          <li key={i} className="flex gap-2">
+            <span className="text-accent">•</span>
+            <span>{x}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Tarjeta({ v, puesto, es, onGuion, onVer }: { v: Video; puesto: number; es: boolean; onGuion: () => void; onVer: () => void }) {
   return (
     <article className="overflow-hidden rounded-3xl border border-gray-100 bg-white app-shadow">
@@ -689,11 +852,13 @@ export default function Virales() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
+  const [soloVentas, setSoloVentas] = useState(false);
   const ordenados = useMemo(() => {
     if (!videos) return null;
+    const base = soloVentas ? videos.filter((v) => (v.ventas ?? 0) > 0 || (v.ingresos ?? 0) > 0) : videos;
     const clave = orden === 'ventas' ? (v: Video) => v.ingresos ?? v.ventas ?? 0 : orden === 'vistas' ? (v: Video) => v.vistas ?? 0 : (v: Video) => v.factor ?? 0;
-    return [...videos].sort((a, b) => clave(b) - clave(a));
-  }, [videos, orden]);
+    return [...base].sort((a, b) => clave(b) - clave(a));
+  }, [videos, orden, soloVentas]);
 
   const buscar = async (termino: string, enMercado = mercado) => {
     const t = termino.trim();
@@ -875,6 +1040,11 @@ export default function Virales() {
                 ))}
               </div>
             </div>
+            {videos && <Aprendizajes videos={videos} es={es} />}
+            <label className="mb-3 inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-primary">
+              <input type="checkbox" checked={soloVentas} onChange={(e) => setSoloVentas(e.target.checked)} className="h-4 w-4 accent-[#FF5A36]" />
+              {es ? 'Solo los que venden' : 'Only videos that sell'}
+            </label>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {ordenados.map((v, i) => (
                 <Tarjeta key={`${v.id}-${i}`} v={v} puesto={i + 1} es={es} onGuion={() => setElegido(v)} onVer={() => setVisor(i)} />
