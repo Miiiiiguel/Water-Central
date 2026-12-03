@@ -103,6 +103,10 @@ export interface RoiInputs {
   returnsPct: number;
   /** Marketplace commission, as a fraction of price. */
   platformPct: number;
+  /** Fixed fee per order on the sales channel (payment gateway), USD. */
+  platformFixed: number;
+  /** Monthly fees of the sales channel (Amazon plan, Shopify plan…), USD. */
+  platformMonthly: number;
   /** Sales-network commission, as a fraction of price. */
   ugcPct: number;
   /** True when the product qualifies under a trade agreement (no extra tariff). */
@@ -146,6 +150,8 @@ export const DEFAULT_INPUTS: RoiInputs = {
   unitsMonth: null,
   returnsPct: 0.02,
   platformPct: 0.07,
+  platformFixed: 0,
+  platformMonthly: 0,
   ugcPct: 0.15,
   meetsAgreement: false,
   reciprocalPct: RECIPROCAL_TARIFF,
@@ -200,7 +206,7 @@ export function costBreakdown(units: number, inp: RoiInputs, warehousing: number
     domesticShip,
     tradeTariff: tradeAgreement,
     returns: inp.price * inp.returnsPct,
-    platform: inp.price * inp.platformPct,
+    platform: inp.price * inp.platformPct + inp.platformFixed + inp.platformMonthly / units,
     warehousing,
     channel: inp.channelBudget / units,
     ads: inp.adsBudget / units,

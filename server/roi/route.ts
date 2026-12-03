@@ -76,6 +76,17 @@ export const entradaSchema = z.object({
   // País de origen (ISO). Las páginas viejas no lo mandan: era Colombia.
   origen: z.string().regex(/^[A-Z]{2}$/).default('CO'),
   hts: z.object({ codigo: z.string().max(20), tasa: tasaSchema }).nullable(),
+  // El canal de ventas (e-commerce o distribuidores). Las páginas viejas no
+  // lo mandan: queda la comisión de plataforma de siempre (7 %).
+  canal: z
+    .object({
+      tipo: z.enum(['ecommerce', 'distribuidores']).optional(),
+      platformPct: num(0.9),
+      platformFijo: num(1_000),
+      platformMensual: num(1_000_000),
+    })
+    .nullable()
+    .default(null),
   // Descuentos en fechas especiales (Black Friday...). Las páginas viejas no los mandan.
   promociones: z
     .object({
@@ -113,6 +124,11 @@ export function aInputs(e: EntradaRoi): RoiInputs {
     adsBudget: e.adsBudget,
     contentBudget: e.contentBudget,
     channelBudget: e.channelBudget,
+    ...(e.canal
+      ? { platformPct: e.canal.platformPct, platformFixed: e.canal.platformFijo, platformMonthly: e.canal.platformMensual }
+      : {}),
+    // Al distribuidor se le despacha por volumen: no hay envío pedido a pedido al consumidor.
+    ...(e.canal?.tipo === 'distribuidores' ? { domesticShipUsd: 0 } : {}),
     // Los recargos de EE. UU. por país de origen (Sección 301 por trabajo
     // forzoso y, para China, su Sección 301 de siempre) salen de
     // ./recargos: el cliente no los ve ni los cambia. Un TLC no los

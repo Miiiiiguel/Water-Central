@@ -26,6 +26,8 @@ import {
 } from '@/lib/reglasOrigen';
 import RoiPaywall from '@/components/roi/RoiPaywall';
 import CashChart from '@/components/roi/CashChart';
+import CanalVenta from '@/components/roi/CanalVenta';
+import { ESTADO_INICIAL as CANAL_INICIAL, aServidor as canalAServidor, type EstadoCanal } from '@/lib/canalVenta';
 
 // The ROI calculator: the client types their own numbers and sees the
 // same month-by-month model the team uses in a real engagement.
@@ -357,6 +359,7 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
 
   const [inputs, setInputs] = useState<RoiEntrada>(ENTRADA_INICIAL);
   const [fechas, setFechas] = useState(() => fechasIniciales());
+  const [canal, setCanal] = useState<EstadoCanal>(CANAL_INICIAL);
   const [heroScenario, setHeroScenario] = useState<Scenario>('conservador');
   const [detailScenario, setDetailScenario] = useState<Scenario>('conservador');
 
@@ -492,7 +495,18 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
   // nueva (se cancela).
   const [proy, setProy] = useState<Proyeccion | null>(null);
   const [sinRespuesta, setSinRespuesta] = useState(false);
-  const pedido = JSON.stringify({ ...inputs, meetsAgreement: cumple, destino: destinoIso, origen: pais, hts, promociones: aPromociones(fechas) });
+  // El canal de ventas: e-commerce (comisión de plataformas) o distribuidores (su descuento).
+  const delCanal = canalAServidor(canal);
+  const pedido = JSON.stringify({
+    ...inputs,
+    ...(delCanal.ugcPct !== null ? { ugcPct: delCanal.ugcPct } : {}),
+    meetsAgreement: cumple,
+    destino: destinoIso,
+    origen: pais,
+    hts,
+    promociones: aPromociones(fechas),
+    canal: delCanal.canal,
+  });
   useEffect(() => {
     const control = new AbortController();
     const reloj = window.setTimeout(() => {
@@ -672,7 +686,7 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
               <div>
                 <h2 className="text-xl font-bold text-primary">{es ? 'Tus números' : 'Your numbers'}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {es ? 'Llena los 3 pasos. El resultado se actualiza solo mientras escribes.' : 'Fill in the 3 steps. The result updates as you type.'}
+                  {es ? 'Llena los 4 pasos. El resultado se actualiza solo mientras escribes.' : 'Fill in the 4 steps. The result updates as you type.'}
                 </p>
                 <p className="mt-2 inline-flex items-center gap-2 rounded-lg border border-dashed border-gray-200 px-2.5 py-1 text-xs text-muted-foreground">
                   <span className="font-bold text-gray-400">$ 54.9</span>
@@ -911,7 +925,11 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
             </Paso>
 
 
-            <Paso n={3} listo={!sugerido('adsBudget') || !sugerido('contentBudget') || !sugerido('channelBudget') || !sugerido('ugcPct')} title={es ? 'Tu mercadeo del mes' : 'Your monthly marketing'} help={es ? 'Lo que vas a invertir cada mes para vender y la comisión de quien te ayuda a vender.' : 'What you will invest every month to sell, and the commission of whoever helps you sell.'}>
+            <Paso n={3} listo={canal.tipo !== null} title={es ? 'Tu canal de ventas' : 'Your sales channel'} help={es ? 'Por dónde le vas a vender al cliente final: cada canal se queda con una parte distinta de cada venta.' : 'How you will reach the end customer: each channel keeps a different share of every sale.'}>
+              <CanalVenta es={es} estado={canal} onChange={setCanal} precio={inputs.price} />
+            </Paso>
+
+            <Paso n={4} listo={!sugerido('adsBudget') || !sugerido('contentBudget') || !sugerido('channelBudget') || !sugerido('ugcPct')} title={es ? 'Tu mercadeo del mes' : 'Your monthly marketing'} help={es ? 'Lo que vas a invertir cada mes para vender y la comisión de quien te ayuda a vender.' : 'What you will invest every month to sell, and the commission of whoever helps you sell.'}>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                 <NumberField {...campo('adsBudget')} label={es ? 'Publicidad (ADS)' : 'Advertising (ads)'} prefix="$" step={50} />
                 <NumberField {...campo('contentBudget')} label={es ? 'Creación de contenido' : 'Content creation'} prefix="$" step={50} />
@@ -921,30 +939,24 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                 <span className="text-muted-foreground">{es ? 'Total de mercadeo al mes' : 'Total marketing per month'}</span>
                 <b className="tabular-nums text-primary">{fmtMoney(inputs.adsBudget + inputs.contentBudget + inputs.channelBudget)}</b>
               </p>
+                {canal.tipo !== 'distribuidores' && (
                 <div className="grid grid-cols-1 items-center gap-x-5 gap-y-1 mt-3.5 rounded-2xl border border-gray-100 bg-secondary/30 p-3.5 sm:grid-cols-2">
                   <div>
                     <NumberField
                       id="in_ugc"
-                      label={es ? 'Comisión o descuento red comercial' : 'Sales-network commission or discount'}
+                      label={es ? 'Comisión a creadores o afiliados' : 'Creator or affiliate commission'}
                       value={inputs.ugcPct * 100}
                       onChange={(v) => fijar('ugcPct', v === null ? null : v / 100)}
                       sugerido={sugerido('ugcPct')}
                       es={es}
                       suffix="%"
                       step={1}
-                      ayuda={es ? 'La comisión o el descuento por venta para quien recomienda o distribuye tu producto (creadores, afiliados, distribuidores).' : 'The per-sale commission or discount for whoever recommends or distributes your product (creators, affiliates, distributors).'}
+                      ayuda={es ? 'Lo que le pagas por cada venta a quien recomienda tu producto (creadores de TikTok, afiliados). La comisión de la plataforma va en el paso del canal.' : 'What you pay per sale to whoever recommends your product (TikTok creators, affiliates). The platform fee goes in the channel step.'}
                     />
-                    <button
-                      type="button"
-                      onClick={() => openExternal(es ? 'https://sell.amazon.com/es/pricing' : 'https://sell.amazon.com/pricing')}
-                      className="mt-1.5 inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-xs font-bold text-accent hover:underline"
-                    >
-                      {es ? 'Referencia: lo que se puede llegar a comisionar al vender en Amazon ↗' : 'Reference: what selling on Amazon can cost in commissions ↗'}
-                    </button>
                   </div>
                   <div>
                     <Deslizador
-                      label={es ? 'Comisión o descuento red comercial' : 'Sales-network commission or discount'}
+                      label={es ? 'Comisión a creadores o afiliados' : 'Creator or affiliate commission'}
                       value={inputs.ugcPct * 100}
                       max={40}
                       step={1}
@@ -954,6 +966,7 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                     />
                   </div>
                 </div>
+                )}
               <FechasEspeciales es={es} estado={fechas} onChange={setFechas} efecto={proy?.efectoPromos?.[heroScenario] ?? null} />
             </Paso>
           </section>
