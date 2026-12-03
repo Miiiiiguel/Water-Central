@@ -4,6 +4,7 @@ import { normalizar } from '../../hts/glosario';
 import type { ResearchResult, ResearchRow } from '../../connectors';
 import { estaConectada, type Entorno } from './conexion';
 import { llamar } from './mcp';
+import { interpretarSinIA } from './sinIA';
 
 // Búsqueda en vivo en las aduanas: para lo que no está en la base guardada
 // (otro país, otro producto, una empresa puntual).
@@ -368,15 +369,28 @@ async function guardar(db: SupabaseClient | null, clave: string, r: ResearchResu
 
 /** ¿Se puede consultar en vivo? (conexión hecha y Claude configurado) */
 export async function hayVivo(e: Entorno): Promise<boolean> {
-  return Boolean(process.env.ANTHROPIC_API_KEY) && (await estaConectada(e));
+  return estaConectada(e);
 }
 
-/** El plan de una consulta (la lectura de Claude), guardado en memoria. */
+let iaApagadaHasta = 0;
+
+/** El plan de una consulta (la lectura de Claude, o la de reglas si Claude no está), guardado en memoria. */
 export async function planDe(consulta: string, paisCliente?: string): Promise<Plan> {
   const k = `${normalizar(consulta)}|${paisCliente ?? ''}`;
   let plan = planes.get(k);
   if (!plan) {
-    plan = await interpretar(consulta, paisCliente);
+    // Con Claude si se puede; si no (sin llave, llave inválida, caído), con reglas.
+    plan = null as unknown as Plan;
+    if (process.env.ANTHROPIC_API_KEY && Date.now() > iaApagadaHasta) {
+      try {
+        plan = await interpretar(consulta, paisCliente);
+      } catch (err) {
+        // Con la llave rechazada no tiene caso reintentar en cada consulta: una hora sin Claude.
+        if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) iaApagadaHasta = Date.now() + 3_600_000;
+        console.error('[aduanas en vivo] Claude no pudo leer la consulta; se usa el lector sin IA:', (err as Error).message.slice(0, 160));
+      }
+    }
+    plan ??= interpretarSinIA(consulta, paisCliente);
     if (planes.size > 1000) planes.delete(planes.keys().next().value as string);
     planes.set(k, plan);
   }
