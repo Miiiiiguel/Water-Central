@@ -23,6 +23,7 @@ const guionSchema = z.object({
   area: z.string().trim().min(2).max(60),
   producto: z.string().trim().min(3).max(400),
   idioma: z.enum(['es', 'en']).default('es'),
+  tono: z.enum(['natural', 'divertido', 'profesional', 'emocional']).default('natural'),
   video: z.object({
     titulo: z.string().max(300).default(''),
     creador: z.string().max(80).nullable().default(null),

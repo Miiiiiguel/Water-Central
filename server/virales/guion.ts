@@ -85,12 +85,16 @@ async function pedir(modelo: string, conEsfuerzo: boolean, contenido: string): P
   });
 }
 
-export async function escribirGuion(opts: { video: Pick<VideoViral, 'titulo' | 'creador' | 'vistas' | 'ventas' | 'factor' | 'producto' | 'duracion'>; producto: string; area: string; idioma: 'es' | 'en' }): Promise<Guion> {
+export const TONOS = { natural: 'cercano y natural, como hablándole a un amigo', divertido: 'divertido, con humor y ritmo rápido', profesional: 'profesional y confiable, de experto', emocional: 'emocional, que cuente una historia' } as const;
+export type Tono = keyof typeof TONOS;
+
+export async function escribirGuion(opts: { video: Pick<VideoViral, 'titulo' | 'creador' | 'vistas' | 'ventas' | 'factor' | 'producto' | 'duracion'>; producto: string; area: string; idioma: 'es' | 'en'; tono?: Tono }): Promise<Guion> {
   const v = opts.video;
   const contenido = [
     `Idioma del guion: ${opts.idioma === 'en' ? 'inglés (para EE. UU.)' : 'español'}`,
     `Área: ${opts.area}`,
     `Producto del cliente: ${opts.producto}`,
+    `Tono: ${TONOS[opts.tono ?? 'natural']}`,
     '',
     'Video que funcionó:',
     `- Título/descripción: ${v.titulo || '(sin título)'}`,
