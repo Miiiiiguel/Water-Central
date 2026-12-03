@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
-import { ArrowLeft, Clapperboard, Copy, Check, ExternalLink, Flame, Loader2, Play, Search, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, Clapperboard, Copy, Check, ExternalLink, Flame, Loader2, Search, Sparkles, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { openExternal } from '@/lib/native';
@@ -168,6 +168,35 @@ function VistaGuion({ g, es }: { g: Guion; es: boolean }) {
   );
 }
 
+/**
+ * El video, reproducible ahí mismo con el reproductor oficial de TikTok.
+ * Los iframes cargan cuando se acercan a la pantalla (loading="lazy"),
+ * así 24 videos no pesan al abrir la página. Sin id numérico, la portada.
+ */
+function Reproductor({ video, alto = false }: { video: Video; alto?: boolean }) {
+  if (video.id && /^\d+$/.test(video.id)) {
+    return (
+      <div className={`relative mx-auto w-full bg-black ${alto ? 'max-w-[340px] rounded-2xl overflow-hidden' : ''}`} style={{ aspectRatio: '9 / 16' }}>
+        <iframe
+          title={video.titulo || 'TikTok'}
+          src={`https://www.tiktok.com/player/v1/${video.id}?music_info=1&description=1&rel=0&controls=1&progress_bar=1&play_button=1&volume_control=1&fullscreen_button=1&timestamp=1`}
+          loading="lazy"
+          allow="encrypted-media; fullscreen; picture-in-picture"
+          allowFullScreen
+          className="absolute inset-0 h-full w-full border-0"
+        />
+      </div>
+    );
+  }
+  return video.portada ? (
+    <img src={video.portada} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-[9/16] w-full bg-gray-100 object-cover" />
+  ) : (
+    <span className="flex aspect-[9/16] w-full items-center justify-center bg-secondary text-primary">
+      <Clapperboard size={28} />
+    </span>
+  );
+}
+
 function PanelGuion({ video, area, es, token, onCerrar }: { video: Video; area: string; es: boolean; token: string | null; onCerrar: () => void }) {
   const [producto, setProducto] = useState(() => {
     try {
@@ -179,7 +208,6 @@ function PanelGuion({ video, area, es, token, onCerrar }: { video: Video; area: 
   const [ocupado, setOcupado] = useState(false);
   const [guion, setGuion] = useState<Guion | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [verVideo, setVerVideo] = useState(false);
 
   const pedir = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -211,22 +239,9 @@ function PanelGuion({ video, area, es, token, onCerrar }: { video: Video; area: 
           </button>
         </div>
 
-        {video.id && /^\d+$/.test(video.id) && (
-          <div className="mb-4">
-            {verVideo ? (
-              <iframe
-                title={video.titulo || 'TikTok'}
-                src={`https://www.tiktok.com/embed/v2/${video.id}`}
-                className="mx-auto block h-[560px] w-full max-w-[325px] rounded-2xl border-0 bg-black"
-                allow="encrypted-media; fullscreen"
-              />
-            ) : (
-              <button type="button" onClick={() => setVerVideo(true)} className="tap-scale-sm inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-bold text-white">
-                <Play size={15} /> {es ? 'Ver el video original' : 'Watch the original'}
-              </button>
-            )}
-          </div>
-        )}
+        <div className="mb-4">
+          <Reproductor video={video} alto />
+        </div>
 
         {!guion && (
           <form onSubmit={(e) => void pedir(e)} className="space-y-3">
@@ -371,17 +386,11 @@ export default function Virales() {
         {videos && videos.length > 0 && (
           <>
             <h2 className="mb-3 mt-6 text-lg font-black text-primary">{es ? `Lo que está pegando en "${buscada}"` : `What's hot in "${buscada}"`}</h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {videos.map((v) => (
-                <article key={v.id || v.titulo} className="flex gap-3 rounded-3xl border border-gray-100 bg-white p-3.5 app-shadow">
-                  {v.portada ? (
-                    <img src={v.portada} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-28 w-20 flex-shrink-0 rounded-xl bg-gray-100 object-cover" />
-                  ) : (
-                    <span className="flex h-28 w-20 flex-shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
-                      <Clapperboard size={22} />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
+                <article key={v.id || v.titulo} className="overflow-hidden rounded-3xl border border-gray-100 bg-white app-shadow">
+                  <Reproductor video={v} />
+                  <div className="p-3.5">
                     {v.factor !== null && v.factor >= 1.5 && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-black text-accent">
                         <Flame size={12} /> {v.factor.toLocaleString(es ? 'es-CO' : 'en-US', { maximumFractionDigits: 1 })}× {es ? 'lo normal' : 'typical'}
@@ -394,13 +403,13 @@ export default function Virales() {
                       {v.ventas !== null && ` · ${compacto(v.ventas)} ${es ? 'ventas' : 'sales'}`}
                       {v.ingresos !== null && ` · US$ ${compacto(v.ingresos)}`}
                     </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <button type="button" onClick={() => setElegido(v)} className="tap-scale-sm inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-white">
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      <button type="button" onClick={() => setElegido(v)} className="tap-scale-sm inline-flex items-center gap-1 rounded-full bg-accent px-3.5 py-2 text-xs font-bold text-white">
                         <Sparkles size={13} /> {es ? 'Hacer mi guion' : 'Write my script'}
                       </button>
                       {v.url && (
-                        <button type="button" onClick={() => openExternal(v.url!)} className="tap-scale-sm inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-primary">
-                          <ExternalLink size={13} /> TikTok
+                        <button type="button" onClick={() => openExternal(v.url!)} className="tap-scale-sm inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-3.5 py-2 text-xs font-bold text-primary">
+                          <ExternalLink size={13} /> {es ? 'Abrir en TikTok' : 'Open in TikTok'}
                         </button>
                       )}
                     </div>
