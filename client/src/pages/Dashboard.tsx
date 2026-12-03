@@ -590,6 +590,23 @@ function AccesoRevendedores() {
   );
 }
 
+/** Videos virales del área del cliente y guiones para su producto (/virales). */
+function ViralesCard() {
+  const { language } = useLanguage();
+  const es = language === 'es';
+  return (
+    <Link href="/virales" className="tap-scale flex items-center justify-between gap-4 rounded-3xl border border-gray-100 bg-white p-5 app-shadow hover:border-accent/40">
+      <div>
+        <p className="font-bold text-primary">{es ? 'Videos virales de tu área' : 'Viral videos in your niche'}</p>
+        <p className="text-sm text-muted-foreground">
+          {es ? 'Mira lo que está vendiendo en TikTok y pide el guion para grabar el tuyo.' : 'See what sells on TikTok and get a script to film your own.'}
+        </p>
+      </div>
+      <span className="text-accent font-bold">→</span>
+    </Link>
+  );
+}
+
 function RutaCard() {
   const { language } = useLanguage();
   const { user } = useAuth();
@@ -705,6 +722,7 @@ function ClienteDashboard() {
       <AccesoFabricante />
 
       <RutaCard />
+      <ViralesCard />
 
       <ResearchQuotaCard />
 
@@ -1101,6 +1119,7 @@ function VendedorDashboard() {
       </div>
 
       <AccesoRevendedores />
+      <ViralesCard />
       <AccesoFabricante />
 
       <IntegrationsPanel />

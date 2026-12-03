@@ -68,7 +68,7 @@ export const securityHeaders = helmet({
         'https://*.ingest.de.sentry.io',
         'https://*.wompi.co',
       ],
-      frameSrc: ["'self'", 'https://calendly.com', 'https://www.youtube.com', 'https://checkout.wompi.co'],
+      frameSrc: ["'self'", 'https://calendly.com', 'https://www.youtube.com', 'https://checkout.wompi.co', 'https://www.tiktok.com'],
       workerSrc: ["'self'"],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],

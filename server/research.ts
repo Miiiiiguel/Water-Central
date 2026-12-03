@@ -235,7 +235,7 @@ type QuotaView = {
   sources: Record<PublicSource, boolean>;
 };
 
-async function getQuota(userId: string, maestra = false): Promise<QuotaView> {
+export async function getQuota(userId: string, maestra = false): Promise<QuotaView> {
   const admin = getSupabaseAdmin();
   const plan = await getUserPlan(userId);
   const dailyLimit = DAILY_QUOTA[plan] ?? DAILY_QUOTA.free;

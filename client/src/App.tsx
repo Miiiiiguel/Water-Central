@@ -23,6 +23,7 @@ const Terms = lazy(() => import("./pages/Terms"));
 const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const RoiCalculator = lazy(() => import("./pages/RoiCalculator"));
+const Virales = lazy(() => import("./pages/Virales"));
 const Tokens = lazy(() => import("./pages/Tokens"));
 const Ruta = lazy(() => import("./pages/Ruta"));
 const Plantillas = lazy(() => import("./pages/Plantillas"));
@@ -129,6 +130,11 @@ function Router() {
           <Route path={"/ruta"}>
             <Suspense fallback={<PageFallback />}>
               <Ruta />
+            </Suspense>
+          </Route>
+          <Route path={"/virales"}>
+            <Suspense fallback={<PageFallback />}>
+              <Virales />
             </Suspense>
           </Route>
           <Route path={"/tokens"}>

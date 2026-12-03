@@ -1,0 +1,121 @@
+import Anthropic from '@anthropic-ai/sdk';
+import type { VideoViral } from './videos';
+
+// El guion: a partir de un video que funcionó en el área del cliente,
+// Claude escribe uno nuevo para SU producto. No copia el video: toma lo
+// que lo hizo funcionar (el gancho, el ritmo, el formato) y lo aplica.
+
+export interface Escena {
+  segundos: string;
+  visual: string;
+  voz: string;
+  texto_pantalla: string;
+}
+
+export interface Guion {
+  por_que_funciono: string;
+  formato: string;
+  gancho: string;
+  ganchos_alternativos: string[];
+  escenas: Escena[];
+  llamado_a_la_accion: string;
+  duracion_segundos: number;
+  hashtags: string[];
+  consejos_de_grabacion: string[];
+}
+
+const ESQUEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['por_que_funciono', 'formato', 'gancho', 'ganchos_alternativos', 'escenas', 'llamado_a_la_accion', 'duracion_segundos', 'hashtags', 'consejos_de_grabacion'],
+  properties: {
+    por_que_funciono: { type: 'string', description: 'Por qué ese video probablemente funcionó (gancho, formato, emoción, prueba social), en 2 o 3 frases' },
+    formato: { type: 'string', description: 'El formato del video nuevo: reseña, antes y después, tutorial, "POV", unboxing, problema-solución…' },
+    gancho: { type: 'string', description: 'La frase o acción de los primeros 3 segundos' },
+    ganchos_alternativos: { type: 'array', items: { type: 'string' }, description: 'Dos ganchos más para probar' },
+    escenas: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['segundos', 'visual', 'voz', 'texto_pantalla'],
+        properties: {
+          segundos: { type: 'string', description: 'Rango de tiempo, p. ej. "0-3"' },
+          visual: { type: 'string', description: 'Qué se ve: plano, acción, producto' },
+          voz: { type: 'string', description: 'Lo que se dice' },
+          texto_pantalla: { type: 'string', description: 'El texto sobre el video (vacío si no lleva)' },
+        },
+      },
+    },
+    llamado_a_la_accion: { type: 'string' },
+    duracion_segundos: { type: 'integer' },
+    hashtags: { type: 'array', items: { type: 'string' } },
+    consejos_de_grabacion: { type: 'array', items: { type: 'string' }, description: 'Dos o tres consejos prácticos para grabarlo con el celular' },
+  },
+} as const;
+
+const INSTRUCCIONES = `Eres guionista de videos cortos para TikTok Shop y Reels, para marcas latinoamericanas que venden en Estados Unidos y en su país.
+Te dan un video que funcionó en el área del cliente (título, creador, vistas, ventas) y el producto del cliente.
+Escribe un guion NUEVO para el producto del cliente que use lo que hizo funcionar ese video: el tipo de gancho, el ritmo, el formato. No copies frases del video ni inventes datos del producto que el cliente no dio; si hace falta un dato (precio, ingrediente, medida), deja un marcador entre corchetes como [precio].
+Reglas:
+- El gancho tiene que funcionar en los primeros 3 segundos y sin sonido (que se entienda por la imagen o el texto en pantalla).
+- 15 a 45 segundos, de 4 a 8 escenas, frases cortas que se digan natural.
+- Un solo llamado a la acción, claro (p. ej. "toca el carrito naranja").
+- Nada de promesas de salud o resultados que no se puedan sostener.
+- Escribe en el idioma que se te indique, con el tono del mercado (español latino neutro si es en español).`;
+
+let cliente: Anthropic | null = null;
+const anthropic = () => (cliente ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }));
+const MODELO = () => process.env.GUIONES_MODELO?.trim() || 'claude-opus-5-5';
+
+export function hayGuiones(): boolean {
+  return Boolean(process.env.ANTHROPIC_API_KEY);
+}
+
+async function pedir(modelo: string, conEsfuerzo: boolean, contenido: string): Promise<Anthropic.Message> {
+  return anthropic().messages.create({
+    model: modelo,
+    max_tokens: 6000,
+    output_config: {
+      ...(conEsfuerzo ? { effort: 'medium' as const } : {}),
+      format: { type: 'json_schema', schema: ESQUEMA as unknown as Record<string, unknown> },
+    },
+    system: INSTRUCCIONES,
+    messages: [{ role: 'user', content: contenido }],
+  });
+}
+
+export async function escribirGuion(opts: { video: Pick<VideoViral, 'titulo' | 'creador' | 'vistas' | 'ventas' | 'factor' | 'producto' | 'duracion'>; producto: string; area: string; idioma: 'es' | 'en' }): Promise<Guion> {
+  const v = opts.video;
+  const contenido = [
+    `Idioma del guion: ${opts.idioma === 'en' ? 'inglés (para EE. UU.)' : 'español'}`,
+    `Área: ${opts.area}`,
+    `Producto del cliente: ${opts.producto}`,
+    '',
+    'Video que funcionó:',
+    `- Título/descripción: ${v.titulo || '(sin título)'}`,
+    v.creador ? `- Creador: @${v.creador}` : '',
+    v.vistas !== null ? `- Vistas en 30 días: ${v.vistas}` : '',
+    v.factor !== null ? `- ${v.factor} veces las vistas de un video típico de esta búsqueda` : '',
+    v.ventas !== null ? `- Unidades vendidas: ${v.ventas}` : '',
+    v.producto ? `- Producto que vendía: ${v.producto}` : '',
+    v.duracion !== null ? `- Duración: ${v.duracion} s` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  let r: Anthropic.Message;
+  try {
+    r = await pedir(MODELO(), true, contenido);
+    if (r.stop_reason === 'refusal') throw new Error('refusal');
+  } catch (err) {
+    // Si la cuenta no tiene ese modelo o lo rechazó, se usa el del chat de la app.
+    const otro = process.env.ANTHROPIC_MODEL?.trim();
+    const reintentable = err instanceof Anthropic.NotFoundError || err instanceof Anthropic.BadRequestError || (err as Error).message === 'refusal';
+    if (!otro || otro === MODELO() || !reintentable) throw err;
+    r = await pedir(otro, false, contenido);
+  }
+  if (r.stop_reason === 'refusal') throw new Error('No se pudo escribir el guion para ese producto');
+  if (r.stop_reason === 'max_tokens') throw new Error('El guion salió cortado');
+  const t = r.content.find((b): b is Anthropic.TextBlock => b.type === 'text')?.text ?? '';
+  return JSON.parse(t) as Guion;
+}
