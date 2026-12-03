@@ -1,12 +1,11 @@
 import express from 'express';
 import { requireUser } from '../../auth';
 import { appUrl } from '../../email';
-import { cifradoDisponible } from '../../inventario/crypto';
 import { logSecurityEvent } from '../../log';
 import { esCuentaMaestra } from '../../maestros';
 import { makeLimiter } from '../../security';
 import { getSupabaseAdmin } from '../../supabaseAdmin';
-import { completarConexion, desconectar, leerGuardado, leerState, soloEnMemoria, urlParaConectar, type Entorno } from './conexion';
+import { cifradoDisponible, completarConexion, desconectar, leerGuardado, leerState, soloEnMemoria, urlParaConectar, type Entorno } from './conexion';
 
 // Conectar la consulta en vivo de aduanas (sólo cuentas maestras). Un
 // dueño toca "Conectar", entra con su usuario de la fuente y vuelve; desde
@@ -49,7 +48,7 @@ export function crearVivoRouter(e: Entorno = entornoReal) {
   });
 
   router.post('/comercio/vivo/conectar', lim, requireUser(), soloMaestras, async (req, res) => {
-    if (!cifradoDisponible() || !e.db()) return res.status(503).json({ error: 'sin_configurar', message: 'Faltan INTEGRATIONS_ENC_KEY o la base de datos en el servidor.' });
+    if (!cifradoDisponible() || !e.db()) return res.status(503).json({ error: 'sin_configurar', message: 'Falta SUPABASE_SERVICE_ROLE_KEY (o INTEGRATIONS_ENC_KEY) en el servidor.' });
     try {
       res.json({ url: await urlParaConectar(e, urlVuelta(req), res.locals.auth!.user.id) });
     } catch (err) {

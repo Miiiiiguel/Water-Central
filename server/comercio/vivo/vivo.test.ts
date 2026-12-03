@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { completarConexion, estaConectada, leerState, olvidarConexion, tokenVigente, urlParaConectar, type Entorno } from './conexion';
+import { claveConexion, completarConexion, estaConectada, leerState, olvidarConexion, tokenVigente, urlParaConectar, type Entorno } from './conexion';
 import { olvidarSesion } from './mcp';
 import { cubreLaBase, ejecutar, monto, nombrePropio, olvidarVivo, type Plan } from './consulta';
 
@@ -234,6 +234,16 @@ describe('cuándo basta la base guardada', () => {
     expect(cubreLaBase(plan({ pais: 'BR' }), c)).toBe(false);
     expect(cubreLaBase(plan({ ver: 'extranjeras' }), c)).toBe(false);
     expect(cubreLaBase(plan({ pais: 'CO', empresa: 'Starbucks' }), c)).toBe(true);
+  });
+});
+
+describe('clave de cifrado', () => {
+  it('sin INTEGRATIONS_ENC_KEY se deriva de la llave de servicio de Supabase', () => {
+    const a = claveConexion({ SUPABASE_SERVICE_ROLE_KEY: 'llave-secreta' } as NodeJS.ProcessEnv);
+    const b = claveConexion({ SUPABASE_SERVICE_ROLE_KEY: 'otra' } as NodeJS.ProcessEnv);
+    expect(a?.length).toBe(32);
+    expect(a?.equals(b!)).toBe(false);
+    expect(claveConexion({} as NodeJS.ProcessEnv)).toBeNull();
   });
 });
 

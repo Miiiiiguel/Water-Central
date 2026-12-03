@@ -1,6 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, hkdfSync, randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { cifrar, cifradoDisponible, descifrar } from '../../inventario/crypto';
+import { cifrar as cifrarCon, claveDeCifrado, descifrar as descifrarCon } from '../../inventario/crypto';
 
 // La conexión en vivo con la fuente de comercio exterior.
 //
@@ -14,6 +14,24 @@ import { cifrar, cifradoDisponible, descifrar } from '../../inventario/crypto';
 //
 // Los tokens de refresco se usan una sola vez: cada renovación trae uno
 // nuevo y hay que guardarlo antes de soltar el candado.
+
+/**
+ * La clave AES-256 de esta conexión: INTEGRATIONS_ENC_KEY si está; si no,
+ * una derivada (HKDF) de SUPABASE_SERVICE_ROLE_KEY, que el servidor ya
+ * tiene y que también es secreta. Si esa llave cambia, basta con volver a
+ * conectar.
+ */
+export function claveConexion(env: NodeJS.ProcessEnv = process.env): Buffer | null {
+  const propia = claveDeCifrado(env);
+  if (propia) return propia;
+  const base = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!base) return null;
+  return Buffer.from(hkdfSync('sha256', base, 'easycomex', 'comercio-vivo-v1', 32));
+}
+
+export const cifradoDisponible = () => claveConexion() !== null;
+const cifrar = (texto: string) => cifrarCon(texto, claveConexion());
+const descifrar = (valor: string) => descifrarCon(valor, claveConexion());
 
 export const URL_MCP = () => process.env.ADUANAS_MCP_URL?.trim() || 'https://api.sicex.com/mcp';
 const SERVICIO = 'aduanas';

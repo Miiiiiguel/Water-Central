@@ -92,7 +92,7 @@ export default function ConexionComercioVivo({ token }: { token: string | null }
           </button>
         )}
       </div>
-      {!estado.listo && <p className="mt-3 text-xs text-red-600">Falta configurar INTEGRATIONS_ENC_KEY o la base de datos en el servidor.</p>}
+      {!estado.listo && <p className="mt-3 text-xs text-red-600">Falta configurar SUPABASE_SERVICE_ROLE_KEY en el servidor.</p>}
       {estado.listo && !estado.ia && <p className="mt-3 text-xs text-red-600">Falta ANTHROPIC_API_KEY en el servidor: sin ella no se pueden interpretar las preguntas.</p>}
       {estado.faltaTabla && (
         <p className="mt-3 text-xs text-amber-700">
