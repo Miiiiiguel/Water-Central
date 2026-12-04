@@ -6,14 +6,14 @@
    "nombre": "Café",
    "nombreEn": "Coffee",
    "nodo": 16318031,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "chocolate",
    "nombre": "Chocolates y dulces",
    "nombreEn": "Chocolate candy",
    "nodo": 23759922011,
-   "productos": 30
+   "productos": 40
   },
   {
    "id": "snacks",
@@ -146,7 +146,7 @@
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 0
+   "productos": 1
   },
   {
    "id": "salud",
@@ -195,24 +195,24 @@
    "nombre": "Herramientas y mejoras del hogar",
    "nombreEn": "Tools & home improvement",
    "nodo": 228013,
-   "productos": 20
+   "productos": 30
   },
   {
    "id": "oficina",
    "nombre": "Oficina y papelería",
    "nombreEn": "Office products",
    "nodo": 1064954,
-   "productos": 0
+   "productos": 18
   },
   {
    "id": "equipaje",
    "nombre": "Equipaje y viaje",
    "nombreEn": "Luggage & travel gear",
    "nodo": 9479199011,
-   "productos": 0
+   "productos": 30
   }
  ],
- "productos": 765,
- "actualizado": "2026-12-02",
+ "productos": 904,
+ "actualizado": "2026-12-04",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
