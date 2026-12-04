@@ -13,14 +13,14 @@
    "nombre": "Chocolates y dulces",
    "nombreEn": "Chocolate candy",
    "nodo": 23759922011,
-   "productos": 40
+   "productos": 100
   },
   {
    "id": "snacks",
    "nombre": "Snacks",
    "nombreEn": "Snack foods",
    "nodo": 16322721,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "salsas",
@@ -146,7 +146,7 @@
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 1
+   "productos": 25
   },
   {
    "id": "salud",
@@ -160,7 +160,7 @@
    "nombre": "Belleza y cuidado personal",
    "nombreEn": "Beauty & personal care",
    "nodo": 3760911,
-   "productos": 25
+   "productos": 26
   },
   {
    "id": "deportes",
@@ -202,7 +202,7 @@
    "nombre": "Oficina y papelería",
    "nombreEn": "Office products",
    "nodo": 1064954,
-   "productos": 18
+   "productos": 19
   },
   {
    "id": "equipaje",
@@ -212,7 +212,7 @@
    "productos": 30
   }
  ],
- "productos": 904,
+ "productos": 1060,
  "actualizado": "2026-12-04",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
