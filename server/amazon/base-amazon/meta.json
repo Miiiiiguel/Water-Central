@@ -27,14 +27,14 @@
    "nombre": "Salsas y condimentos",
    "nombreEn": "Sauces",
    "nodo": 6502775011,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "suplementos",
    "nombre": "Vitaminas y suplementos",
    "nombreEn": "Vitamins & supplements",
    "nodo": 23675621011,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "piel",
@@ -160,7 +160,7 @@
    "nombre": "Belleza y cuidado personal",
    "nombreEn": "Beauty & personal care",
    "nodo": 3760911,
-   "productos": 26
+   "productos": 28
   },
   {
    "id": "deportes",
@@ -202,7 +202,7 @@
    "nombre": "Oficina y papelería",
    "nombreEn": "Office products",
    "nodo": 1064954,
-   "productos": 19
+   "productos": 21
   },
   {
    "id": "equipaje",
@@ -212,7 +212,7 @@
    "productos": 30
   }
  ],
- "productos": 1060,
- "actualizado": "2026-12-04",
+ "productos": 1204,
+ "actualizado": "2026-12-05",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
