@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import {
-  ArrowLeft, BookmarkCheck, Check, ChevronDown, ChevronUp, Clapperboard, Copy, Download, ExternalLink, Eye, Flame, Lightbulb, Loader2, Maximize2, MessageCircle, Pause, Play, RefreshCw, ScrollText, Search, ShoppingCart, Sparkles, Trash2, X,
+  ArrowLeft, BookmarkCheck, Check, ChevronDown, ChevronUp, Clapperboard, Copy, Download, ExternalLink, Eye, Flame, Lightbulb, Loader2, Maximize2, MessageCircle, Pause, Play, RefreshCw, ScrollText, Search, ShoppingCart, Sparkles, Trash2, Video as IconoVideo, X, FileJson,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { openExternal } from '@/lib/native';
 import { fetchQuota, type ResearchQuota } from '@/lib/research';
+import CrearVideoIA, { EstadoVideo } from '@/components/CrearVideoIA';
+import { descargarJSON, guardarVideos, misVideos, trabajo, type VideoIA } from '@/lib/videoIA';
 
 // Videos virales por área + guion para el producto del cliente.
 // El servidor (server/virales) busca los videos de TikTok Shop que más se
@@ -334,7 +336,7 @@ function Teleprompter({ g, es, onCerrar }: { g: Guion; es: boolean; onCerrar: ()
   );
 }
 
-function VistaGuion({ g, es, onOtro }: { g: Guion; es: boolean; onOtro: () => void }) {
+function VistaGuion({ g, es, onOtro, onVideoIA }: { g: Guion; es: boolean; onOtro: () => void; onVideoIA?: () => void }) {
   const [copiado, setCopiado] = useState(false);
   const [prompter, setPrompter] = useState(false);
   const texto = textoGuion(g, es);
@@ -409,8 +411,13 @@ function VistaGuion({ g, es, onOtro }: { g: Guion; es: boolean; onOtro: () => vo
         <ScrollText size={17} /> {es ? 'Grabar con teleprompter' : 'Record with teleprompter'}
       </button>
       {prompter && <Teleprompter g={g} es={es} onCerrar={() => setPrompter(false)} />}
+      {onVideoIA && (
+        <button type="button" onClick={onVideoIA} className="tap-scale inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 font-bold text-white">
+          <IconoVideo size={17} /> {es ? 'Crear este video con IA (avatar)' : 'Create this video with AI (avatar)'}
+        </button>
+      )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <button type="button" onClick={() => void navigator.clipboard.writeText(texto).then(() => setCopiado(true))} className="tap-scale-sm inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-3 py-2.5 text-sm font-bold text-white">
           {copiado ? <Check size={15} /> : <Copy size={15} />}
           {copiado ? (es ? 'Copiado' : 'Copied') : es ? 'Copiar' : 'Copy'}
@@ -420,6 +427,9 @@ function VistaGuion({ g, es, onOtro }: { g: Guion; es: boolean; onOtro: () => vo
         </button>
         <button type="button" onClick={descargar} className="tap-scale-sm inline-flex items-center justify-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-primary">
           <Download size={15} /> {es ? 'Descargar' : 'Download'}
+        </button>
+        <button type="button" onClick={() => descargarJSON(g, es ? 'guion.json' : 'script.json')} className="tap-scale-sm inline-flex items-center justify-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-primary">
+          <FileJson size={15} /> JSON
         </button>
         <button type="button" onClick={onOtro} className="tap-scale-sm inline-flex items-center justify-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-primary">
           <RefreshCw size={15} /> {es ? 'Otro guion' : 'Another'}
@@ -438,6 +448,7 @@ function PanelGuion({
   const [producto, setProducto] = useState(() => leer('producto'));
   const [tono, setTono] = useState<Tono>(() => (leer('tono', 'natural') as Tono) || 'natural');
   const [idioma, setIdioma] = useState<'es' | 'en'>(() => (leer('idioma', es ? 'es' : 'en') === 'en' ? 'en' : 'es'));
+  const [conIA, setConIA] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [guion, setGuion] = useState<Guion | null>(inicial);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
@@ -580,7 +591,17 @@ function PanelGuion({
                 <p className="mb-2 inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-bold text-green-700">
                   <BookmarkCheck size={13} /> {es ? 'Guardado en Mis guiones' : 'Saved to My scripts'}
                 </p>
-                <VistaGuion g={guion} es={es} onOtro={() => setGuion(null)} />
+                <VistaGuion g={guion} es={es} onOtro={() => setGuion(null)} onVideoIA={() => setConIA(true)} />
+                {conIA && (
+                  <CrearVideoIA
+                    guion={guion}
+                    producto={producto.trim() || area}
+                    idioma={idioma}
+                    es={es}
+                    token={token}
+                    onCerrar={() => setConIA(false)}
+                  />
+                )}
               </>
             )}
           </div>
@@ -747,6 +768,56 @@ function Aprendizajes({ videos, es }: { videos: Video[]; es: boolean }) {
   );
 }
 
+/** Los videos con IA del cliente: los terminados para ver y descargar, y los que siguen en proceso. */
+function MisVideosIA({ es, token, onCerrar }: { es: boolean; token: string | null; onCerrar: () => void }) {
+  const [lista, setLista] = useState<VideoIA[]>(() => misVideos());
+  useEffect(() => {
+    const revisar = async () => {
+      const actual = misVideos();
+      let cambio = false;
+      for (let i = 0; i < actual.length; i++) {
+        const v = actual[i];
+        if (v.estado !== 'en_proceso') continue;
+        const r = await trabajo(token, v.ficha);
+        if (!r.ok) continue;
+        actual[i] = { ...v, ficha: r.data.ficha ?? v.ficha, estado: r.data.estado, etapa: r.data.etapa ?? v.etapa, url: r.data.url ?? v.url, vence: r.data.vence ?? v.vence, motivo: r.data.motivo ?? null };
+        cambio = true;
+      }
+      if (cambio) {
+        guardarVideos(actual);
+        setLista([...actual]);
+      }
+    };
+    void revisar();
+    const id = setInterval(() => void revisar(), 12_000);
+    return () => clearInterval(id);
+  }, [token]);
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" onClick={onCerrar}>
+      <div onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-gray-50 p-5 pb-[calc(env(safe-area-inset-bottom)+20px)] sm:rounded-3xl">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-black text-primary">{es ? 'Mis videos con IA' : 'My AI videos'}</h2>
+          <button type="button" onClick={onCerrar} aria-label={es ? 'Cerrar' : 'Close'} className="tap-scale-sm rounded-full bg-white p-2 text-primary shadow-sm">
+            <X size={18} />
+          </button>
+        </div>
+        <ul className="space-y-3">
+          {lista.map((v) => (
+            <li key={v.ficha} className="rounded-2xl border border-gray-100 bg-white p-3.5">
+              <p className="line-clamp-2 text-sm font-bold text-primary">{v.gancho}</p>
+              <p className="mb-2 text-xs text-muted-foreground">
+                {v.producto} · {new Date(v.fecha).toLocaleDateString(es ? 'es-CO' : 'en-US', { day: 'numeric', month: 'short' })}
+                {v.tokens ? ` · ${v.tokens} tokens` : ''}
+              </p>
+              <EstadoVideo v={v} es={es} token={token} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 function Tarjeta({ v, puesto, es, onGuion, onVer }: { v: Video; puesto: number; es: boolean; onGuion: () => void; onVer: () => void }) {
   return (
     <article className="overflow-hidden rounded-3xl border border-gray-100 bg-white app-shadow">
@@ -820,6 +891,13 @@ export default function Virales() {
   const [guardados, setGuardados] = useState<GuionGuardado[]>(() => leerGuardados());
   const [verGuardados, setVerGuardados] = useState(false);
   const [abierto, setAbierto] = useState<GuionGuardado | null>(null);
+  const [videosIA, setVideosIA] = useState<VideoIA[]>(() => misVideos());
+  const [verVideosIA, setVerVideosIA] = useState(false);
+  useEffect(() => {
+    // Se relee al cerrar paneles: el asistente de video guarda ahí sus avances.
+    const id = setInterval(() => setVideosIA(misVideos()), 4000);
+    return () => clearInterval(id);
+  }, []);
 
   // Al volver a la página, la última búsqueda sigue ahí.
   useEffect(() => {
@@ -852,12 +930,13 @@ export default function Virales() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  const [soloVentas, setSoloVentas] = useState(false);
+  // Por defecto, sólo los videos que vendieron: un viral sin ventas no sirve de modelo para vender.
+  const [soloVentas, setSoloVentas] = useState(true);
   const ordenados = useMemo(() => {
     if (!videos) return null;
     const base = soloVentas ? videos.filter((v) => (v.ventas ?? 0) > 0 || (v.ingresos ?? 0) > 0) : videos;
     const clave = orden === 'ventas' ? (v: Video) => v.ingresos ?? v.ventas ?? 0 : orden === 'vistas' ? (v: Video) => v.vistas ?? 0 : (v: Video) => v.factor ?? 0;
-    return [...base].sort((a, b) => clave(b) - clave(a));
+    return [...base].sort((a, b) => clave(b) - clave(a) || (b.ingresos ?? 0) - (a.ingresos ?? 0));
   }, [videos, orden, soloVentas]);
 
   const buscar = async (termino: string, enMercado = mercado) => {
@@ -958,6 +1037,11 @@ export default function Virales() {
               ))}
             </div>
             <div className="flex items-center gap-2">
+            {videosIA.length > 0 && (
+              <button type="button" onClick={() => setVerVideosIA(true)} className="tap-scale-sm inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-white">
+                <IconoVideo size={13} /> {es ? 'Mis videos IA' : 'My AI videos'} ({videosIA.length})
+              </button>
+            )}
             {guardados.length > 0 && (
               <button type="button" onClick={() => setVerGuardados(true)} className="tap-scale-sm inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-accent">
                 <BookmarkCheck size={13} /> {es ? 'Mis guiones' : 'My scripts'} ({guardados.length})
@@ -1023,9 +1107,32 @@ export default function Virales() {
                   {ordenados.length} {es ? 'videos' : 'videos'} · TikTok Shop {mercadoActual.bandera} {es ? mercadoActual.es : mercadoActual.en} · {es ? 'últimos 30 días' : 'last 30 days'}
                 </p>
               </div>
-              <button type="button" onClick={() => setVisor(0)} className="tap-scale-sm inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-xs font-bold text-white">
-                <Maximize2 size={14} /> {es ? 'Verlos como en TikTok' : 'Watch like TikTok'}
-              </button>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => setVisor(0)} className="tap-scale-sm inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-xs font-bold text-white">
+                  <Maximize2 size={14} /> {es ? 'Verlos como en TikTok' : 'Watch like TikTok'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    descargarJSON(
+                      {
+                        busqueda: buscada,
+                        mercado,
+                        fuente: 'TikTok Shop',
+                        periodo: 'últimos 30 días',
+                        generado: new Date().toISOString(),
+                        orden,
+                        soloLosQueVenden: soloVentas,
+                        videos: ordenados.map((v, i) => ({ puesto: i + 1, ...v })),
+                      },
+                      `virales-${buscada.replace(/\W+/g, '-')}-${mercado}.json`,
+                    )
+                  }
+                  className="tap-scale-sm inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3.5 py-2 text-xs font-bold text-primary"
+                >
+                  <FileJson size={14} /> {es ? 'Descargar JSON' : 'Download JSON'}
+                </button>
+              </div>
               <div className="flex rounded-full bg-secondary/60 p-1 text-xs font-bold">
                 {(
                   [
@@ -1067,6 +1174,7 @@ export default function Virales() {
         {elegido && (
           <PanelGuion video={elegido} area={buscada} es={es} token={getAccessToken()} onCerrar={() => setElegido(null)} onQuota={setQuota} onGuardado={guardarGuion} />
         )}
+        {verVideosIA && <MisVideosIA es={es} token={getAccessToken()} onCerrar={() => setVerVideosIA(false)} />}
         {verGuardados && (
           <MisGuiones
             lista={guardados}

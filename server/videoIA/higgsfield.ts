@@ -1,0 +1,128 @@
+// Cliente de la API de Higgsfield (https://api.higgsfield.ai): generación
+// asíncrona de imágenes y videos, personajes propios entrenados con fotos
+// (Soul ID) y subida de archivos. Las llaves viven sólo en el servidor:
+//
+//   HIGGSFIELD_KEY_ID / HIGGSFIELD_KEY_SECRET  (Console → API Keys)
+//
+// Todo pedido de generación devuelve un request_id; se consulta su estado
+// hasta que termina (completed, failed, nsfw o canceled). Lo que falla o
+// se modera no se cobra.
+
+const BASE = () => process.env.HIGGSFIELD_API_URL?.trim().replace(/\/$/, '') || 'https://api.higgsfield.ai';
+
+export function hfConfigurado(): boolean {
+  return Boolean(process.env.HIGGSFIELD_KEY_ID?.trim() && process.env.HIGGSFIELD_KEY_SECRET?.trim());
+}
+
+export class ErrorHiggsfield extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
+type Fetch = typeof fetch;
+
+async function hf<T>(ruta: string, init: RequestInit & { json?: unknown } = {}, f: Fetch = fetch): Promise<T> {
+  if (!hfConfigurado()) throw new ErrorHiggsfield('Higgsfield no está configurado (HIGGSFIELD_KEY_ID / HIGGSFIELD_KEY_SECRET)');
+  const headers: Record<string, string> = {
+    Authorization: `Key ${process.env.HIGGSFIELD_KEY_ID!.trim()}:${process.env.HIGGSFIELD_KEY_SECRET!.trim()}`,
+    Accept: 'application/json',
+    ...(init.headers as Record<string, string> | undefined),
+  };
+  let body = init.body;
+  if (init.json !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(init.json);
+  }
+  const res = await f(ruta.startsWith('http') ? ruta : `${BASE()}${ruta}`, { ...init, headers, body, signal: AbortSignal.timeout(30_000) });
+  const texto = await res.text();
+  let datos: unknown = null;
+  try {
+    datos = texto ? JSON.parse(texto) : null;
+  } catch {
+    /* no JSON */
+  }
+  if (!res.ok) {
+    const d = datos as { detail?: unknown; message?: string; code?: string } | null;
+    const detalle = typeof d?.detail === 'string' ? d.detail : d?.message ?? d?.code ?? texto.slice(0, 200);
+    throw new ErrorHiggsfield(`Higgsfield ${ruta.replace(BASE(), '')} respondió ${res.status}: ${detalle}`, res.status);
+  }
+  return datos as T;
+}
+
+export interface Envio {
+  request_id: string;
+  status: string;
+}
+
+/** Manda a generar. `endpoint` es el id del modelo, p. ej. "bytedance/seedance-2.5/reference-to-video". */
+export function enviar(endpoint: string, entrada: Record<string, unknown>, idempotencia?: string, f?: Fetch): Promise<Envio> {
+  return hf<Envio>(`/${endpoint}`, { method: 'POST', json: entrada, headers: idempotencia ? { 'Idempotency-Key': idempotencia } : undefined }, f);
+}
+
+export interface Estado {
+  status: 'queued' | 'in_progress' | 'completed' | 'failed' | 'nsfw' | 'canceled' | string;
+  video?: { url: string } | null;
+  images?: Array<{ url: string }> | null;
+  error?: string | null;
+  expires_at?: string | null;
+}
+
+export function estado(requestId: string, f?: Fetch): Promise<Estado> {
+  if (!/^[\w-]{8,80}$/.test(requestId)) throw new ErrorHiggsfield('request_id inválido');
+  return hf<Estado>(`/requests/${requestId}/status`, { method: 'GET' }, f);
+}
+
+/** Lo que costaría en dólares, para la cuenta autenticada. */
+export async function estimar(endpoint: string, entrada: Record<string, unknown>, f?: Fetch): Promise<number> {
+  const r = await hf<{ usd?: string | number }>(`/estimate/${endpoint}`, { method: 'POST', json: entrada }, f);
+  const usd = Number(r?.usd);
+  if (!Number.isFinite(usd) || usd < 0) throw new ErrorHiggsfield('Higgsfield no devolvió un estimado válido');
+  return usd;
+}
+
+export const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
+/** Sube una imagen al almacenamiento de Higgsfield y devuelve su URL pública (temporal). */
+export async function subirImagen(datos: Buffer, contentType: string, f: Fetch = fetch): Promise<string> {
+  if (!(TIPOS_IMAGEN as readonly string[]).includes(contentType)) throw new ErrorHiggsfield('Tipo de imagen no admitido');
+  const u = await hf<{ public_url: string; upload_url: string; upload_headers?: Record<string, string> }>(
+    '/files/generate-upload-url',
+    { method: 'POST', json: { content_type: contentType } },
+    f,
+  );
+  // Al almacenamiento NO se le mandan las llaves de Higgsfield: sólo sus propios encabezados.
+  const res = await f(u.upload_url, {
+    method: 'PUT',
+    headers: { 'Content-Type': contentType, ...(u.upload_headers ?? {}) },
+    body: new Uint8Array(datos),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new ErrorHiggsfield(`La subida de la imagen falló (${res.status})`, res.status);
+  return u.public_url;
+}
+
+export interface Referencia {
+  id: string;
+  name: string;
+  status: 'not_ready' | 'queued' | 'in_progress' | 'completed' | 'failed' | string;
+  thumbnail_url?: string | null;
+  fail_reason?: string | null;
+}
+
+/** Entrena un personaje propio (Soul ID) con fotos de la persona. */
+export function crearReferencia(nombre: string, fotos: string[], f?: Fetch): Promise<Referencia> {
+  return hf<Referencia>(
+    '/v1/custom-references',
+    { method: 'POST', json: { name: nombre.slice(0, 100), model_version: 'v2', input_images: fotos.map((u) => ({ type: 'image_url', image_url: u })) } },
+    f,
+  );
+}
+
+export function leerReferencia(id: string, f?: Fetch): Promise<Referencia> {
+  if (!/^[\w-]{8,80}$/.test(id)) throw new ErrorHiggsfield('id de personaje inválido');
+  return hf<Referencia>(`/v1/custom-references/${id}`, { method: 'GET' }, f);
+}

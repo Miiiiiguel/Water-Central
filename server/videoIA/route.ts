@@ -1,0 +1,319 @@
+import express from 'express';
+import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { z } from 'zod';
+import { requireUser } from '../auth';
+import { logSecurityEvent } from '../log';
+import { esCuentaMaestra } from '../maestros';
+import { CREDIT_PACK, getQuota } from '../research';
+import { JSON_BODY_LIMIT, makeLimiter } from '../security';
+import { cobrarTokens, devolverTodo } from './cobro';
+import { firmar, leerFicha } from './fichas';
+import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estimar, hfConfigurado, leerReferencia, subirImagen } from './higgsfield';
+import {
+  AVATARES, MODELO_RETRATO, MODELO_VIDEO, aTokens, duracionDe, entradaRetrato, entradaVideo, promptRetrato, promptVideo, tokensAvatar,
+} from './plan';
+
+// Video con IA a partir de un guion: el cliente elige un avatar listo o
+// entrena el suyo con fotos, sube la foto del producto, ve cuánto cuesta en
+// tokens y lo genera. Todo pasa por aquí: las llaves de Higgsfield nunca
+// llegan al navegador. Lo que el navegador guarda (avatares, videos en
+// curso) son fichas firmadas (./fichas).
+
+export const videoIARouter = express.Router();
+const lim = makeLimiter('video_ia', 40);
+const limSubida = makeLimiter('video_ia_subida', 60);
+
+interface FichaAvatar extends Record<string, unknown> {
+  t: 'avatar';
+  u: string;
+  ref: string;
+  nombre: string;
+  billed: string[];
+}
+
+interface FichaTrabajo extends Record<string, unknown> {
+  t: 'trabajo';
+  u: string;
+  etapa: 'retrato' | 'video';
+  req: string;
+  billed: string[];
+  /** Lo necesario para lanzar el video cuando el retrato termine. */
+  sig?: { prompt: string; producto: string | null; duracion: number; resolucion: '480p' | '720p' | '1080p' };
+}
+
+const devueltos = new Set<string>();
+async function devolverUnaVez(clave: string, userId: string, billed: string[]) {
+  if (devueltos.has(clave)) return;
+  devueltos.add(clave);
+  await devolverTodo(userId, billed);
+}
+
+const sinConfigurar = (res: express.Response) =>
+  res.status(503).json({ error: 'video_ia_no_disponible', message: 'Los videos con IA todavía no están activos. Escríbenos y los activamos.' });
+
+function fallo(res: express.Response, err: unknown, maestra: boolean, mensaje: string) {
+  console.error('[video ia]', (err as Error).message);
+  const sinSaldoHf = err instanceof ErrorHiggsfield && err.status === 403;
+  const detalle = maestra ? ` Detalle para el equipo: ${(err as Error).message.slice(0, 220)}` : '';
+  res.status(502).json({
+    error: 'video_ia_fallo',
+    message: `${sinSaldoHf ? 'El servicio de video no tiene saldo en este momento.' : mensaje} No te descontamos tokens.${detalle}`,
+  });
+}
+
+async function sinTokens(res: express.Response, userId: string, maestra: boolean, n: number) {
+  res.status(402).json({
+    error: 'quota_exhausted',
+    quota: await getQuota(userId, maestra),
+    creditPack: CREDIT_PACK,
+    message: `Este video necesita ${n} tokens y no te alcanzan. Los videos con IA se pagan con tokens (no con las consultas gratis del día).`,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Qué hay disponible
+// ---------------------------------------------------------------------------
+
+videoIARouter.get('/video-ia/opciones', lim, requireUser(), (_req, res) => {
+  res.json({
+    disponible: hfConfigurado(),
+    avatares: AVATARES.map(({ id, nombre, emoji, descripcion }) => ({ id, nombre, emoji, descripcion })),
+    tokensAvatar: tokensAvatar(),
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Subir una foto (del cliente o del producto)
+// ---------------------------------------------------------------------------
+
+videoIARouter.post(
+  '/video-ia/subir',
+  limSubida,
+  requireUser(),
+  express.raw({ type: [...TIPOS_IMAGEN], limit: '12mb' }),
+  async (req, res) => {
+    if (!hfConfigurado()) return sinConfigurar(res);
+    const tipo = String(req.headers['content-type'] ?? '').split(';')[0].trim();
+    if (!(TIPOS_IMAGEN as readonly string[]).includes(tipo) || !Buffer.isBuffer(req.body) || req.body.length < 1000) {
+      return res.status(400).json({ error: 'imagen_invalida', message: 'Sube una foto JPG, PNG o WEBP de hasta 12 MB.' });
+    }
+    try {
+      res.json({ url: await subirImagen(req.body, tipo) });
+    } catch (err) {
+      fallo(res, err, esCuentaMaestra(res.locals.auth?.user), 'No se pudo subir la foto.');
+    }
+  },
+);
+
+// ---------------------------------------------------------------------------
+// Avatar propio (Soul ID)
+// ---------------------------------------------------------------------------
+
+const urlHf = z.string().url().max(2083).refine((u) => u.startsWith('https://'), 'https');
+
+videoIARouter.post('/video-ia/avatar', lim, requireUser(), express.json({ limit: JSON_BODY_LIMIT }), async (req, res) => {
+  const auth = res.locals.auth!;
+  const p = z.object({ nombre: z.string().trim().min(2).max(60), fotos: z.array(urlHf).min(3).max(20) }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'datos_invalidos', message: 'Sube entre 3 y 20 fotos y ponle un nombre a tu avatar.' });
+  if (!hfConfigurado()) return sinConfigurar(res);
+  const maestra = esCuentaMaestra(auth.user);
+  const n = tokensAvatar();
+  const cobro = await cobrarTokens(auth.user.id, n, `avatar: ${p.data.nombre}`, maestra);
+  if (!cobro.ok) {
+    if (cobro.motivo === 'sin_saldo') return sinTokens(res, auth.user.id, maestra, n);
+    return res.status(500).json({ error: 'quota_check_failed' });
+  }
+  try {
+    const r = await crearReferencia(p.data.nombre, p.data.fotos);
+    const ficha = firmar({ t: 'avatar', u: auth.user.id, ref: r.id, nombre: p.data.nombre, billed: cobro.billed } satisfies FichaAvatar);
+    res.json({ ficha, nombre: p.data.nombre, estado: r.status, tokens: n, quota: await getQuota(auth.user.id, maestra) });
+  } catch (err) {
+    await devolverTodo(auth.user.id, cobro.billed);
+    fallo(res, err, maestra, 'No se pudo crear tu avatar.');
+  }
+});
+
+videoIARouter.get('/video-ia/avatar', lim, requireUser(), async (req, res) => {
+  const auth = res.locals.auth!;
+  const f = leerFicha<FichaAvatar>(String(req.query.ficha ?? ''));
+  if (!f || f.t !== 'avatar' || f.u !== auth.user.id) {
+    logSecurityEvent('forbidden', req, { need: 'ficha_avatar' });
+    return res.status(403).json({ error: 'ficha_invalida' });
+  }
+  if (!hfConfigurado()) return sinConfigurar(res);
+  try {
+    const r = await leerReferencia(f.ref);
+    if (r.status === 'failed') await devolverUnaVez(`avatar:${f.ref}`, auth.user.id, f.billed);
+    res.json({ estado: r.status, miniatura: r.thumbnail_url ?? null, motivo: r.status === 'failed' ? 'No se pudo entrenar con esas fotos. Te devolvimos los tokens; prueba con fotos más claras de la cara.' : null });
+  } catch (err) {
+    fallo(res, err, esCuentaMaestra(auth.user), 'No se pudo revisar tu avatar.');
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Cotizar y generar el video
+// ---------------------------------------------------------------------------
+
+const pedidoSchema = z.object({
+  guion: z.object({
+    gancho: z.string().max(500),
+    formato: z.string().max(200),
+    escenas: z.array(z.object({ segundos: z.string().max(20), visual: z.string().max(600), voz: z.string().max(600), texto_pantalla: z.string().max(300) })).min(1).max(12),
+    llamado_a_la_accion: z.string().max(400),
+    duracion_segundos: z.number().finite().min(1).max(600),
+  }),
+  producto: z.string().trim().min(2).max(400),
+  idioma: z.enum(['es', 'en']).default('es'),
+  avatar: z.discriminatedUnion('tipo', [z.object({ tipo: z.literal('listo'), id: z.string().max(40) }), z.object({ tipo: z.literal('propio'), ficha: z.string().max(4000) })]),
+  fotoProducto: urlHf.nullable().default(null),
+  duracion: z.number().int().min(5).max(30).optional(),
+  resolucion: z.enum(['480p', '720p', '1080p']).default('720p'),
+});
+type Pedido = z.infer<typeof pedidoSchema>;
+
+interface Armado {
+  /** Video directo (avatar listo) o retrato primero (avatar propio). */
+  primero: { endpoint: string; entrada: Record<string, unknown> };
+  video: { endpoint: string; entrada: Record<string, unknown> };
+  sig?: FichaTrabajo['sig'];
+}
+
+function armar(p: Pedido, userId: string): Armado | { error: string } {
+  const duracion = duracionDe(p.duracion, p.guion);
+  const imagenesProducto = p.fotoProducto ? [p.fotoProducto] : [];
+  if (p.avatar.tipo === 'listo') {
+    const avatar = p.avatar;
+    const a = AVATARES.find((x) => x.id === avatar.id);
+    if (!a) return { error: 'Ese avatar no existe.' };
+    const prompt = promptVideo({ guion: p.guion, presentador: a.prompt, conRetrato: false, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma });
+    const v = { endpoint: MODELO_VIDEO, entrada: entradaVideo({ prompt, imagenes: imagenesProducto, duracion, resolucion: p.resolucion }) };
+    return { primero: v, video: v };
+  }
+  const f = leerFicha<FichaAvatar>(p.avatar.ficha);
+  if (!f || f.t !== 'avatar' || f.u !== userId) return { error: 'Ese avatar no es tuyo.' };
+  const prompt = promptVideo({ guion: p.guion, presentador: '', conRetrato: true, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma });
+  return {
+    primero: { endpoint: MODELO_RETRATO, entrada: entradaRetrato(promptRetrato(p.guion.formato), f.ref) },
+    // Para cotizar, el video lleva una imagen de ejemplo en lugar del retrato que todavía no existe.
+    video: { endpoint: MODELO_VIDEO, entrada: entradaVideo({ prompt, imagenes: ['https://example.com/retrato.jpg', ...imagenesProducto], duracion, resolucion: p.resolucion }) },
+    sig: { prompt, producto: p.fotoProducto, duracion, resolucion: p.resolucion },
+  };
+}
+
+async function cotizar(a: Armado): Promise<number> {
+  const video = await estimar(a.video.endpoint, a.video.entrada);
+  const retrato = a.primero.endpoint === a.video.endpoint ? 0 : await estimar(a.primero.endpoint, a.primero.entrada);
+  return video + retrato;
+}
+
+videoIARouter.post('/video-ia/cotizar', lim, requireUser(), express.json({ limit: '64kb' }), async (req, res) => {
+  const auth = res.locals.auth!;
+  const p = pedidoSchema.safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'datos_invalidos' });
+  if (!hfConfigurado()) return sinConfigurar(res);
+  const a = armar(p.data, auth.user.id);
+  if ('error' in a) return res.status(400).json({ error: 'datos_invalidos', message: a.error });
+  try {
+    const usd = await cotizar(a);
+    const maestra = esCuentaMaestra(auth.user);
+    res.json({ tokens: aTokens(usd), duracion: duracionDe(p.data.duracion, p.data.guion), ...(maestra ? { usd } : {}) });
+  } catch (err) {
+    fallo(res, err, esCuentaMaestra(auth.user), 'No se pudo calcular el costo.');
+  }
+});
+
+videoIARouter.post('/video-ia/generar', lim, requireUser(), express.json({ limit: '64kb' }), async (req, res) => {
+  const auth = res.locals.auth!;
+  const p = pedidoSchema.extend({ tokens: z.number().int().min(1).max(500) }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'datos_invalidos' });
+  if (!hfConfigurado()) return sinConfigurar(res);
+  const a = armar(p.data, auth.user.id);
+  if ('error' in a) return res.status(400).json({ error: 'datos_invalidos', message: a.error });
+  const maestra = esCuentaMaestra(auth.user);
+  let n: number;
+  try {
+    n = aTokens(await cotizar(a));
+  } catch (err) {
+    return fallo(res, err, maestra, 'No se pudo calcular el costo.');
+  }
+  // Si el precio subió desde que el cliente lo vio, se le vuelve a mostrar.
+  if (n > p.data.tokens) return res.status(409).json({ error: 'precio_cambio', tokens: n, message: `El costo cambió a ${n} tokens. Confírmalo de nuevo.` });
+  const cobro = await cobrarTokens(auth.user.id, n, `video ia: ${p.data.producto}`, maestra);
+  if (!cobro.ok) {
+    if (cobro.motivo === 'sin_saldo') return sinTokens(res, auth.user.id, maestra, n);
+    return res.status(500).json({ error: 'quota_check_failed' });
+  }
+  try {
+    const envio = await enviar(a.primero.endpoint, a.primero.entrada, randomUUID());
+    const etapa: FichaTrabajo['etapa'] = a.primero.endpoint === MODELO_VIDEO ? 'video' : 'retrato';
+    const ficha = firmar({ t: 'trabajo', u: auth.user.id, etapa, req: envio.request_id, billed: cobro.billed, ...(a.sig ? { sig: a.sig } : {}) } satisfies FichaTrabajo);
+    res.json({ ficha, etapa, tokens: n, quota: await getQuota(auth.user.id, maestra) });
+  } catch (err) {
+    await devolverTodo(auth.user.id, cobro.billed);
+    fallo(res, err, maestra, 'No se pudo empezar el video.');
+  }
+});
+
+/** Cómo va un video: avanza del retrato al video y devuelve la URL al terminar. */
+videoIARouter.get('/video-ia/trabajo', lim, requireUser(), async (req, res) => {
+  const auth = res.locals.auth!;
+  const f = leerFicha<FichaTrabajo>(String(req.query.ficha ?? ''));
+  if (!f || f.t !== 'trabajo' || f.u !== auth.user.id) {
+    logSecurityEvent('forbidden', req, { need: 'ficha_trabajo' });
+    return res.status(403).json({ error: 'ficha_invalida' });
+  }
+  if (!hfConfigurado()) return sinConfigurar(res);
+  try {
+    const e = await estado(f.req);
+    if (e.status === 'failed' || e.status === 'nsfw' || e.status === 'canceled') {
+      await devolverUnaVez(`trabajo:${f.req}`, auth.user.id, f.billed);
+      return res.json({
+        estado: 'fallo',
+        motivo:
+          e.status === 'nsfw'
+            ? 'El servicio rechazó el contenido del video. Te devolvimos los tokens; ajusta el guion o la foto e intenta otra vez.'
+            : 'El video no se pudo generar. Te devolvimos los tokens.',
+      });
+    }
+    if (e.status !== 'completed') return res.json({ estado: 'en_proceso', etapa: f.etapa });
+    if (f.etapa === 'retrato') {
+      const retrato = e.images?.[0]?.url;
+      if (!retrato || !f.sig) {
+        await devolverUnaVez(`trabajo:${f.req}`, auth.user.id, f.billed);
+        return res.json({ estado: 'fallo', motivo: 'No salió el retrato de tu avatar. Te devolvimos los tokens.' });
+      }
+      const imagenes = [retrato, ...(f.sig.producto ? [f.sig.producto] : [])];
+      const envio = await enviar(MODELO_VIDEO, entradaVideo({ prompt: f.sig.prompt, imagenes, duracion: f.sig.duracion, resolucion: f.sig.resolucion }), `video-${f.req}`);
+      const ficha = firmar({ t: 'trabajo', u: f.u, etapa: 'video', req: envio.request_id, billed: f.billed } satisfies FichaTrabajo);
+      return res.json({ estado: 'en_proceso', etapa: 'video', ficha, retrato });
+    }
+    const url = e.video?.url;
+    if (!url) {
+      await devolverUnaVez(`trabajo:${f.req}`, auth.user.id, f.billed);
+      return res.json({ estado: 'fallo', motivo: 'El video terminó sin archivo. Te devolvimos los tokens.' });
+    }
+    res.json({ estado: 'listo', url, vence: e.expires_at ?? null });
+  } catch (err) {
+    fallo(res, err, esCuentaMaestra(auth.user), 'No se pudo revisar el video.');
+  }
+});
+
+/** Descargar el video terminado con nombre de archivo (el enlace directo sólo lo abriría). */
+videoIARouter.get('/video-ia/descargar', lim, requireUser(), async (req, res) => {
+  const auth = res.locals.auth!;
+  const f = leerFicha<FichaTrabajo>(String(req.query.ficha ?? ''));
+  if (!f || f.t !== 'trabajo' || f.u !== auth.user.id || f.etapa !== 'video') return res.status(403).json({ error: 'ficha_invalida' });
+  try {
+    const e = await estado(f.req);
+    const url = e.video?.url;
+    if (e.status !== 'completed' || !url) return res.status(404).json({ error: 'no_listo' });
+    const r = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+    if (!r.ok || !r.body) return res.status(502).json({ error: 'descarga_fallo' });
+    res.setHeader('Content-Type', r.headers.get('content-type') ?? 'video/mp4');
+    res.setHeader('Content-Disposition', 'attachment; filename="video-easycomex.mp4"');
+    Readable.fromWeb(r.body as never).pipe(res);
+  } catch (err) {
+    fallo(res, err, esCuentaMaestra(auth.user), 'No se pudo descargar el video.');
+  }
+});

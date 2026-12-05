@@ -194,6 +194,11 @@ services:
       # Kalodata: con la llave basta, el endpoint ya lo conoce el código.
       - key: KALODATA_API_KEY
         sync: false
+      # Videos con IA (Higgsfield): console.higgsfield.ai → API Keys.
+      - key: HIGGSFIELD_KEY_ID
+        sync: false
+      - key: HIGGSFIELD_KEY_SECRET
+        sync: false
       - key: KALODATA_API_URL
         sync: false
       - key: KALODATA_AUTH_NAME

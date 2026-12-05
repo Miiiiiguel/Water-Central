@@ -26,6 +26,7 @@ import { casilleroRouter } from "./casillero/route";
 import { inventarioRouter } from "./inventario/route";
 import { vivoRouter } from "./comercio/vivo/route";
 import { viralesRouter } from "./virales/route";
+import { videoIARouter } from "./videoIA/route";
 import { securityHeaders, permissionsPolicy, corsPolicy, methodAllowlist, apiRateLimiter } from "./security";
 import compression from "compression";
 import { validateEnv } from "./env";
@@ -75,6 +76,7 @@ async function startServer() {
   app.use("/api", destinosRouter);
   app.use("/api", vivoRouter);
   app.use("/api", viralesRouter);
+  app.use("/api", videoIARouter);
   // El Casillero está en desarrollo, en su propio servicio y su propia
   // base: acá sólo se monta si está prendido (client/src/lib/casilleroActivo.ts).
   if (String(process.env.VITE_CASILLERO_ACTIVO ?? "").toLowerCase() === "true") {
