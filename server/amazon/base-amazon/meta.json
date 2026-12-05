@@ -41,21 +41,21 @@
    "nombre": "Cuidado de la piel",
    "nombreEn": "Skin care",
    "nodo": 11060451,
-   "productos": 30
+   "productos": 89
   },
   {
    "id": "cabello",
    "nombre": "Cuidado del cabello",
    "nombreEn": "Hair care",
    "nodo": 11057241,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "ropa-mujer",
    "nombre": "Ropa de mujer",
    "nombreEn": "Women's clothing",
    "nodo": 1040660,
-   "productos": 30
+   "productos": 45
   },
   {
    "id": "ropa-hombre",
@@ -160,7 +160,7 @@
    "nombre": "Belleza y cuidado personal",
    "nombreEn": "Beauty & personal care",
    "nodo": 3760911,
-   "productos": 28
+   "productos": 30
   },
   {
    "id": "deportes",
@@ -202,7 +202,7 @@
    "nombre": "Oficina y papelería",
    "nombreEn": "Office products",
    "nodo": 1064954,
-   "productos": 21
+   "productos": 27
   },
   {
    "id": "equipaje",
@@ -212,7 +212,7 @@
    "productos": 30
   }
  ],
- "productos": 1204,
+ "productos": 1356,
  "actualizado": "2026-12-05",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
