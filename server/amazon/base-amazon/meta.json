@@ -41,7 +41,7 @@
    "nombre": "Cuidado de la piel",
    "nombreEn": "Skin care",
    "nodo": 11060451,
-   "productos": 98
+   "productos": 100
   },
   {
    "id": "cabello",
@@ -76,21 +76,21 @@
    "nombre": "Calzado de mujer",
    "nombreEn": "Women's shoes",
    "nodo": 679337011,
-   "productos": 45
+   "productos": 100
   },
   {
    "id": "bolsos",
    "nombre": "Bolsos y billeteras",
    "nombreEn": "Handbags & wallets",
    "nodo": 15743631,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "joyeria",
    "nombre": "Joyería",
    "nombreEn": "Jewelry",
    "nodo": 7192394011,
-   "productos": 30
+   "productos": 55
   },
   {
    "id": "decoracion",
@@ -146,7 +146,7 @@
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 25
+   "productos": 30
   },
   {
    "id": "salud",
@@ -202,7 +202,7 @@
    "nombre": "Oficina y papelería",
    "nombreEn": "Office products",
    "nodo": 1064954,
-   "productos": 28
+   "productos": 30
   },
   {
    "id": "equipaje",
@@ -212,7 +212,7 @@
    "productos": 30
   }
  ],
- "productos": 1506,
+ "productos": 1665,
  "actualizado": "2026-12-06",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
