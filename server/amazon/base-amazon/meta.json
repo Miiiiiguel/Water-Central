@@ -97,28 +97,28 @@
    "nombre": "Decoración del hogar",
    "nombreEn": "Home décor",
    "nodo": 1063278,
-   "productos": 97
+   "productos": 100
   },
   {
    "id": "cocina",
    "nombre": "Cocina y comedor",
    "nombreEn": "Kitchen & dining",
    "nodo": 284507,
-   "productos": 95
+   "productos": 100
   },
   {
    "id": "mascotas",
    "nombre": "Mascotas",
    "nombreEn": "Pet supplies",
    "nodo": 2619533011,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "bebe",
    "nombre": "Bebé",
    "nombreEn": "Baby",
    "nodo": 165796011,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "juguetes",
@@ -212,7 +212,7 @@
    "productos": 30
   }
  ],
- "productos": 1842,
+ "productos": 1990,
  "actualizado": "2026-12-07",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
