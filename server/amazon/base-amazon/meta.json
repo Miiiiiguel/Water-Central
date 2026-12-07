@@ -90,21 +90,21 @@
    "nombre": "Joyería",
    "nombreEn": "Jewelry",
    "nodo": 7192394011,
-   "productos": 55
+   "productos": 100
   },
   {
    "id": "decoracion",
    "nombre": "Decoración del hogar",
    "nombreEn": "Home décor",
    "nodo": 1063278,
-   "productos": 30
+   "productos": 97
   },
   {
    "id": "cocina",
    "nombre": "Cocina y comedor",
    "nombreEn": "Kitchen & dining",
    "nodo": 284507,
-   "productos": 30
+   "productos": 95
   },
   {
    "id": "mascotas",
@@ -212,7 +212,7 @@
    "productos": 30
   }
  ],
- "productos": 1665,
- "actualizado": "2026-12-06",
+ "productos": 1842,
+ "actualizado": "2026-12-07",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
