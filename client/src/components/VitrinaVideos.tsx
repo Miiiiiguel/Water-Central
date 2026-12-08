@@ -61,11 +61,21 @@ export function compacto(n: number | null, es: boolean): string {
 }
 
 function Reproductor({ v, activo, onPlay }: { v: VideoVitrina; activo: boolean; onPlay: () => void }) {
-  if (activo) {
+  // Sin portada (TikTok ya no la entrega), el video arranca solo y en
+  // silencio, como un banner; se monta un momento después de cargar la
+  // página para no frenar lo primero que se ve.
+  const [listo, setListo] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setListo(true), 1200);
+    return () => window.clearTimeout(t);
+  }, []);
+  const solo = !v.portada && !activo;
+  if (activo || solo) {
+    if (solo && !listo) return <span className="absolute inset-0 animate-pulse bg-gradient-to-br from-indigo-900 via-primary to-orange-900" />;
     return (
       <iframe
         title={v.titulo || 'TikTok'}
-        src={`https://www.tiktok.com/player/v1/${v.id}?autoplay=1&music_info=0&description=0&rel=0&controls=1&progress_bar=1&play_button=1&volume_control=1&fullscreen_button=1`}
+        src={`https://www.tiktok.com/player/v1/${v.id}?autoplay=1${solo ? '&muted=1&loop=1' : ''}&music_info=0&description=0&rel=0&controls=1&progress_bar=1&play_button=1&volume_control=1&fullscreen_button=1`}
         allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
         allowFullScreen
         className="absolute inset-0 h-full w-full border-0"
@@ -103,7 +113,9 @@ export function ColumnaVitrina({ lado, moneda, es, compacta = false }: { lado: L
     setGuion(false);
     setI((x) => (x + d + n) % n);
   };
-  const dinero = (x: number | null) => (x === null ? '—' : `${moneda === 'USD' ? 'US$' : moneda} ${compacto(x, es)}`);
+  const dinero = (x: number | null) => (x === null ? '—' : `${moneda === 'USD' ? '$' : `${moneda} `}${compacto(x, es)}`);
+  // Lo que deja cada mil vistas: dice si el video vende, no sólo si se ve.
+  const porMil = v.ingresos !== null && v.vistas ? (v.ingresos / v.vistas) * 1000 : null;
 
   return (
     <div className="w-full">
@@ -179,9 +191,9 @@ export function ColumnaVitrina({ lado, moneda, es, compacta = false }: { lado: L
             <>
               <p className="flex items-center justify-center gap-0.5 text-[13px] font-black text-white tabular-nums">
                 <TrendingUp size={10} className="text-orange-300" />
-                {v.factor !== null ? `${v.factor.toLocaleString(es ? 'es-CO' : 'en-US', { maximumFractionDigits: 1 })}x` : '—'}
+                {porMil !== null ? `$${porMil.toLocaleString(es ? 'es-CO' : 'en-US', { maximumFractionDigits: porMil < 10 ? 1 : 0 })}` : '—'}
               </p>
-              <p className="text-[9px] font-semibold uppercase text-white/50">{es ? 'más viral' : 'more viral'}</p>
+              <p className="text-[9px] font-semibold uppercase leading-tight text-white/50">{es ? 'por mil vistas' : 'per 1k views'}</p>
             </>
           )}
         </div>

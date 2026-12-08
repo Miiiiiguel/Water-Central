@@ -99,10 +99,11 @@ function Banderas({ es }: { es: boolean }) {
 function VideoConVentas({ es }: { es: boolean }) {
   const datos = useVitrina();
   const v = datos?.lados.flatMap((l) => l.videos).find((x) => x.portada) ?? datos?.lados[0]?.videos[0] ?? null;
-  const moneda = datos?.moneda === 'USD' || !datos ? 'US$' : datos.moneda;
-  const ingresos = v ? `${moneda} ${compacto(v.ingresos, es)}` : 'US$ 1,2 M';
-  const ventas = v ? (v.ventas !== null ? compacto(v.ventas, es) : v.factor !== null ? `${v.factor}x` : '—') : '38,4 mil';
-  const ventasLabel = v && v.ventas === null ? (es ? 'más viral' : 'more viral') : es ? 'unidades' : 'units';
+  const moneda = datos?.moneda === 'USD' || !datos ? '$' : `${datos.moneda} `;
+  const ingresos = v ? `${moneda}${compacto(v.ingresos, es)}` : '$1,2 M';
+  const porMil = v && v.ingresos !== null && v.vistas ? Math.round((v.ingresos / v.vistas) * 1000) : null;
+  const ventas = v ? (v.ventas !== null ? compacto(v.ventas, es) : porMil !== null ? `$${porMil}` : '—') : '38,4 mil';
+  const ventasLabel = v && v.ventas === null ? (es ? 'x mil vistas' : 'per 1k views') : es ? 'unidades' : 'units';
   const vistas = v ? compacto(v.vistas, es) : '9,7 M';
   return (
     <div className="flex items-stretch gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-2.5">
