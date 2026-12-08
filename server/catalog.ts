@@ -16,6 +16,8 @@ export const USD_COP_RATE = () => Number(process.env.USD_COP_RATE) || 4000;
 export type PlanId =
   | 'diagnostico_madurez'
   | 'analisis_mercado'
+  | 'estructuracion_canal'
+  | 'plan_completo'
   | 'acompanamiento'
   | 'creditos_marco_polo'
   | 'tokens_10'
@@ -23,6 +25,7 @@ export type PlanId =
   | 'tokens_200'
   | 'tokens_300'
   | 'tokens_600'
+  | 'tokens_100'
   | 'reporte_detalle'
   | 'reporte_pronostico';
 
@@ -41,22 +44,48 @@ export interface CatalogItem {
    * mes durante `months` meses y después termina (`tokenPlan`).
    */
   grants?: { researchCredits?: number; tokenPlan?: { monthlyTokens: number; months: number } };
+  /**
+   * Ya no se vende: no aparece en el catálogo público y el checkout no lo
+   * abre. Sigue aquí porque hay pagos registrados con ese id (y un pago en
+   * curso tiene que poder acreditarse).
+   */
+  retirado?: boolean;
 }
 
 export const CATALOG: Record<PlanId, CatalogItem> = {
+  // Precios de dic. 2026: diagnóstico básico gratis; con pasos a seguir y
+  // llamada con un especialista, USD 69. Nuevos canales de venta: la
+  // investigación (499), la estructuración del canal (499) o todo junto
+  // con contenido con IA y un mes de Marco Polo (1200).
   diagnostico_madurez: {
-    label: 'Plan de acción del diagnóstico de madurez',
-    labelEn: 'Maturity diagnosis action plan',
-    usdCents: 999,
+    label: 'Diagnóstico con pasos a seguir y llamada con un especialista',
+    labelEn: 'Diagnosis with next steps and a call with a specialist',
+    usdCents: 6900,
     copEnv: 'PRICE_DIAGNOSTICO_MADUREZ_COP',
     stripePriceEnv: 'STRIPE_PRICE_DIAGNOSTICO_MADUREZ',
   },
   analisis_mercado: {
-    label: 'Análisis de mercado y competencia',
-    labelEn: 'Market & competitor analysis',
+    label: 'Investigación de mercado de canales de venta (Amazon y TikTok Shop)',
+    labelEn: 'Sales-channel market research (Amazon and TikTok Shop)',
     usdCents: 49900,
     copEnv: 'PRICE_ANALISIS_MERCADO_COP',
     stripePriceEnv: 'STRIPE_PRICE_ANALISIS_MERCADO',
+  },
+  estructuracion_canal: {
+    label: 'Estructuración del canal comercial: retorno de inversión, flujo de caja e inversiones recomendadas',
+    labelEn: 'Sales-channel setup: return on investment, cash flow and recommended investments',
+    usdCents: 49900,
+    copEnv: 'PRICE_ESTRUCTURACION_CANAL_COP',
+    stripePriceEnv: 'STRIPE_PRICE_ESTRUCTURACION_CANAL',
+  },
+  plan_completo: {
+    // "Acceso por un mes a Marco Polo IA": un plan de 1 mes con 200 tokens.
+    label: 'Nuevos canales de venta completo: investigación, estructuración, plan de contenido con 3 videos diarios con IA y 1 mes de Marco Polo IA (200 tokens)',
+    labelEn: 'Complete new sales channels: research, setup, content plan with 3 AI videos a day and 1 month of Marco Polo AI (200 tokens)',
+    usdCents: 120000,
+    copEnv: 'PRICE_PLAN_COMPLETO_COP',
+    stripePriceEnv: 'STRIPE_PRICE_PLAN_COMPLETO',
+    grants: { tokenPlan: { monthlyTokens: 200, months: 1 } },
   },
   acompanamiento: {
     // A medida: nadie puede comprarlo de un botón, y el botón no finge
@@ -76,10 +105,12 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
   //    terminan. Se gastan antes que los de paquete.
   // `creditos_marco_polo` es el de 50 y conserva su id porque ya hay
   // pagos registrados con ese nombre.
+  // Los paquetes que se venden (dic. 2026): 10, 50 y 100 tokens. Los
+  // demás quedan retirados. Los tokens no sirven para el ROI.
   tokens_10: {
     label: '10 tokens · Mini',
     labelEn: '10 tokens · Mini',
-    usdCents: 499,
+    usdCents: 1990,
     copEnv: 'PRICE_TOKENS_10_COP',
     stripePriceEnv: 'STRIPE_PRICE_TOKENS_10',
     grants: { researchCredits: 10 },
@@ -91,14 +122,23 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
     copEnv: 'PRICE_TOKENS_25_COP',
     stripePriceEnv: 'STRIPE_PRICE_TOKENS_25',
     grants: { researchCredits: 25 },
+    retirado: true,
   },
   creditos_marco_polo: {
     label: '50 tokens · Básico',
     labelEn: '50 tokens · Basic',
-    usdCents: 1900,
+    usdCents: 8500,
     copEnv: 'PRICE_CREDITOS_MARCO_POLO_COP',
     stripePriceEnv: 'STRIPE_PRICE_CREDITOS_MARCO_POLO',
     grants: { researchCredits: 50 },
+  },
+  tokens_100: {
+    label: '100 tokens · Pro',
+    labelEn: '100 tokens · Pro',
+    usdCents: 15000,
+    copEnv: 'PRICE_TOKENS_100_COP',
+    stripePriceEnv: 'STRIPE_PRICE_TOKENS_100',
+    grants: { researchCredits: 100 },
   },
   tokens_200: {
     label: 'Plan de 1 mes · 200 tokens',
@@ -107,6 +147,7 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
     copEnv: 'PRICE_TOKENS_200_COP',
     stripePriceEnv: 'STRIPE_PRICE_TOKENS_200',
     grants: { tokenPlan: { monthlyTokens: 200, months: 1 } },
+    retirado: true,
   },
   tokens_300: {
     label: 'Plan de 6 meses · 50 tokens por mes (300 tokens)',
@@ -115,6 +156,7 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
     copEnv: 'PRICE_TOKENS_300_COP',
     stripePriceEnv: 'STRIPE_PRICE_TOKENS_300',
     grants: { tokenPlan: { monthlyTokens: 50, months: 6 } },
+    retirado: true,
   },
   tokens_600: {
     label: 'Plan de 6 meses · 100 tokens por mes (600 tokens)',
@@ -123,6 +165,7 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
     copEnv: 'PRICE_TOKENS_600_COP',
     stripePriceEnv: 'STRIPE_PRICE_TOKENS_600',
     grants: { tokenPlan: { monthlyTokens: 100, months: 6 } },
+    retirado: true,
   },
   reporte_detalle: {
     label: 'Desglose de costos mes a mes',
@@ -143,6 +186,9 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
 export const PLAN_IDS = Object.keys(CATALOG) as [PlanId, ...PlanId[]];
 
 export const isPlanId = (v: unknown): v is PlanId => typeof v === 'string' && v in CATALOG;
+
+/** Lo que hoy se puede comprar. */
+export const enVenta = (plan: PlanId) => !CATALOG[plan].retirado;
 
 /**
  * Dólares a pesos, redondeando HACIA ABAJO a la centena.

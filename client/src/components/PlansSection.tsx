@@ -12,51 +12,82 @@ import { isNative, openExternal } from '@/lib/native';
 import CheckoutSheet, { type CheckoutItem } from '@/components/CheckoutSheet';
 
 interface Plan {
-  step: number;
+  id: string;
+  grupo: 'diagnostico' | 'canales';
   title: { es: string; en: string };
   price: { es: string; en: string };
   features: { es: string[]; en: string[] };
   highlighted?: boolean;
   checkoutPlan?: string;
-  // A second option inside a card whose main action is free: a route
-  // of its own (the maturity diagnosis lives inside the export roadmap, /ruta).
+  // Una ruta propia en vez de un pago directo: el diagnóstico se hace (y
+  // se paga, si se quieren los pasos a seguir) dentro de /ruta.
   secondaryLink?: { href: string; label: { es: string; en: string } };
 }
 
+// Lo que se cobra (dic. 2026). Los números tienen que coincidir con
+// server/catalog.ts; si el catálogo contesta, manda él.
 const plans: Plan[] = [
   {
-    step: 1,
-    title: { es: 'Diagnóstico: ¿tu marca aguanta salir?', en: 'Diagnosis: is your brand ready to go out?' },
-    price: { es: 'Gratis · Plan de acción USD 9.99', en: 'Free · Action plan USD 9.99' },
+    id: 'diagnostico_basico',
+    grupo: 'diagnostico',
+    title: { es: 'Diagnóstico básico', en: 'Basic diagnosis' },
+    price: { es: 'Gratis', en: 'Free' },
     features: {
-      es: ['17 preguntas, 3 minutos: tu nivel de madurez y tu ruta de 7 pasos para vender en Estados Unidos, gratis y sin llamada de ventas', 'Plan de acción por cada brecha, dentro de tu ruta: qué hacer, en qué orden y con qué herramientas (USD 9.99 · $39.900 COP)'],
-      en: ['17 questions, 3 minutes: your maturity level and your 7-step roadmap to sell in the United States, free and with no sales call', 'An action plan for every gap, inside your roadmap: what to do, in what order and with which tools (USD 9.99 · $39.900 COP)'],
+      es: ['17 preguntas, 3 minutos: tu nivel de madurez exportadora', 'Tu ruta de 7 pasos para vender afuera, sin llamada de ventas'],
+      en: ['17 questions, 3 minutes: your export maturity level', 'Your 7-step roadmap to sell abroad, with no sales call'],
     },
-    secondaryLink: {
-      href: '/ruta',
-      label: { es: 'Hacer el diagnóstico y ver mi ruta →', en: 'Take the diagnosis and see my roadmap →' },
-    },
+    secondaryLink: { href: '/ruta', label: { es: 'Hacer el diagnóstico gratis →', en: 'Take the free diagnosis →' } },
   },
   {
-    step: 2,
-    title: { es: 'Plan de crecimiento en los mercados que te sirven', en: 'Growth plan for the markets that fit you' },
-    price: { es: 'A medida', en: 'Custom' },
+    id: 'diagnostico_madurez',
+    grupo: 'diagnostico',
+    title: { es: 'Diagnóstico con pasos a seguir', en: 'Diagnosis with next steps' },
+    price: { es: 'USD 69', en: 'USD 69' },
     features: {
-      es: ['Cuánto puedes facturar y en qué países, con números', 'Logística internacional, Prep Center y comisiones de cada canal'],
-      en: ['How much you can bill and in which countries, with numbers', 'International logistics, Prep Center and each channel\u2019s fees'],
+      es: ['Todo el diagnóstico básico', 'Los pasos a seguir para cerrar cada brecha: qué hacer, en qué orden y con qué herramienta', 'Incluye una llamada con uno de nuestros especialistas'],
+      en: ['Everything in the basic diagnosis', 'The next steps to close every gap: what to do, in what order and with which tool', 'Includes a call with one of our specialists'],
     },
-    highlighted: true,
+    secondaryLink: { href: '/ruta', label: { es: 'Empezar por el diagnóstico →', en: 'Start with the diagnosis →' } },
   },
   {
-    step: 3,
-    title: { es: 'Análisis de mercado y competencia', en: 'Market & competitor analysis' },
+    id: 'analisis_mercado',
+    grupo: 'canales',
+    title: { es: 'Investigación de mercado', en: 'Market research' },
     price: { es: 'USD 499', en: 'USD 499' },
     features: {
-      es: ['Tu oportunidad real en Amazon y TikTok Shop, mercado por mercado', '2 horas de asesoría 1 a 1 con especialistas, no con un becario'],
-      en: ['Your real opportunity on Amazon and TikTok Shop, market by market', '2 hours of 1-on-1 advisory with specialists, not an intern'],
+      es: ['Investigación de mercado de tus canales de venta en Amazon y TikTok Shop', 'Demanda, competencia y precios reales, mercado por mercado'],
+      en: ['Market research of your sales channels on Amazon and TikTok Shop', 'Real demand, competition and prices, market by market'],
     },
     checkoutPlan: 'analisis_mercado',
   },
+  {
+    id: 'estructuracion_canal',
+    grupo: 'canales',
+    title: { es: 'Estructuración del canal comercial', en: 'Sales-channel setup' },
+    price: { es: 'USD 499', en: 'USD 499' },
+    features: {
+      es: ['Estructura de tu canal comercial', 'Retorno de inversión y flujo de caja', 'Las inversiones recomendadas, con números'],
+      en: ['Your sales-channel structure', 'Return on investment and cash flow', 'The recommended investments, with numbers'],
+    },
+    checkoutPlan: 'estructuracion_canal',
+  },
+  {
+    id: 'plan_completo',
+    grupo: 'canales',
+    title: { es: 'Todo incluido', en: 'All included' },
+    price: { es: 'USD 1.200', en: 'USD 1,200' },
+    features: {
+      es: ['Investigación de mercado + estructuración del canal', 'Plan de contenido con 3 videos diarios generados con IA', 'Un mes de acceso a Marco Polo IA (200 tokens)'],
+      en: ['Market research + sales-channel setup', 'Content plan with 3 AI-generated videos a day', 'One month of Marco Polo AI (200 tokens)'],
+    },
+    highlighted: true,
+    checkoutPlan: 'plan_completo',
+  },
+];
+
+const GRUPOS = [
+  { id: 'diagnostico' as const, es: 'Diagnóstico', en: 'Diagnosis', sub: { es: 'Saber dónde estás antes de gastar.', en: 'Know where you stand before you spend.' } },
+  { id: 'canales' as const, es: 'Nuevos canales de venta', en: 'New sales channels', sub: { es: 'Amazon, TikTok Shop y tu tienda, con números y contenido.', en: 'Amazon, TikTok Shop and your store, with numbers and content.' } },
 ];
 
 export default function PlansSection() {
@@ -127,11 +158,6 @@ export default function PlansSection() {
   };
 
   const handlePlanClick = (plan: Plan) => {
-    if (plan.secondaryLink && !plan.checkoutPlan) {
-      // The free diagnosis IS the product here — go straight to it.
-      window.location.assign(plan.secondaryLink.href);
-      return;
-    }
     if (!plan.checkoutPlan) {
       scrollToAnchor('#contacto');
       return;
@@ -177,15 +203,23 @@ export default function PlansSection() {
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
             {language === 'es'
-              ? 'Del diagnóstico gratis al análisis completo de mercado. Empieza donde estés hoy y paga solo por lo que de verdad necesitas.'
-              : "From a free diagnosis to a full market analysis. Start where you are today and pay only for what you actually need."}
+              ? 'Del diagnóstico gratis a tus nuevos canales de venta con contenido hecho con IA. Empieza donde estés hoy y paga solo por lo que de verdad necesitas.'
+              : 'From a free diagnosis to new sales channels with AI-made content. Start where you are today and pay only for what you actually need.'}
           </p>
         </div>
 
-        <div className={`grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto transition-all duration-700 delay-200 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-          {plans.map((plan) => (
+        {GRUPOS.map((grupo) => {
+          const lista = plans.filter((p) => p.grupo === grupo.id);
+          return (
+            <div key={grupo.id} className={`mx-auto mb-14 max-w-6xl transition-all duration-700 delay-200 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
+              <div className="mb-6 text-center">
+                <h3 className="text-2xl font-black text-primary md:text-3xl">{language === 'es' ? grupo.es : grupo.en}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{language === 'es' ? grupo.sub.es : grupo.sub.en}</p>
+              </div>
+              <div className={`grid grid-cols-1 gap-8 ${lista.length === 2 ? 'mx-auto max-w-4xl md:grid-cols-2' : 'lg:grid-cols-3'}`}>
+          {lista.map((plan) => (
             <div
-              key={plan.step}
+              key={plan.id}
               className={plan.highlighted ? 'gradient-border-animated shadow-glow-lg lg:-translate-y-4 transition-transform duration-300 lg:hover:-translate-y-5' : 'contents'}
             >
             <div
@@ -198,16 +232,9 @@ export default function PlansSection() {
             >
               {plan.highlighted && (
                 <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-orange-400 text-primary text-xs font-bold rounded-full shadow-glow">
-                  {language === 'es' ? 'Más elegido' : 'Most chosen'}
+                  {language === 'es' ? 'Todo lo anterior y más' : 'Everything above and more'}
                 </span>
               )}
-              <div
-                className={`w-10 h-10 rounded-full flex items-center justify-center font-bold mb-6 ${
-                  plan.highlighted ? 'bg-white/20 text-white' : 'bg-gradient-to-r from-orange-500 to-orange-600 text-white'
-                }`}
-              >
-                {plan.step}
-              </div>
               <h3 className={`text-xl font-bold mb-2 ${plan.highlighted ? 'text-white' : 'text-primary'}`}>
                 {language === 'es' ? plan.title.es : plan.title.en}
               </h3>
@@ -222,43 +249,64 @@ export default function PlansSection() {
                   </li>
                 ))}
               </ul>
-              <Button
-                disabled={checkingOut !== null}
-                className={
-                  'tap-scale btn-shine ' + (plan.highlighted
-                    ? 'rounded-full bg-white text-primary hover:bg-gray-100 border-0 font-bold'
-                    : 'rounded-full bg-accent hover:bg-accent/90 text-white border-0')
-                }
-                onClick={() => handlePlanClick(plan)}
-              >
-                {plan.checkoutPlan && checkingOut === plan.checkoutPlan ? (
-                  <Loader2 size={18} className="animate-spin" />
-                ) : (
-                  language === 'es' ? 'Empezar' : 'Get started'
-                )}
-              </Button>
-              {plan.secondaryLink && (
+              {plan.checkoutPlan ? (
+                <Button
+                  disabled={checkingOut !== null}
+                  className={
+                    'tap-scale btn-shine ' + (plan.highlighted
+                      ? 'rounded-full bg-white text-primary hover:bg-gray-100 border-0 font-bold'
+                      : 'rounded-full bg-accent hover:bg-accent/90 text-white border-0')
+                  }
+                  onClick={() => handlePlanClick(plan)}
+                >
+                  {checkingOut === plan.checkoutPlan ? <Loader2 size={18} className="animate-spin" /> : language === 'es' ? 'Comprar' : 'Buy'}
+                </Button>
+              ) : plan.secondaryLink ? (
                 <Link
                   href={plan.secondaryLink.href}
-                  className="tap-scale-sm mt-3 flex w-full items-center justify-center py-2.5 text-sm font-semibold text-accent hover:underline"
+                  className="tap-scale btn-shine flex w-full items-center justify-center rounded-full bg-accent py-2.5 text-sm font-bold text-white hover:bg-accent/90"
                 >
                   {language === 'es' ? plan.secondaryLink.label.es : plan.secondaryLink.label.en}
                 </Link>
-              )}
-              {checkoutError && checkingOut === null && plan.checkoutPlan && (
+              ) : null}
+              {checkoutError && checkingOut === null && plan.checkoutPlan && sheetItem?.plan === plan.checkoutPlan && (
                 <p className={`text-xs mt-2 ${plan.highlighted ? 'text-orange-200' : 'text-red-500'}`}>{checkoutError}</p>
               )}
             </div>
             </div>
           ))}
+              </div>
+            </div>
+          );
+        })}
+
+        <div className="mx-auto grid max-w-4xl gap-4 md:grid-cols-2">
+          <div className="rounded-3xl border border-gray-100 bg-white p-6 app-shadow">
+            <p className="text-xs font-bold uppercase tracking-wider text-accent">{language === 'es' ? 'Calculadora ROI' : 'ROI calculator'}</p>
+            <p className="mt-1 font-bold text-primary">{language === 'es' ? 'Gratis, con reportes para desbloquear' : 'Free, with reports to unlock'}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {language === 'es'
+                ? 'El desglose de costos mes a mes y el pronóstico a 2 años se desbloquean dentro de la calculadora.'
+                : 'The month-by-month cost breakdown and the 2-year forecast unlock inside the calculator.'}
+            </p>
+            <button type="button" onClick={() => scrollToAnchor('#roi')} className="mt-3 cursor-pointer text-sm font-bold text-accent hover:underline">
+              {language === 'es' ? 'Ir a la calculadora →' : 'Go to the calculator →'}
+            </button>
+          </div>
+          <div className="rounded-3xl border border-gray-100 bg-white p-6 app-shadow">
+            <p className="text-xs font-bold uppercase tracking-wider text-accent">{language === 'es' ? 'Planes de tokens' : 'Token packs'}</p>
+            <p className="mt-1 font-bold text-primary">10 tokens · USD 19.90 — 50 · USD 85 — 100 · USD 150</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {language === 'es'
+                ? 'Para inteligencia de mercado y de aduanas, videos que venden y guiones. No son válidos para el ROI.'
+                : 'For market and customs intelligence, best-selling videos and scripts. Not valid for the ROI.'}
+            </p>
+            <Link href="/tokens" className="mt-3 inline-block text-sm font-bold text-accent hover:underline">
+              {language === 'es' ? 'Ver planes de tokens →' : 'See token packs →'}
+            </Link>
+          </div>
         </div>
 
-        <p className="mt-10 text-center text-sm text-muted-foreground">
-          {language === 'es' ? '¿Sólo necesitas datos de mercado? ' : 'Only need market data? '}
-          <Link href="/tokens" className="font-bold text-accent hover:underline">
-            {language === 'es' ? 'Compra tokens desde USD 4.99 →' : 'Buy tokens from USD 4.99 →'}
-          </Link>
-        </p>
       </div>
 
       <CheckoutSheet

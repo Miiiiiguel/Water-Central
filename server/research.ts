@@ -64,6 +64,8 @@ export const DAILY_QUOTA: Record<string, number> = {
   free: 2,
   diagnostico_madurez: 5,
   analisis_mercado: 25,
+  estructuracion_canal: 25,
+  plan_completo: 25,
   acompanamiento: 100,
 };
 

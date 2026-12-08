@@ -63,6 +63,7 @@ const sources = [
       es: 'Registros reales de importación y exportación: quién compra, quién vende, cuánto y a qué precio, país por país.',
       en: 'Real import and export records: who buys, who sells, how much and at what price, country by country.',
     },
+    cta: { es: 'Buscar en aduanas', en: 'Search customs' },
   },
   {
     id: 'tiktok' as const,
@@ -72,6 +73,7 @@ const sources = [
       es: 'Qué se está vendiendo hoy en TikTok Shop y Amazon: productos, precios, creadores y competencia.',
       en: 'What is selling today on TikTok Shop and Amazon: products, prices, creators and competitors.',
     },
+    cta: { es: 'Buscar en marketplaces', en: 'Search marketplaces' },
   },
 ];
 
@@ -128,21 +130,27 @@ export default function MarketIntelSection() {
           {sources.map((source, i) => {
             const Icon = source.icon;
             return (
-              <motion.div
+              <motion.button
+                type="button"
                 key={source.id}
+                onClick={() => requestResearch({ source: source.id, query: '' })}
                 initial={{ opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.3 }}
                 transition={{ duration: 0.5, delay: i * 0.08 }}
                 {...spotlight}
-                className="card-spotlight rounded-3xl border border-gray-100 bg-white app-shadow p-6 hover:shadow-premium-lg transition-shadow"
+                className="card-spotlight group cursor-pointer rounded-3xl border border-gray-100 bg-white p-6 text-left app-shadow transition-shadow hover:border-accent/40 hover:shadow-premium-lg"
               >
                 <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-indigo-950 text-white flex items-center justify-center mb-4">
                   <Icon size={22} />
                 </span>
                 <h3 className="font-bold text-primary text-lg mb-2">{es ? source.name.es : source.name.en}</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">{es ? source.body.es : source.body.en}</p>
-              </motion.div>
+                <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-bold text-white transition-transform group-hover:translate-x-0.5">
+                  {es ? source.cta.es : source.cta.en}
+                  <ArrowRight size={15} />
+                </span>
+              </motion.button>
             );
           })}
         </div>

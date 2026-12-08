@@ -2,7 +2,8 @@ import { motion } from 'framer-motion';
 import { scrollToAnchor } from '@/lib/scrollToAnchor';
 import { Button } from '@/components/ui/button';
 import { useLocation } from 'wouter';
-import { PenLine, PlayCircle, ArrowRight, Calculator, Ship, Globe2, Compass } from 'lucide-react';
+import { PenLine, PlayCircle, ArrowRight, Calculator, Ship, Globe2, Compass, Clapperboard } from 'lucide-react';
+import { ColumnaCargando, ColumnaVitrina, useVitrina } from '@/components/VitrinaVideos';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 // Title lines reveal word by word — one of the cheapest ways a page
@@ -78,6 +79,15 @@ export default function HeroSectionVideo() {
   const es = language === 'es';
 
   const ir = (href: string) => (href.startsWith('#') ? scrollToAnchor(href) : navigate(href));
+  // Los videos que más venden (shampoo a la izquierda, fajas a la derecha).
+  // Mientras cargan se reserva su lugar; si la fuente no está, vuelve el
+  // banner de antes, con la caja de herramientas.
+  const vitrina = useVitrina();
+  const conVideos = vitrina === null || vitrina.lados.length > 0;
+  const izquierda = vitrina?.lados.find((l) => l.id === 'shampoo') ?? null;
+  const derecha = vitrina?.lados.find((l) => l.id === 'fajas') ?? null;
+  const columna = (lado: typeof izquierda, compacta = false) =>
+    vitrina === null ? <ColumnaCargando compacta={compacta} /> : lado ? <ColumnaVitrina lado={lado} moneda={vitrina.moneda} es={es} compacta={compacta} /> : null;
 
   return (
     <section className="relative w-full overflow-hidden bg-primary text-white -mt-16 md:-mt-20 pt-32 pb-28 md:pt-40 md:pb-36">
@@ -87,7 +97,101 @@ export default function HeroSectionVideo() {
       <div className="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-b from-transparent to-white pointer-events-none" aria-hidden="true" />
 
       <div className="relative z-10 container">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 lg:grid-cols-[1.25fr_0.75fr] lg:gap-12">
+        {conVideos ? (
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 lg:grid-cols-[14.5rem_1fr_14.5rem] xl:gap-14">
+            <div className="hidden lg:block">{columna(izquierda)}</div>
+            <div className={conVideos ? 'text-center' : 'text-center lg:text-left'}>
+              <motion.div
+                initial={{ opacity: 0, scale: 0.92, y: -8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ duration: 0.5 }}
+                className="inline-flex items-center gap-2.5 bg-white/10 backdrop-blur-md rounded-2xl border border-white/15 pl-2 pr-4 py-2 mb-7"
+              >
+                <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center flex-shrink-0 shadow-glow">
+                  <PenLine size={16} className="text-white" strokeWidth={2.5} />
+                </span>
+                <span className="text-white/90 font-bold text-xs md:text-sm text-left">{t('hero.badge')}</span>
+              </motion.div>
+
+              <h1
+                className={`text-[2.5rem] sm:text-6xl font-black mb-6 leading-[1.05] md:leading-[1.02] ${conVideos ? 'lg:text-[3.1rem] xl:text-[3.5rem]' : 'lg:text-[3.5rem] xl:text-[3.9rem]'}`}
+                style={{ letterSpacing: '-0.03em' }}
+              >
+                <RevealWords text={t('hero.title1')} delay={0.15} className="text-white" />
+                <RevealWords text={t('hero.title2')} delay={0.35} className="text-white" />
+                <RevealWords
+                  text={t('hero.title3')}
+                  delay={0.6}
+                  className="pb-2"
+                  wordClassName="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-accent to-orange-300"
+                />
+              </h1>
+
+              <motion.p
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.9 }}
+                className={`text-base sm:text-lg text-white/70 mb-9 max-w-xl mx-auto leading-relaxed ${conVideos ? '' : 'lg:mx-0'}`}
+              >
+                {t('hero.subtitle')}
+              </motion.p>
+
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 1.05 }}
+                className={`flex flex-col sm:flex-row gap-3 justify-center ${conVideos ? '' : 'lg:justify-start'}`}
+              >
+                <Button
+                  onClick={() => scrollToAnchor('#planes')}
+                  className="btn-shine tap-scale rounded-full bg-accent hover:bg-accent/90 text-white px-8 py-7 text-base font-bold border-0 shadow-glow-lg hover:shadow-glow-xl transition-all duration-300 hover:scale-105 flex items-center justify-center gap-2 w-full sm:w-auto group"
+                >
+                  {t('hero.cta1')}
+                  <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+                </Button>
+                <Button
+                  onClick={() => scrollToAnchor('#vsl')}
+                  variant="outline"
+                  className="tap-scale rounded-full border-2 border-white/20 bg-white/5 backdrop-blur-md text-white hover:bg-white/10 hover:text-white px-8 py-7 text-base font-bold transition-all duration-300 hover:scale-105 w-full sm:w-auto flex items-center justify-center gap-2"
+                >
+                  <PlayCircle size={18} />
+                  {t('hero.cta2')}
+                </Button>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.8, delay: 1.3 }}
+                className={`mt-9 flex flex-wrap items-center justify-center gap-2 ${conVideos ? '' : 'lg:justify-start'}`}
+              >
+                <span className="mr-1 text-[11px] font-semibold uppercase tracking-widest text-white/45">{es ? 'Vende en' : 'Sell on'}</span>
+                {['TikTok Shop', 'Amazon', 'Shopify'].map((canal) => (
+                  <span key={canal} className="rounded-full border border-white/12 bg-white/[0.06] px-3.5 py-1.5 text-xs font-bold text-white/80">
+                    {canal}
+                  </span>
+                ))}
+              </motion.div>
+              <button
+                type="button"
+                onClick={() => navigate('/virales')}
+                className="tap-scale-sm mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-orange-300/30 bg-orange-500/15 px-4 py-2 text-xs font-bold text-orange-100 hover:bg-orange-500/25"
+              >
+                <Clapperboard size={14} />
+                {es ? 'Encuentra los videos que venden en tu categoría y créalos con IA' : 'Find the videos that sell in your category and make yours with AI'}
+                <ArrowRight size={14} />
+              </button>
+            </div>
+
+            <div className="hidden lg:block">{columna(derecha)}</div>
+            {/* En el teléfono, los dos debajo del texto. */}
+            <div className="grid grid-cols-2 gap-3 lg:hidden">
+              {columna(izquierda, true)}
+              {columna(derecha, true)}
+            </div>
+          </div>
+        ) : (
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 lg:grid-cols-[1.25fr_0.75fr] lg:gap-12">
           <div className="text-center lg:text-left">
             <motion.div
               initial={{ opacity: 0, scale: 0.92, y: -8 }}
@@ -195,7 +299,8 @@ export default function HeroSectionVideo() {
               </ul>
             </div>
           </motion.div>
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );

@@ -76,8 +76,8 @@ export const knowledgeBase: KnowledgeEntry[] = [
     id: 'precio',
     keywords: ['precio', 'cuesta', 'cuanto', 'cuánto', 'costo', 'tarifa', 'price', 'cost', 'how much', 'pricing'],
     answer: {
-      es: 'El diagnóstico básico es gratis. El plan de acción del diagnóstico de madurez cuesta USD 9.99 (unos $39.900 COP). El plan de crecimiento es a medida según tu marca. El análisis de mercado y competencia en Amazon/TikTok Shop cuesta USD 499 e incluye 2 horas de asesoría 1 a 1.',
-      en: 'The basic diagnosis is free. The maturity diagnosis action plan costs USD 9.99 (about $39,900 COP). The growth plan is custom-priced for your brand. The market & competitor analysis on Amazon/TikTok Shop costs USD 499 and includes 2 hours of 1-on-1 advisory.',
+      es: 'El diagnóstico básico es gratis. El diagnóstico con pasos a seguir cuesta USD 69 e incluye una llamada con uno de nuestros especialistas. Nuevos canales de venta: investigación de mercado de Amazon y TikTok Shop, USD 499; estructuración del canal comercial con retorno de inversión, flujo de caja e inversiones recomendadas, USD 499; todo lo anterior más plan de contenido con 3 videos diarios hechos con IA y un mes de Marco Polo IA, USD 1.200. Los tokens para inteligencia de mercado y de aduanas: 10 por USD 19.90, 50 por USD 85 y 100 por USD 150 (no sirven para el ROI).',
+      en: 'The basic diagnosis is free. The diagnosis with next steps costs USD 69 and includes a call with one of our specialists. New sales channels: Amazon and TikTok Shop market research, USD 499; sales-channel setup with ROI, cash flow and recommended investments, USD 499; all of the above plus a content plan with 3 AI-made videos a day and one month of Marco Polo AI, USD 1,200. Tokens for market and customs intelligence: 10 for USD 19.90, 50 for USD 85 and 100 for USD 150 (not valid for the ROI).',
     },
     action: 'planes',
   },

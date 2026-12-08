@@ -8,6 +8,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { openExternal } from '@/lib/native';
 import { fetchQuota, type ResearchQuota } from '@/lib/research';
 import CrearVideoIA, { EstadoVideo } from '@/components/CrearVideoIA';
+import DemoVideosIA from '@/components/DemoVideosIA';
 import { descargarJSON, guardarVideos, misVideos, trabajo, type VideoIA } from '@/lib/videoIA';
 
 // Videos virales por área + guion para el producto del cliente.
@@ -966,10 +967,10 @@ export default function Virales() {
   if (loading) cuerpo = <Loader2 className="mx-auto mt-24 animate-spin text-accent" size={28} />;
   else if (!user)
     cuerpo = (
-      <p className="mt-16 text-center text-muted-foreground">
-        {es ? 'Entra con tu cuenta para ver los videos virales de tu área.' : 'Sign in to see the viral videos in your niche.'}{' '}
-        <Link href="/login" className="font-semibold text-accent hover:underline">
-          {es ? 'Ingresar' : 'Sign in'}
+      <p className="mt-8 rounded-2xl border border-orange-100 bg-orange-50 p-4 text-center text-sm text-primary">
+        {es ? 'Crea tu cuenta gratis o entra para buscar los videos que venden en tu área.' : 'Create your free account or sign in to find the videos that sell in your niche.'}{' '}
+        <Link href="/login" className="font-bold text-accent hover:underline">
+          {es ? 'Ingresar o crear cuenta →' : 'Sign in or sign up →'}
         </Link>
       </p>
     );
@@ -1221,8 +1222,18 @@ export default function Virales() {
       <div className="container max-w-5xl py-6 md:py-10">
         <h1 className="text-2xl font-black text-primary sm:text-3xl">{es ? 'Videos virales de tu área' : 'Viral videos in your niche'}</h1>
         <p className="mb-5 mt-1.5 text-sm text-muted-foreground sm:text-base">
-          {es ? 'Mira lo que está vendiendo en TikTok y pide un guion para grabar el tuyo.' : 'See what sells on TikTok and get a script to film your own.'}
+          {es ? 'Mira lo que está vendiendo en TikTok, entiende por qué funcionó, pide el guion para tu producto y créalo con un avatar IA o con tu propia cara.' : 'See what sells on TikTok, why it worked, get the script for your product and make it with an AI avatar or your own face.'}
         </p>
+        <details open={!loading && !user} className="group mb-5 rounded-2xl border border-gray-100 bg-white app-shadow">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-bold text-primary">
+            <span>▶ {es ? '¿Cómo funciona? Mira la demo paso a paso' : 'How does it work? Watch the step-by-step demo'}</span>
+            <span className="text-xs text-accent group-open:hidden">{es ? 'Ver' : 'Show'}</span>
+            <span className="hidden text-xs text-accent group-open:inline">{es ? 'Ocultar' : 'Hide'}</span>
+          </summary>
+          <div className="border-t border-gray-100 p-4">
+            <DemoVideosIA es={es} />
+          </div>
+        </details>
         {cuerpo}
       </div>
     </div>

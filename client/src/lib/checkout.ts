@@ -12,6 +12,8 @@ import { isNative, openExternal } from '@/lib/native';
 export type CheckoutPlan =
   | 'diagnostico_madurez'
   | 'analisis_mercado'
+  | 'estructuracion_canal'
+  | 'plan_completo'
   | 'acompanamiento'
   | 'creditos_marco_polo'
   | 'tokens_10'
@@ -19,6 +21,7 @@ export type CheckoutPlan =
   | 'tokens_200'
   | 'tokens_300'
   | 'tokens_600'
+  | 'tokens_100'
   | 'reporte_detalle'
   | 'reporte_pronostico';
 

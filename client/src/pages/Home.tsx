@@ -9,6 +9,7 @@ import BenefitsSection from '@/components/BenefitsSection';
 import FloatingButtons from '@/components/FloatingButtons';
 import MobileTabBar from '@/components/MobileTabBar';
 import Deferred from '@/components/Deferred';
+import VideosIASection from '@/components/VideosIASection';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 // La portada abre con la presentación y la calculadora ROI; todo lo
@@ -88,6 +89,7 @@ export default function Home() {
           <RoiCalculator embebido />
         </Suspense>
       </div>
+      <VideosIASection />
       <ServiciosAdicionales />
       <MarqueeLogos />
       <StatsWidget />

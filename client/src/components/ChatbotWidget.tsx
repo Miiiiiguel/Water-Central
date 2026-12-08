@@ -232,7 +232,7 @@ export default function ChatbotWidget() {
   useEffect(() => {
     const onRequest = (e: Event) => {
       const detail = (e as CustomEvent<ResearchRequest>).detail;
-      if (!detail?.source || !detail?.query) return;
+      if (!detail?.source) return;
       consumePendingResearch(); // this one is being handled now
       researchRequestRef.current(detail);
     };
@@ -448,6 +448,11 @@ export default function ChatbotWidget() {
   researchRequestRef.current = (req: ResearchRequest) => {
     dismissNudge();
     setOpen(true);
+    // Sin término: abrir en modo búsqueda de esa fuente, listo para escribir.
+    if (!req.query.trim()) {
+      setResearchMode(req.source);
+      return;
+    }
     setResearchMode(null);
     setMessages((prev) => [
       ...prev,

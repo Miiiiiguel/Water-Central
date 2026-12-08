@@ -4,7 +4,7 @@ import { checkoutRateLimiter, apiRateLimiter, JSON_BODY_LIMIT } from './security
 import { getSupabaseAdmin, getUserFromRequest } from './supabaseAdmin';
 import { logSecurityEvent } from './log';
 import { captureException } from './monitoring';
-import { CATALOG, PLAN_IDS, priceOf, type PlanId } from './catalog';
+import { CATALOG, PLAN_IDS, enVenta, priceOf, type PlanId } from './catalog';
 import { entregarCompra } from './entitlements';
 import {
   checkoutUrl, fetchTransaction, integritySignature, transactionPaysFor, verifyEventChecksum,
@@ -52,7 +52,7 @@ export const checkoutRouter = express.Router();
 // ---------------------------------------------------------------------
 checkoutRouter.get('/checkout/catalog', apiRateLimiter, (_req, res) => {
   const wompi = wompiConfigured();
-  const items = (Object.keys(CATALOG) as PlanId[]).map((plan) => {
+  const items = (Object.keys(CATALOG) as PlanId[]).filter(enVenta).map((plan) => {
     const price = priceOf(plan);
     const gateway = stripeConfiguredFor(plan) ? 'stripe' : price && wompi ? 'wompi' : null;
     return {
@@ -80,6 +80,8 @@ checkoutRouter.post('/checkout', checkoutRateLimiter, express.json({ limit: JSON
     return res.status(400).json({ error: 'plan_invalido' });
   }
   const plan = parsed.data.plan as PlanId;
+  // Un paquete retirado ya no se vende, aunque alguien mande su id a mano.
+  if (!enVenta(plan)) return res.status(409).json({ error: 'plan_retirado', plan });
   const native = parsed.data.platform === 'native';
   const appUrl = process.env.PUBLIC_APP_URL || `${req.protocol}://${req.get('host')}`;
 

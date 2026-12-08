@@ -30,46 +30,46 @@ interface Paquete {
 // Los paquetes no vencen. Los planes traen tokens cada mes y terminan;
 // se gastan antes que los de paquete. Los números tienen que coincidir
 // con server/catalog.ts (hay una prueba del catálogo que lo cuida).
+// Los planes de tokens que se venden (dic. 2026). Los planes mensuales
+// de antes están retirados; quien ya los tiene los sigue usando.
 const PAQUETES: Paquete[] = [
-  { plan: 'tokens_10', tokens: 10, nombre: 'Mini', respaldo: 'USD 4.99' },
-  { plan: 'tokens_25', tokens: 25, nombre: 'Starter', respaldo: 'USD 9.99' },
-  { plan: 'creditos_marco_polo', tokens: 50, nombre: 'Básico', respaldo: 'USD 19' },
-];
-
-const PLANES: Paquete[] = [
-  { plan: 'tokens_200', tokens: 200, nombre: 'Plan de 1 mes', respaldo: 'USD 49', porMes: 200, meses: 1, destacado: true },
-  { plan: 'tokens_300', tokens: 300, nombre: 'Plan de 6 meses', respaldo: 'USD 69', porMes: 50, meses: 6 },
-  { plan: 'tokens_600', tokens: 600, nombre: 'Plan de 6 meses', respaldo: 'USD 119', porMes: 100, meses: 6 },
+  { plan: 'tokens_10', tokens: 10, nombre: 'Mini', respaldo: 'USD 19.90' },
+  { plan: 'creditos_marco_polo', tokens: 50, nombre: 'Básico', respaldo: 'USD 85', destacado: true },
+  { plan: 'tokens_100', tokens: 100, nombre: 'Pro', respaldo: 'USD 150' },
 ];
 
 const INCLUYE = {
   es: [
-    'Consultas a TikTok Shop: productos, tiendas, creadores y videos que más venden',
-    'Consultas de comercio exterior: quién importa y exporta, por producto y país',
+    'Inteligencia de mercado: TikTok Shop y Amazon (productos, tiendas, creadores)',
+    'Inteligencia de aduanas: quién importa y exporta, por producto y país',
+    'Videos que más venden, guiones y videos con IA',
     'Lectura de etiquetas con foto y partida arancelaria sugerida',
-    'Si la consulta falla, el token vuelve solo',
+    'No vencen. Si la consulta falla, el token vuelve solo',
   ],
   en: [
-    'TikTok Shop lookups: top-selling products, shops, creators and videos',
-    'Foreign-trade lookups: who imports and exports, by product and country',
+    'Market intelligence: TikTok Shop and Amazon (products, shops, creators)',
+    'Customs intelligence: who imports and exports, by product and country',
+    'Best-selling videos, scripts and AI videos',
     'Label reading from a photo with a suggested tariff code',
-    'If the lookup fails, the token comes back',
+    'Never expire. If the lookup fails, the token comes back',
   ],
 };
 
 const PREGUNTAS = {
   es: [
     { p: '¿Qué es un token?', r: 'Una consulta: una búsqueda en TikTok Shop o en comercio exterior, o la lectura de una etiqueta con foto. Cada cuenta tiene 2 consultas gratis por día; los tokens se usan cuando esas se acaban.' },
-    { p: '¿Los tokens vencen?', r: 'Los de paquete no: quedan en tu cuenta hasta que los uses. Los de plan se entregan cada mes: lo que no uses en el mes no pasa al siguiente, y el plan termina a los 1 o 6 meses.' },
-    { p: '¿En qué orden se gastan?', r: 'Primero las 2 gratis del día, después los tokens del mes de tu plan (vencen) y al final los de paquete (no vencen).' },
+    { p: '¿Los tokens vencen?', r: 'No: quedan en tu cuenta hasta que los uses.' },
+    { p: '¿Sirven para la calculadora ROI?', r: 'No. Los tokens son para inteligencia de mercado y de aduanas (y los videos y guiones). Los reportes del ROI se desbloquean aparte, dentro de la calculadora.' },
+    { p: '¿En qué orden se gastan?', r: 'Primero las 2 gratis del día y después tus tokens. Si tienes un plan con tokens del mes, esos se gastan antes.' },
     { p: '¿Qué pasa si una consulta falla?', r: 'Si la fuente no responde o la foto no se pudo leer, el token se devuelve solo. Sólo se descuenta una consulta que trajo respuesta.' },
     { p: '¿Qué sigue siendo gratis?', r: 'El diagnóstico de madurez (la parte gratuita), la ruta exportadora, la calculadora de fletes y la calculadora de ROI con el arancel real.' },
     { p: '¿Cómo pago?', r: 'En Colombia, en pesos con Wompi (tarjeta, PSE, Nequi). Fuera de Colombia, con tarjeta internacional; tu banco hace la conversión.' },
   ],
   en: [
     { p: 'What is a token?', r: 'One lookup: a TikTok Shop or foreign-trade search, or reading a label from a photo. Every account gets 2 free lookups a day; tokens are used once those run out.' },
-    { p: 'Do tokens expire?', r: 'Pack tokens do not: they stay in your account until used. Plan tokens arrive every month: what you do not use in a month does not carry over, and the plan ends after 1 or 6 months.' },
-    { p: 'In what order are they spent?', r: 'First the 2 free ones of the day, then your plan\u2019s tokens for the month (they expire), and last your pack tokens (they do not).' },
+    { p: 'Do tokens expire?', r: 'No: they stay in your account until used.' },
+    { p: 'Do they work for the ROI calculator?', r: 'No. Tokens are for market and customs intelligence (and videos and scripts). ROI reports unlock separately, inside the calculator.' },
+    { p: 'In what order are they spent?', r: 'First the 2 free ones of the day, then your tokens. If you have a plan with monthly tokens, those go first.' },
     { p: 'What if a lookup fails?', r: 'If the source does not answer or the photo could not be read, the token comes back on its own. Only a lookup that returned an answer is charged.' },
     { p: 'What stays free?', r: 'The maturity diagnosis (the free part), the export roadmap, the freight calculator and the ROI calculator with the real duty.' },
     { p: 'How do I pay?', r: 'In Colombia, in pesos with Wompi (card, PSE, Nequi). Outside Colombia, with an international card; your bank converts.' },
@@ -225,7 +225,10 @@ export default function Tokens() {
         </section>
 
         <div className="mx-auto mt-10 max-w-6xl text-center">
-          <h2 className="text-2xl font-black text-primary md:text-3xl">{es ? 'Paquetes: no vencen' : 'Packs: never expire'}</h2>
+          <h2 className="text-2xl font-black text-primary md:text-3xl">{es ? 'Planes de tokens' : 'Token packs'}</h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
+            {es ? 'Se usan para inteligencia de mercado y de aduanas. No vencen. No son válidos para el ROI.' : 'Used for market and customs intelligence. They never expire. Not valid for the ROI.'}
+          </p>
         </div>
         <section className="mx-auto my-8 grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {/* Gratis */}
@@ -245,18 +248,6 @@ export default function Tokens() {
           </div>
 
           {PAQUETES.map(tarjeta)}
-        </section>
-
-        <div className="mx-auto mt-14 max-w-6xl text-center">
-          <h2 className="text-2xl font-black text-primary md:text-3xl">{es ? 'Planes: tokens cada mes' : 'Plans: tokens every month'}</h2>
-          <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
-            {es
-              ? 'Más baratos por token. Cada mes del plan trae sus tokens; lo que no uses en el mes no se acumula. Se gastan antes que los de paquete.'
-              : 'Cheaper per token. Each month of the plan brings its tokens; what you do not use in a month does not carry over. They are spent before pack tokens.'}
-          </p>
-        </div>
-        <section className="mx-auto my-8 grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {PLANES.map(tarjeta)}
         </section>
 
         <p className="mx-auto mb-10 mt-6 max-w-3xl text-center text-xs text-muted-foreground">

@@ -27,7 +27,7 @@ import {
 import RoiPaywall from '@/components/roi/RoiPaywall';
 import CashChart from '@/components/roi/CashChart';
 import CanalVenta from '@/components/roi/CanalVenta';
-import { ESTADO_INICIAL as CANAL_INICIAL, aServidor as canalAServidor, type EstadoCanal } from '@/lib/canalVenta';
+import { ESTADO_INICIAL as CANAL_INICIAL, aServidor as canalAServidor, canalListo, type EstadoCanal } from '@/lib/canalVenta';
 
 // The ROI calculator: the client types their own numbers and sees the
 // same month-by-month model the team uses in a real engagement.
@@ -397,6 +397,9 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
   const [destinoIso, setDestinoIso] = useState('US');
   const dest = destinoDe(destinoIso) ?? DESTINOS[0];
   const esUS = dest.fuente === 'hts';
+  // El país en los textos ("en EE. UU.", "en México", "en España").
+  const enPais = esUS ? 'EE. UU.' : dest.nombre.replace(/ \(UE\)$/, '');
+  const inCountry = esUS ? 'the US' : dest.nombreEn.replace(/ \(EU\)$/, '');
   // Reino Unido y UE: arancel oficial en vivo. México y Latinoamérica: el
   // arancel oficial descargado de cada aduana. Los demás países: la tarifa
   // de la subpartida la escribe el cliente; también si la fuente no
@@ -594,13 +597,13 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
   const breakdownRows = (filas: FilaDesglose[] | null): RoiRow[] => {
     const pick = (key: keyof FilaDesglose, base: number, paso: number) => (filas ? filas.map((f) => f[key]) : relleno(12, base, paso));
     return [
-      { label: es ? `Precio de venta en ${esUS ? 'USA' : dest.nombre}` : esUS ? 'US selling price' : `Selling price in ${dest.nombreEn}`, values: pick('price', 50, 0), fmt: 'currency2' },
+      { label: es ? `Precio de venta en ${enPais}` : `Selling price in ${inCountry}`, values: pick('price', 50, 0), fmt: 'currency2' },
       { label: es ? 'Costo del producto en Latinoamérica' : 'Production cost in Latin America', values: pick('product', 12, 0), fmt: 'currency2' },
       { label: es ? 'Flete internacional por unidad' : 'International freight per unit', values: pick('freight', 2, 0.1), fmt: 'currency2' },
       {
         label: inputs.domesticShipUsd !== null
-          ? es ? 'Envío en EE. UU. (tarifa cotizada)' : 'US shipping (quoted rate)'
-          : es ? 'Envío de cada pedido en EE. UU.' : 'Shipping each order in the US',
+          ? es ? `Envío en ${enPais} (tarifa cotizada)` : `Shipping in ${inCountry} (quoted rate)`
+          : es ? `Envío de cada pedido en ${enPais}` : `Shipping each order in ${inCountry}`,
         values: pick('domesticShip', 6, 0.2),
         fmt: 'currency2',
       },
@@ -701,7 +704,7 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
 
             <Paso n={1} listo={!sugerido('price') && !sugerido('cost')} title={es ? 'Tu producto' : 'Your product'} help={es ? 'Lo que vendes, lo que cuesta hacerlo, cuántas unidades proyectas vender mínimo al mes dentro de un año y cuál es tu porcentaje de devoluciones.' : 'What you sell, what it costs to make, how many units you expect to sell at least per month within a year, and your return rate.'}>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                <NumberField {...campo('price')} label={es ? `Precio de venta en ${esUS ? 'EE. UU.' : dest.nombre}` : esUS ? 'US selling price' : `Selling price in ${dest.nombreEn}`} prefix="$" step={0.1} />
+                <NumberField {...campo('price')} label={es ? `Precio de venta en ${enPais}` : `Selling price in ${inCountry}`} prefix="$" step={0.1} />
                 <NumberField {...campo('cost')} label={es ? 'Costo de producirlo en tu país' : 'Production cost in your country'} prefix="$" step={0.1} />
                 <NumberField {...campo('weightG')} label={es ? 'Peso por unidad con empaque' : 'Packed weight per unit'} suffix="g" step={10} min={1} />
                 <NumberField
@@ -710,8 +713,8 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                   step={50}
                   min={1}
                   ayuda={es
-                    ? `Cuántas unidades te proyectas vender en ${esUS ? 'EE. UU.' : dest.nombre} en promedio al mes, dentro de un año de ventas.`
-                    : `How many units a month, on average, you expect to sell in ${esUS ? 'the US' : dest.nombreEn} within a year.`}
+                    ? `Cuántas unidades te proyectas vender en ${enPais} en promedio al mes, dentro de un año de ventas.`
+                    : `How many units a month, on average, you expect to sell in ${inCountry} within a year.`}
                 />
                 <div className="grid grid-cols-1 items-center gap-x-5 gap-y-1 rounded-2xl border border-gray-100 bg-secondary/30 p-3.5 sm:grid-cols-2 sm:col-span-2">
                   <div>
@@ -925,7 +928,7 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
             </Paso>
 
 
-            <Paso n={3} listo={canal.tipo !== null} title={es ? 'Tu canal de ventas' : 'Your sales channel'} help={es ? 'Por dónde le vas a vender al cliente final: cada canal se queda con una parte distinta de cada venta.' : 'How you will reach the end customer: each channel keeps a different share of every sale.'}>
+            <Paso n={3} listo={canalListo(canal)} title={es ? 'Tu canal de ventas' : 'Your sales channel'} help={es ? 'Por dónde le vas a vender al cliente final: cada canal se queda con una parte distinta de cada venta.' : 'How you will reach the end customer: each channel keeps a different share of every sale.'}>
               <CanalVenta es={es} estado={canal} onChange={setCanal} precio={inputs.price} />
             </Paso>
 
@@ -967,7 +970,7 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                   </div>
                 </div>
                 )}
-              <FechasEspeciales es={es} estado={fechas} onChange={setFechas} efecto={proy?.efectoPromos?.[heroScenario] ?? null} />
+              <FechasEspeciales es={es} pais={es ? enPais : inCountry} estado={fechas} onChange={setFechas} efecto={proy?.efectoPromos?.[heroScenario] ?? null} />
             </Paso>
           </section>
 

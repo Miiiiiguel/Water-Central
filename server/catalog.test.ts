@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG, PLAN_IDS, copDisplay, priceOf, usdCentsToCopCents } from './catalog';
+import { CATALOG, PLAN_IDS, copDisplay, enVenta, priceOf, usdCentsToCopCents } from './catalog';
 import { buildSystemPrompt } from './chat';
 
 // El catálogo es lo que le cobra a un cliente real. Estas pruebas fijan
@@ -70,6 +70,7 @@ describe('los tokens', () => {
 
   it('el token sale más barato cuanto más grande es el paquete', () => {
     const porToken = paquetes
+      .filter(enVenta)
       .map((p) => ({ n: CATALOG[p].grants!.researchCredits, usd: CATALOG[p].usdCents! / 100 }))
       .sort((a, b) => a.n - b.n)
       .map((x) => x.usd / x.n);
@@ -78,12 +79,25 @@ describe('los tokens', () => {
 
   it('cada plan dice en la etiqueta cuántos tokens trae en total', () => {
     const planes = PLAN_IDS.filter((p) => CATALOG[p].grants?.tokenPlan);
-    expect(planes.length).toBe(3);
+    expect(planes.length).toBeGreaterThanOrEqual(3);
     for (const p of planes) {
       const { monthlyTokens, months } = CATALOG[p].grants!.tokenPlan!;
       expect(CATALOG[p].label, p).toContain(`${monthlyTokens * months} tokens`);
       expect(CATALOG[p].labelEn, p).toContain(`${monthlyTokens * months} tokens`);
     }
+  });
+
+  it('los que se venden hoy: 10, 50 y 100 tokens a USD 19.90, 85 y 150', () => {
+    const venta = paquetes.filter(enVenta).map((p) => [CATALOG[p].grants!.researchCredits, CATALOG[p].usdCents]);
+    expect(venta.sort((a, b) => a[0]! - b[0]!)).toEqual([[10, 1990], [50, 8500], [100, 15000]]);
+    expect(PLAN_IDS.filter((p) => CATALOG[p].grants?.tokenPlan && enVenta(p))).toEqual(['plan_completo']);
+  });
+
+  it('los servicios: diagnóstico USD 69, canales 499 / 499 / 1200', () => {
+    expect(CATALOG.diagnostico_madurez.usdCents).toBe(6900);
+    expect(CATALOG.analisis_mercado.usdCents).toBe(49900);
+    expect(CATALOG.estructuracion_canal.usdCents).toBe(49900);
+    expect(CATALOG.plan_completo.usdCents).toBe(120000);
   });
 
   it('el paquete de 50 conserva su id: ya hay pagos registrados con ese nombre', () => {
@@ -102,10 +116,12 @@ describe('el guion de Marco Polo', () => {
   });
 
   it('lleva los precios del catálogo, no una copia vieja', () => {
-    expect(prompt).toContain('600 tokens');
-    expect(prompt).toContain('$39.900 COP');
-    expect(prompt).toContain('USD 9.99');
+    expect(prompt).toContain('100 tokens');
+    expect(prompt).toContain('USD 69');
+    expect(prompt).toContain('USD 19.90');
     expect(prompt).toContain('USD 499');
+    expect(prompt).toContain('USD 1200');
+    expect(prompt).not.toContain('600 tokens');
     expect(prompt).not.toContain('6.90');
   });
 

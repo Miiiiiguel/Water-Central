@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG } from '../../../server/catalog';
+import { CATALOG, enVenta, type PlanId } from '../../../server/catalog';
 import { PORTAFOLIO, enlaceReferido } from './revendedores';
 
 describe('enlace del revendedor', () => {
@@ -15,10 +15,10 @@ describe('enlace del revendedor', () => {
 });
 
 describe('portafolio', () => {
-  it('offers every plan in the catalog, once, and nothing that is not in it', () => {
+  it('offers every plan on sale, once, and nothing that is not in it', () => {
     const planes = PORTAFOLIO.map((p) => p.plan);
     expect(new Set(planes).size).toBe(planes.length);
-    expect([...planes].sort()).toEqual(Object.keys(CATALOG).sort());
+    expect([...planes].sort()).toEqual((Object.keys(CATALOG) as PlanId[]).filter(enVenta).sort());
   });
 
   it('falls back to the catalog price when the server does not answer', () => {

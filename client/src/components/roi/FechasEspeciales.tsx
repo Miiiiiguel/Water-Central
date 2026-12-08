@@ -31,11 +31,14 @@ export function aPromociones(e: EstadoFechas): Promociones | null {
 
 export default function FechasEspeciales({
   es,
+  pais,
   estado,
   onChange,
   efecto,
 }: {
   es: boolean;
+  /** El país de destino, para el título ("en EE. UU.", "en México"). */
+  pais: string;
   estado: EstadoFechas;
   onChange: (e: EstadoFechas) => void;
   /** Lo que cambian las fechas en el año 1 (escenario del resultado), frente a no hacerlas. */
@@ -84,7 +87,7 @@ export default function FechasEspeciales({
           </label>
 
           <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-            {es ? 'Fechas recomendadas para vender en EE. UU.' : 'Recommended dates for selling in the US'}
+            {es ? `Fechas recomendadas para vender en ${pais}` : `Recommended dates for selling in ${pais}`}
           </p>
           <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white">
             {FECHAS_ESPECIALES.map((f) => {

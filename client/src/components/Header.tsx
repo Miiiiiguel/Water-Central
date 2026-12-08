@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { scrollToAnchor } from '@/lib/scrollToAnchor';
 import { Link, useLocation } from 'wouter';
-import { Menu, X, Calculator, Compass, TrendingUp, MessageCircle, UserCircle2, Globe2, Ship } from 'lucide-react';
+import { Menu, X, Calculator, Compass, TrendingUp, MessageCircle, UserCircle2, Globe2, Ship, Clapperboard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -33,7 +33,14 @@ export default function Header({ fondoClaro = false }: { fondoClaro?: boolean } 
   const dark = !fondoClaro && !scrolled && !isOpen;
 
   // Order matters: market intelligence is the headline tool, so it leads.
-  const toolPills = [
+  const toolPills: Array<{ label: string; href: string; icon: typeof Globe2; nuevo?: string }> = [
+    // Lo nuevo va primero y resaltado, con lo que hace dicho debajo (en el menú del teléfono).
+    {
+      label: language === 'es' ? 'Videos y avatares IA' : 'Videos & AI avatars',
+      href: '#videos-ia',
+      icon: Clapperboard,
+      nuevo: language === 'es' ? 'Los videos que venden en tu categoría, el guion y tu video con IA' : 'The videos that sell in your niche, the script and your AI video',
+    },
     { label: t('header.inteligencia'), href: '#inteligencia', icon: Globe2 },
     // La calculadora es lo primero de la portada: se baja a ella.
     { label: t('header.roi'), href: '#roi', icon: Calculator },
@@ -93,10 +100,13 @@ export default function Header({ fondoClaro = false }: { fondoClaro?: boolean } 
               <button
                 key={item.label}
                 onClick={() => handleNavClick(item.href)}
+                title={item.nuevo}
                 className={`tap-scale-sm pill-nav-item flex items-center gap-2 rounded-full px-3 2xl:px-4 py-2.5 text-[13px] 2xl:text-sm font-bold whitespace-nowrap border-0 cursor-pointer transition-all duration-300 hover:scale-105 ${
-                  dark
-                    ? 'bg-white/10 text-white hover:bg-white/20 backdrop-blur-md'
-                    : 'bg-secondary text-secondary-foreground hover:bg-orange-100'
+                  item.nuevo
+                    ? 'bg-accent text-white shadow-glow hover:bg-accent/90'
+                    : dark
+                      ? 'bg-white/10 text-white hover:bg-white/20 backdrop-blur-md'
+                      : 'bg-secondary text-secondary-foreground hover:bg-orange-100'
                 }`}
               >
                 <Icon size={16} strokeWidth={2.5} className="hidden 2xl:block" />
@@ -151,10 +161,13 @@ export default function Header({ fondoClaro = false }: { fondoClaro?: boolean } 
                 <button
                   key={item.label}
                   onClick={() => handleNavClick(item.href)}
-                  className="flex items-center gap-3 text-secondary-foreground bg-secondary hover:bg-orange-100 transition-all py-3 px-4 rounded-2xl font-bold text-left border-0 cursor-pointer w-full"
+                  className={`flex items-center gap-3 transition-all py-3 px-4 rounded-2xl font-bold text-left border-0 cursor-pointer w-full ${item.nuevo ? 'bg-accent text-white' : 'text-secondary-foreground bg-secondary hover:bg-orange-100'}`}
                 >
-                  <Icon size={18} strokeWidth={2.5} />
-                  {item.label}
+                  <Icon size={18} strokeWidth={2.5} className="flex-none" />
+                  <span>
+                    {item.label}
+                    {item.nuevo && <span className="block text-xs font-medium text-white/85">{item.nuevo}</span>}
+                  </span>
                 </button>
               );
             })}

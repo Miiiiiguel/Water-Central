@@ -539,7 +539,7 @@ export function useDiagnostico({ ruta = '/ruta', alCompletar }: { ruta?: string;
   useEffect(() => {
     getConfig()
       .then(setConfig)
-      .catch(() => setConfig({ enabled: false, publicKey: null, env: 'sandbox', price: { CO: { amountInCents: 3990000, currency: 'COP', display: '$39.900 COP', note: '' }, INTL: { amountInCents: 3990000, currency: 'COP', display: 'USD 9.99', note: '' } } }));
+      .catch(() => setConfig({ enabled: false, publicKey: null, env: 'sandbox', price: { CO: { amountInCents: 27600000, currency: 'COP', display: '$276.000 COP', note: '' }, INTL: { amountInCents: 27600000, currency: 'COP', display: 'USD 69', note: '' } } }));
   }, []);
 
   // Lo que va respondiendo queda guardado para una recarga o el viaje al pago.
@@ -796,14 +796,29 @@ export function PlanDeAccion({ d, es, onVerRuta }: { d: Diagnostico; es: boolean
             <p className="font-black text-primary">{es ? 'Tu plan de acción está desbloqueado' : 'Your action plan is unlocked'}</p>
             <p className="text-sm text-muted-foreground">
               {es
-                ? `Las ${d.gaps.length} acciones recomendadas están dentro de cada paso de tu ruta, junto a la tarea que resuelven. También te las enviamos a ${d.lead.correo || 'tu correo'}.`
-                : `Your ${d.gaps.length} recommended actions are inside each step of your roadmap, next to the task they solve. We also emailed them to ${d.lead.correo || 'you'}.`}
+                ? `Las ${d.gaps.length} acciones recomendadas están dentro de cada paso de tu ruta, junto a la tarea que resuelven. También te las enviamos a ${d.lead.correo || 'tu correo'}. Tu pago incluye una llamada con uno de nuestros especialistas: escríbenos para agendarla.`
+                : `Your ${d.gaps.length} recommended actions are inside each step of your roadmap, next to the task they solve. We also emailed them to ${d.lead.correo || 'you'}. Your payment includes a call with one of our specialists: message us to book it.`}
             </p>
           </div>
         </div>
+        <div className="flex flex-none flex-wrap gap-2">
+        <a
+          href={whatsappDiagnostico(d, 'ya pagué el diagnóstico y quiero agendar mi llamada con un especialista.')}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => {
+            if (!isNative) return;
+            e.preventDefault();
+            void openExternal((e.currentTarget as HTMLAnchorElement).href);
+          }}
+          className="tap-scale inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-white"
+        >
+          {es ? 'Agendar mi llamada' : 'Book my call'}
+        </a>
         <button type="button" onClick={onVerRuta} className="tap-scale inline-flex flex-none cursor-pointer items-center gap-2 rounded-full border-0 bg-primary px-5 py-2.5 text-sm font-bold text-white">
           {es ? 'Ir a mi ruta' : 'Go to my roadmap'} <ArrowRight size={14} />
         </button>
+        </div>
       </div>
     );
   }
@@ -812,21 +827,21 @@ export function PlanDeAccion({ d, es, onVerRuta }: { d: Diagnostico; es: boolean
       <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-center">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-orange-300">
-            <Lock size={12} /> {es ? 'Plan de acción' : 'Action plan'}
+            <Lock size={12} /> {es ? 'Diagnóstico con pasos a seguir' : 'Diagnosis with next steps'}
           </span>
           <h3 className="mt-3 text-2xl font-black md:text-3xl">
             {es ? `Qué hacer con tus ${d.gaps.length} ${d.gaps.length === 1 ? 'brecha' : 'brechas'}` : `What to do about your ${d.gaps.length} ${d.gaps.length === 1 ? 'gap' : 'gaps'}`}
           </h3>
           <p className="mt-2 max-w-xl text-sm text-indigo-100">
             {es
-              ? 'Ya viste gratis tu nivel y por qué importa cada punto. El plan pone, dentro de cada paso de tu ruta, la acción concreta para cerrar cada brecha: qué hacer, en qué orden y con qué herramienta.'
-              : 'You have seen your level and why each point matters for free. The plan puts, inside each step of your roadmap, the concrete action to close each gap: what to do, in what order and with which tool.'}
+              ? 'Ya viste gratis tu nivel y por qué importa cada punto. Los pasos a seguir ponen, dentro de cada paso de tu ruta, la acción concreta para cerrar cada brecha: qué hacer, en qué orden y con qué herramienta. Y lo revisas en una llamada con uno de nuestros especialistas.'
+              : 'You have seen your level and why each point matters for free. The next steps put, inside each step of your roadmap, the concrete action to close each gap: what to do, in what order and with which tool. And you go over it on a call with one of our specialists.'}
           </p>
           <ul className="mt-4 grid gap-1.5 text-sm text-indigo-100 sm:grid-cols-2">
             {[
               es ? `${d.gaps.length} acciones para tu caso` : `${d.gaps.length} actions for your case`,
               es ? 'Dentro de tu ruta, paso a paso' : 'Inside your roadmap, step by step',
-              es ? 'Te llega también por correo' : 'Also sent to your email',
+              es ? 'Llamada con un especialista' : 'Call with a specialist',
               es ? 'Pago único, sin suscripción' : 'One-time payment, no subscription',
             ].map((x) => (
               <li key={x} className="flex items-center gap-2"><Check size={14} className="text-orange-300" /> {x}</li>

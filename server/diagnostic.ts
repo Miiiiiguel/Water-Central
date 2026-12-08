@@ -31,12 +31,13 @@ import { priceOf } from './catalog';
 // display for a non-Colombian buyer is "USD 9.99" with the peso amount
 // underneath — their bank converts. Override both with env vars.
 
-// El precio sale del catálogo (server/catalog.ts). La variable vieja
-// sigue mandando si está puesta, para no cambiarle el precio a nadie
-// que ya la tenga configurada en su panel.
-const PRICE_COP_CENTS =
-  Number(process.env.DIAGNOSTIC_PRICE_COP_CENTS) || priceOf('diagnostico_madurez')?.amountInCents || 3990000; // $39.900
-const PRICE_USD_DISPLAY = process.env.DIAGNOSTIC_PRICE_USD_DISPLAY || '9.99';
+// El precio sale del catálogo (server/catalog.ts), y sólo de ahí: USD 69
+// con la llamada con un especialista. Las variables viejas
+// (DIAGNOSTIC_PRICE_COP_CENTS / _USD_DISPLAY) fijaban los 9.99 de antes y
+// ya no se leen.
+const PRECIO = priceOf('diagnostico_madurez');
+const PRICE_COP_CENTS = PRECIO?.amountInCents ?? 27600000; // $276.000
+const PRICE_USD_DISPLAY = (PRECIO?.displayUsd ?? 'USD 69').replace(/^USD /, '');
 const CURRENCY = 'COP';
 
 const safeText = (max: number) =>

@@ -50,14 +50,16 @@ export const TARIFAS = {
 
 export const ESTADO_INICIAL: EstadoCanal = {
   tipo: null,
-  amazon: { activa: true, ...TARIFAS.amazon, parte: null },
-  tiktok: { activa: true, ...TARIFAS.tiktok, parte: null },
+  // Los marketplaces empiezan sin marcar: el cliente elige los suyos.
+  amazon: { activa: false, ...TARIFAS.amazon, parte: null },
+  tiktok: { activa: false, ...TARIFAS.tiktok, parte: null },
   tienda: { activa: true, cual: 'shopify', ...TARIFAS.shopify, parte: null },
   descuentoDistribuidor: 0.3,
 };
 
 export type IdPlataforma = 'amazon' | 'tiktok' | 'tienda';
-export const PLATAFORMAS: IdPlataforma[] = ['amazon', 'tiktok', 'tienda'];
+/** En el orden en que se muestran: TikTok Shop, Amazon y la tienda propia. */
+export const PLATAFORMAS: IdPlataforma[] = ['tiktok', 'amazon', 'tienda'];
 
 /** Las plataformas que cuentan: activas (y la tienda, sólo si tiene una). */
 export function activas(e: EstadoCanal): IdPlataforma[] {
@@ -72,6 +74,50 @@ export function partes(e: EstadoCanal): Record<IdPlataforma, number> {
   const crudas = ids.map((id) => e[id].parte ?? 1 / ids.length);
   const suma = crudas.reduce((a, b) => a + b, 0);
   ids.forEach((id, i) => (r[id] = suma > 0 ? crudas[i] / suma : 1 / ids.length));
+  return r;
+}
+
+/** La parte de cada plataforma activa tal como la escribió el cliente (sin normalizar). */
+export function partesEscritas(e: EstadoCanal): Record<IdPlataforma, number> {
+  const ids = activas(e);
+  const r: Record<IdPlataforma, number> = { amazon: 0, tiktok: 0, tienda: 0 };
+  ids.forEach((id) => (r[id] = e[id].parte ?? 1 / ids.length));
+  return r;
+}
+
+/** Lo que suman las partes escritas (1 = 100 %). */
+export const sumaPartes = (e: EstadoCanal) => activas(e).reduce((s, id) => s + partesEscritas(e)[id], 0);
+
+/**
+ * El paso está completo: distribuidores, o e-commerce con al menos un
+ * canal y las partes sumando 100 % (entre la página y los marketplaces).
+ */
+export function canalListo(e: EstadoCanal): boolean {
+  if (e.tipo === 'distribuidores') return true;
+  if (e.tipo !== 'ecommerce' || !activas(e).length) return false;
+  return Math.abs(sumaPartes(e) - 1) < 0.005;
+}
+
+/** Vuelve a partes iguales (al prender o apagar un canal). */
+export function partesIguales(e: EstadoCanal): EstadoCanal {
+  return { ...e, amazon: { ...e.amazon, parte: null }, tiktok: { ...e.tiktok, parte: null }, tienda: { ...e.tienda, parte: null } };
+}
+
+/**
+ * El cliente escribe la parte de un canal. Con dos canales, el otro se
+ * lleva el resto (siempre suman 100 %); con tres, cada uno queda como lo
+ * escriba y la suma se muestra para que la cuadre.
+ */
+export function ponerParte(e: EstadoCanal, id: IdPlataforma, pct: number): EstadoCanal {
+  const nueva = Math.min(Math.max(pct, 0), 100) / 100;
+  const ids = activas(e);
+  const escritas = partesEscritas(e);
+  const r: EstadoCanal = { ...e };
+  for (const x of ids) (r[x] as Plataforma) = { ...e[x], parte: x === id ? nueva : escritas[x] };
+  if (ids.length === 2) {
+    const otro = ids.find((x) => x !== id)!;
+    (r[otro] as Plataforma) = { ...r[otro], parte: 1 - nueva };
+  }
   return r;
 }
 

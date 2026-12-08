@@ -2,7 +2,7 @@ import { Check, ShoppingBag, Store, Truck } from 'lucide-react';
 import { openExternal } from '@/lib/native';
 import { fmtMoney2 } from '@/lib/roiFormat';
 import {
-  TARIFAS, activas, costoPorVenta, partes,
+  TARIFAS, activas, costoPorVenta, partes, partesEscritas, partesIguales, ponerParte, sumaPartes,
   type EstadoCanal, type IdPlataforma, type Plataforma, type TipoCanal, type TipoTienda,
 } from '@/lib/canalVenta';
 
@@ -62,29 +62,25 @@ function Opcion({ activo, onClick, icono, titulo, texto }: { activo: boolean; on
 
 export default function CanalVenta({ es, estado, onChange, precio }: { es: boolean; estado: EstadoCanal; onChange: (e: EstadoCanal) => void; precio: number }) {
   const elegir = (tipo: TipoCanal) => onChange({ ...estado, tipo });
-  const cambiar = (id: IdPlataforma, cambio: Partial<Plataforma>) => onChange({ ...estado, [id]: { ...estado[id], ...cambio } });
+  const cambiar = (id: IdPlataforma, cambio: Partial<Plataforma>) => {
+    const nuevo = { ...estado, [id]: { ...estado[id], ...cambio } };
+    // Prender o apagar un canal reparte las ventas de nuevo en partes iguales.
+    onChange('activa' in cambio ? partesIguales(nuevo) : nuevo);
+  };
   const ids = activas(estado);
   const p = partes(estado);
   const varias = ids.length > 1;
   const comisionMedia = ids.reduce((s, id) => s + p[id] * costoPorVenta(estado[id], precio), 0);
   const mensual = ids.reduce((s, id) => s + estado[id].mensual, 0);
 
-  // Al cambiar la parte de una, las otras se reparten lo que queda, en la misma proporción que tenían.
-  const cambiarParte = (id: IdPlataforma, v: number) => {
-    const nueva = Math.min(Math.max(v, 0), 100) / 100;
-    const otras = ids.filter((x) => x !== id);
-    const sumaOtras = otras.reduce((s, x) => s + p[x], 0);
-    const cambio: EstadoCanal = { ...estado, [id]: { ...estado[id], parte: nueva } };
-    for (const x of otras) {
-      const peso = sumaOtras > 0 ? p[x] / sumaOtras : 1 / otras.length;
-      (cambio[x] as Plataforma) = { ...estado[x], parte: (1 - nueva) * peso };
-    }
-    onChange(cambio);
-  };
+  const escritas = partesEscritas(estado);
+  const suma = sumaPartes(estado);
+  const cuadra = Math.abs(suma - 1) < 0.005;
+  const cambiarParte = (id: IdPlataforma, v: number) => onChange(ponerParte(estado, id, v));
 
   const tienda = (cual: TipoTienda) => {
     const t = cual === 'ninguna' ? {} : TARIFAS[cual];
-    onChange({ ...estado, tienda: { ...estado.tienda, ...t, cual, activa: cual !== 'ninguna' } });
+    onChange(partesIguales({ ...estado, tienda: { ...estado.tienda, ...t, cual, activa: cual !== 'ninguna' } }));
   };
 
   const tarjeta = (id: IdPlataforma, titulo: string, nota: React.ReactNode, extra?: React.ReactNode) => {
@@ -109,7 +105,7 @@ export default function CanalVenta({ es, estado, onChange, precio }: { es: boole
             <Casilla id={`${id}_pct`} label={es ? 'Comisión' : 'Commission'} suffix="%" step={0.1} value={pl.pct * 100} onChange={(v) => cambiar(id, { pct: v / 100 })} />
             {id === 'tienda' && <Casilla id={`${id}_fijo`} label={es ? 'Fijo por pedido' : 'Fixed per order'} prefix="$" step={0.05} value={pl.fijo} onChange={(v) => cambiar(id, { fijo: v })} />}
             <Casilla id={`${id}_mes`} label={es ? 'Plan al mes' : 'Monthly plan'} prefix="$" step={1} value={pl.mensual} onChange={(v) => cambiar(id, { mensual: v })} />
-            {varias && <Casilla id={`${id}_parte`} label={es ? '% de tus ventas' : '% of your sales'} suffix="%" step={5} value={p[id] * 100} onChange={(v) => cambiarParte(id, v)} />}
+            {varias && <Casilla id={`${id}_parte`} label={es ? '% de ventas proyectadas' : '% of projected sales'} suffix="%" step={5} value={escritas[id] * 100} onChange={(v) => cambiarParte(id, v)} />}
           </div>
         )}
         {on && <div className="mt-2 text-[11px] leading-snug text-muted-foreground">{nota}</div>}
@@ -159,6 +155,16 @@ export default function CanalVenta({ es, estado, onChange, precio }: { es: boole
 
       {estado.tipo === 'ecommerce' && (
         <div className="mt-3.5 space-y-2.5">
+          <p className="text-sm font-bold text-primary">
+            {es ? '¿En cuáles vas a vender? Marca los tuyos.' : 'Where will you sell? Tick yours.'}
+          </p>
+          {tarjeta(
+            'tiktok',
+            'TikTok Shop',
+            es
+              ? 'Comisión por referencia: 6 % en la mayoría de categorías (algunas al 5 %; confirma la tuya en el Seller Center). Sin mensualidad. La comisión a creadores va en el paso de mercadeo.'
+              : 'Referral fee: 6% in most categories (some at 5%; confirm yours in Seller Center). No monthly fee. Creator commissions go in the marketing step.',
+          )}
           {tarjeta(
             'amazon',
             'Amazon',
@@ -168,13 +174,6 @@ export default function CanalVenta({ es, estado, onChange, precio }: { es: boole
                 {es ? 'Ver tarifas ↗' : 'See fees ↗'}
               </button>
             </>,
-          )}
-          {tarjeta(
-            'tiktok',
-            'TikTok Shop',
-            es
-              ? 'Comisión por referencia: 6 % en la mayoría de categorías (algunas al 5 %; confirma la tuya en el Seller Center). Sin mensualidad. La comisión a creadores va en el paso de mercadeo.'
-              : 'Referral fee: 6% in most categories (some at 5%; confirm yours in Seller Center). No monthly fee. Creator commissions go in the marketing step.',
           )}
           {tarjeta(
             'tienda',
@@ -207,6 +206,24 @@ export default function CanalVenta({ es, estado, onChange, precio }: { es: boole
                 </button>
               ))}
             </div>,
+          )}
+          {varias && (
+            <div className={`rounded-xl border px-3.5 py-2.5 text-sm ${cuadra ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}`}>
+              <p className="font-bold text-primary">
+                {es ? '¿Qué % de las ventas proyectas en estos canales de venta?' : 'What % of your sales do you project on each of these channels?'}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {es ? 'Entre tu página y los marketplaces deben sumar 100 %.' : 'Your store and the marketplaces together must add up to 100%.'}
+              </p>
+              <p className={`mt-1.5 font-bold tabular-nums ${cuadra ? 'text-green-700' : 'text-red-700'}`}>
+                {es ? 'Suma' : 'Total'}: {(suma * 100).toLocaleString(es ? 'es-CO' : 'en-US', { maximumFractionDigits: 1 })} %
+                {cuadra
+                  ? ' ✓'
+                  : suma < 1
+                    ? es ? ` · te falta ${((1 - suma) * 100).toLocaleString('es-CO', { maximumFractionDigits: 1 })} %` : ` · ${((1 - suma) * 100).toFixed(1)}% missing`
+                    : es ? ` · te sobra ${((suma - 1) * 100).toLocaleString('es-CO', { maximumFractionDigits: 1 })} %` : ` · ${((suma - 1) * 100).toFixed(1)}% over`}
+              </p>
+            </div>
           )}
           {ids.length ? (
             <p className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/50 px-3.5 py-2 text-sm">

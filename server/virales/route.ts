@@ -7,6 +7,7 @@ import { CREDIT_PACK, cobrarConsulta, devolverConsulta, getQuota } from '../rese
 import { JSON_BODY_LIMIT, makeLimiter } from '../security';
 import { escribirGuion, hayGuiones } from './guion';
 import { buscarVirales } from './videos';
+import { vitrina } from './vitrina';
 
 // Videos virales por área y guiones para el producto del cliente. Cada
 // búsqueda y cada guion cuentan como una consulta de Marco Polo (la gratis
@@ -112,5 +113,19 @@ viralesRouter.post('/virales/guion', lim, requireUser(), express.json({ limit: J
     console.error('[virales] el guion falló:', (err as Error).message);
     const detalle = maestra ? ` Detalle para el equipo: ${(err as Error).message.slice(0, 200)}` : '';
     res.status(502).json({ error: 'guion_failed', message: `No se pudo escribir el guion. No te descontamos la consulta.${detalle}` });
+  }
+});
+
+// La vitrina de la portada: pública, sin cobro (ver vitrina.ts).
+const limVitrina = makeLimiter('virales_vitrina', 60);
+viralesRouter.get('/virales/vitrina', limVitrina, async (_req, res) => {
+  if (!process.env.KALODATA_API_KEY) return res.json({ moneda: 'USD', lados: [] });
+  try {
+    const v = await vitrina();
+    res.set('Cache-Control', 'public, max-age=600');
+    res.json(v);
+  } catch (err) {
+    console.error('[vitrina]', (err as Error).message);
+    res.json({ moneda: 'USD', lados: [] });
   }
 });
