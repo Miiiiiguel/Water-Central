@@ -103,10 +103,10 @@ function pedirGuionIA(v: VideoViral, lado: (typeof LADOS)[number]) {
     .finally(() => pendientes.delete(v.id));
 }
 
-/** Los que de verdad venden: con unidades vendidas, por ingresos y después por vistas. */
+/** Los que de verdad venden: con ventas (ingresos o unidades), por ingresos y después por vistas. */
 export function elegir(videos: VideoViral[], n = POR_LADO): VideoViral[] {
   return videos
-    .filter((v) => /^\d+$/.test(v.id) && (v.ventas ?? 0) > 0)
+    .filter((v) => /^\d+$/.test(v.id) && ((v.ingresos ?? 0) > 0 || (v.ventas ?? 0) > 0))
     .sort((a, b) => (b.ingresos ?? 0) - (a.ingresos ?? 0) || (b.vistas ?? 0) - (a.vistas ?? 0))
     .slice(0, n);
 }

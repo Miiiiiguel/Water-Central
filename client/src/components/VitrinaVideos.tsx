@@ -167,11 +167,23 @@ export function ColumnaVitrina({ lado, moneda, es, compacta = false }: { lado: L
           <p className="text-[9px] font-semibold uppercase text-white/50">{es ? 'vendido' : 'revenue'}</p>
         </div>
         <div>
-          <p className="flex items-center justify-center gap-0.5 text-[13px] font-black text-white tabular-nums">
-            <ShoppingCart size={10} className="text-orange-300" />
-            {compacto(v.ventas, es)}
-          </p>
-          <p className="text-[9px] font-semibold uppercase text-white/50">{es ? 'unidades' : 'units'}</p>
+          {v.ventas !== null ? (
+            <>
+              <p className="flex items-center justify-center gap-0.5 text-[13px] font-black text-white tabular-nums">
+                <ShoppingCart size={10} className="text-orange-300" />
+                {compacto(v.ventas, es)}
+              </p>
+              <p className="text-[9px] font-semibold uppercase text-white/50">{es ? 'unidades' : 'units'}</p>
+            </>
+          ) : (
+            <>
+              <p className="flex items-center justify-center gap-0.5 text-[13px] font-black text-white tabular-nums">
+                <TrendingUp size={10} className="text-orange-300" />
+                {v.factor !== null ? `${v.factor.toLocaleString(es ? 'es-CO' : 'en-US', { maximumFractionDigits: 1 })}x` : '—'}
+              </p>
+              <p className="text-[9px] font-semibold uppercase text-white/50">{es ? 'más viral' : 'more viral'}</p>
+            </>
+          )}
         </div>
         <div>
           <p className="flex items-center justify-center gap-0.5 text-[13px] font-black text-white tabular-nums">

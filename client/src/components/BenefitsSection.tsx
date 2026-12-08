@@ -101,7 +101,8 @@ function VideoConVentas({ es }: { es: boolean }) {
   const v = datos?.lados.flatMap((l) => l.videos).find((x) => x.portada) ?? datos?.lados[0]?.videos[0] ?? null;
   const moneda = datos?.moneda === 'USD' || !datos ? 'US$' : datos.moneda;
   const ingresos = v ? `${moneda} ${compacto(v.ingresos, es)}` : 'US$ 1,2 M';
-  const ventas = v ? compacto(v.ventas, es) : '38,4 mil';
+  const ventas = v ? (v.ventas !== null ? compacto(v.ventas, es) : v.factor !== null ? `${v.factor}x` : '—') : '38,4 mil';
+  const ventasLabel = v && v.ventas === null ? (es ? 'más viral' : 'more viral') : es ? 'unidades' : 'units';
   const vistas = v ? compacto(v.vistas, es) : '9,7 M';
   return (
     <div className="flex items-stretch gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-2.5">
@@ -124,7 +125,7 @@ function VideoConVentas({ es }: { es: boolean }) {
               <ShoppingCart size={9} className="text-accent" />
               {ventas}
             </p>
-            <p className="text-[8.5px] font-semibold uppercase text-muted-foreground">{es ? 'unidades' : 'units'}</p>
+            <p className="text-[8.5px] font-semibold uppercase text-muted-foreground">{ventasLabel}</p>
           </div>
           <div className="rounded-lg bg-white px-1 py-1.5">
             <p className="flex items-center justify-center gap-0.5 text-[12px] font-black tabular-nums text-primary">

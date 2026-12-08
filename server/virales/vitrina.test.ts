@@ -13,7 +13,7 @@ describe('vitrina de la portada', () => {
   });
 
   it('elige sólo los que venden, por lo que vendieron', () => {
-    const r = elegir([v('1', 0, 0, 9e6), v('2', 10, 500), v('3', 50, 9000), v('x', 99, 99999), v('4', 5, 100)]);
+    const r = elegir([v('1', 0, 0, 9e6), v('2', 10, 500), v('3', null, 9000), v('x', 99, 99999), v('4', 5, 100), v('5', null, null)]);
     expect(r.map((x) => x.id)).toEqual(['3', '2', '4']);
   });
 

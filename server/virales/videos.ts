@@ -79,7 +79,7 @@ export function aVideos(registros: Record<string, unknown>[]): VideoViral[] {
         titulo: (texto(primero(r, ['video_title', 'title', 'desc', 'description'])) ?? '').slice(0, 300),
         creador,
         vistas: num(primero(r, ['views', 'play_count', 'video_views'], false)),
-        ventas: num(primero(r, ['sales_volumn', 'sales_volume', 'sales'], false)),
+        ventas: num(primero(r, ['sales_volumn', 'sales_volume', 'sales', 'sale', 'sold_count', 'units_sold', 'item_sold_count', 'video_sales', 'sales_count'], false)),
         ingresos: num(primero(r, ['revenue', 'gmv'], false)),
         gpm: num(primero(r, ['video_gpm', 'gpm'], false)),
         factor: null,
@@ -97,6 +97,7 @@ export function aVideos(registros: Record<string, unknown>[]): VideoViral[] {
 }
 
 const guardados = new Map<string, { r: ResultadoVirales; hasta: number }>();
+let camposVistos = false;
 const VIGENCIA_MS = 24 * 3_600_000;
 
 /** Sólo para las pruebas. */
@@ -123,7 +124,13 @@ export async function buscarVirales(area: string, pais?: string, idioma?: string
   const payload = await res.json();
   const falla = envelopeError(payload);
   if (falla && !esNoEncontrado(payload)) throw new Error(`video/rank: ${falla}`);
-  const r: ResultadoVirales = { area: area.trim(), mercado, moneda: body.currency, videos: falla ? [] : aVideos(pickRecords(payload)).slice(0, 24) };
+  const registros = falla ? [] : pickRecords(payload);
+  // Una vez por arranque: qué campos trae la fuente (sólo los nombres).
+  if (!camposVistos && registros[0]) {
+    camposVistos = true;
+    console.info('[virales] campos de video/rank:', Object.keys(registros[0]).join(','));
+  }
+  const r: ResultadoVirales = { area: area.trim(), mercado, moneda: body.currency, videos: aVideos(registros).slice(0, 24) };
   if (guardados.size > 300) guardados.delete(guardados.keys().next().value as string);
   if (r.videos.length) guardados.set(clave, { r, hasta: Date.now() + VIGENCIA_MS });
   return r;
