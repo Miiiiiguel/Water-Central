@@ -139,6 +139,11 @@ export async function vitrina(fetchFn: typeof fetch = fetch): Promise<Vitrina> {
         const r = await buscarVirales(lado.buscar, 'US', 'en', fetchFn);
         moneda = r.moneda || moneda;
         const elegidos = elegir(r.videos);
+        if (!elegidos.length) {
+          // Para entender por qué no quedó ninguno (sin datos del cliente: sólo formas).
+          const m = r.videos[0];
+          console.warn(`[vitrina] ${lado.id}: ${r.videos.length} videos, ninguno con ventas e id numérico.`, m ? JSON.stringify({ id: m.id, ventas: m.ventas, ingresos: m.ingresos, vistas: m.vistas }) : '');
+        }
         const fotos = await Promise.all(elegidos.map((v) => portadaTikTok(v, fetchFn)));
         const videos = elegidos.map((v, i): VideoVitrina => {
           pedirGuionIA(v, lado);

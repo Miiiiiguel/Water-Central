@@ -66,7 +66,10 @@ const mediana = (xs: number[]) => {
 export function aVideos(registros: Record<string, unknown>[]): VideoViral[] {
   const videos: VideoViral[] = registros
     .map((r) => {
-      const id = String(primero(r, ['video_id', 'id', 'aweme_id']) ?? '').trim();
+      // El id puede venir como texto o como número (los ids de TikTok son
+      // de 19 dígitos: si llega como número ya perdió precisión, así que se
+      // prefiere el texto cuando hay los dos).
+      const id = String(primero(r, ['video_id', 'id', 'aweme_id', 'video_id_str']) ?? primero(r, ['video_id', 'id', 'aweme_id'], false) ?? '').trim();
       const creador = (texto(primero(r, ['belonged_creator_handle', 'creator_handle', 'handle', 'nickname'])) ?? '').replace(/^@/, '') || null;
       const url =
         texto(primero(r, ['video_url', 'share_url', 'url', 'link'])) ??
