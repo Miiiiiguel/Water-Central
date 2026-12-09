@@ -139,35 +139,35 @@
    "nombre": "Bebidas",
    "nombreEn": "Beverages",
    "nodo": 16310231,
-   "productos": 55
+   "productos": 91
   },
   {
    "id": "abarrotes",
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 30
+   "productos": 31
   },
   {
    "id": "salud",
    "nombre": "Salud y hogar",
    "nombreEn": "Health & household",
    "nodo": 3760901,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "belleza",
    "nombre": "Belleza y cuidado personal",
    "nombreEn": "Beauty & personal care",
    "nodo": 3760911,
-   "productos": 30
+   "productos": 48
   },
   {
    "id": "deportes",
    "nombre": "Deportes y aire libre",
    "nombreEn": "Sports & outdoors",
    "nodo": 3375251,
-   "productos": 30
+   "productos": 55
   },
   {
    "id": "manualidades",
@@ -212,7 +212,7 @@
    "productos": 30
   }
  ],
- "productos": 2155,
- "actualizado": "2026-12-08",
+ "productos": 2305,
+ "actualizado": "2026-12-09",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
