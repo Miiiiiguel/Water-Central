@@ -114,3 +114,14 @@ describe('credencial de Higgsfield', async () => {
     expect(credencial({} as NodeJS.ProcessEnv)).toBeNull();
   });
 });
+
+describe('el estimado de Higgsfield', async () => {
+  const { leerUsd } = await import('./higgsfield');
+  it('lee el precio en sus formas posibles', () => {
+    expect(leerUsd({ usd: '0.094' })).toBeCloseTo(0.094);
+    expect(leerUsd({ cost: 1.2 })).toBe(1.2);
+    expect(leerUsd({ estimate: { usd: 2 } })).toBe(2);
+    expect(leerUsd('0.5')).toBe(0.5);
+    expect(leerUsd({ nada: true })).toBeNull();
+  });
+});

@@ -89,11 +89,28 @@ export function estado(requestId: string, f?: Fetch): Promise<Estado> {
   return hf<Estado>(`/requests/${requestId}/status`, { method: 'GET' }, f);
 }
 
+/** Busca el precio en dólares en la respuesta del estimado, venga como venga. Pura, para probarla. */
+export function leerUsd(r: unknown): number | null {
+  const n = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN);
+  if (typeof r === 'number' || typeof r === 'string') return Number.isFinite(n(r)) && n(r) >= 0 ? n(r) : null;
+  if (!r || typeof r !== 'object') return null;
+  const o = r as Record<string, unknown>;
+  for (const k of ['usd', 'cost_usd', 'price_usd', 'usd_cost', 'cost', 'price', 'amount', 'total']) {
+    const v = n(o[k]);
+    if (Number.isFinite(v) && v >= 0) return v;
+  }
+  for (const k of ['estimate', 'data', 'result', 'pricing']) {
+    const v = leerUsd(o[k]);
+    if (v !== null) return v;
+  }
+  return null;
+}
+
 /** Lo que costaría en dólares, para la cuenta autenticada. */
 export async function estimar(endpoint: string, entrada: Record<string, unknown>, f?: Fetch): Promise<number> {
-  const r = await hf<{ usd?: string | number }>(`/estimate/${endpoint}`, { method: 'POST', json: entrada }, f);
-  const usd = Number(r?.usd);
-  if (!Number.isFinite(usd) || usd < 0) throw new ErrorHiggsfield('Higgsfield no devolvió un estimado válido');
+  const r = await hf<unknown>(`/estimate/${endpoint}`, { method: 'POST', json: entrada }, f);
+  const usd = leerUsd(r);
+  if (usd === null) throw new ErrorHiggsfield(`Higgsfield no devolvió un estimado válido: ${JSON.stringify(r).slice(0, 300)}`);
   return usd;
 }
 
