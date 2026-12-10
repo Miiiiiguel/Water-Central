@@ -53,7 +53,8 @@ export const securityHeaders = helmet({
       // CSS injection is not a code-execution vector. Scripts stay strict.
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://assets.calendly.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-      imgSrc: ["'self'", 'data:', 'https:'],
+      // blob: es la vista previa de las fotos que el cliente elige (avatar, producto) antes de subirlas.
+      imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
       // blob: is how Marco Polo plays server-generated voice clips.
       mediaSrc: ["'self'", 'blob:'],
       connectSrc: [
