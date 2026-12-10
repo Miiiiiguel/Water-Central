@@ -125,77 +125,77 @@
    "nombre": "Juguetes",
    "nombreEn": "Toys & games",
    "nodo": 165793011,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "plantas",
    "nombre": "Flores y plantas",
    "nombreEn": "Flowers & plants",
    "nodo": 3745171,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "bebidas",
    "nombre": "Bebidas",
    "nombreEn": "Beverages",
    "nodo": 16310231,
-   "productos": 30
+   "productos": 94
   },
   {
    "id": "abarrotes",
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 30
+   "productos": 31
   },
   {
    "id": "salud",
    "nombre": "Salud y hogar",
    "nombreEn": "Health & household",
    "nodo": 3760901,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "belleza",
    "nombre": "Belleza y cuidado personal",
    "nombreEn": "Beauty & personal care",
    "nodo": 3760911,
-   "productos": 30
+   "productos": 69
   },
   {
    "id": "deportes",
    "nombre": "Deportes y aire libre",
    "nombreEn": "Sports & outdoors",
    "nodo": 3375251,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "manualidades",
    "nombre": "Manualidades y costura",
    "nombreEn": "Arts, crafts & sewing",
    "nodo": 2617941011,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "hecho-a-mano",
    "nombre": "Hecho a mano",
    "nombreEn": "Handmade",
    "nodo": 11260432011,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "jardin",
    "nombre": "Jardín y exteriores",
    "nombreEn": "Patio, lawn & garden",
    "nodo": 2972638011,
-   "productos": 30
+   "productos": 100
   },
   {
    "id": "herramientas",
    "nombre": "Herramientas y mejoras del hogar",
    "nombreEn": "Tools & home improvement",
    "nodo": 228013,
-   "productos": 30
+   "productos": 55
   },
   {
    "id": "oficina",
@@ -212,7 +212,7 @@
    "productos": 30
   }
  ],
- "productos": 1990,
- "actualizado": "2026-12-07",
+ "productos": 2609,
+ "actualizado": "2026-12-10",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
