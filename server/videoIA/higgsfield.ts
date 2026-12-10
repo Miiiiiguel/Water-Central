@@ -2,7 +2,10 @@
 // asíncrona de imágenes y videos, personajes propios entrenados con fotos
 // (Soul ID) y subida de archivos. Las llaves viven sólo en el servidor:
 //
-//   HIGGSFIELD_KEY_ID / HIGGSFIELD_KEY_SECRET  (Console → API Keys)
+//   HIGGSFIELD_API_KEY: la llave tal como la copia la consola nueva
+//     (open.higgsfield.ai → API keys → "Copy API key"). Si trae "id:secreto"
+//     se manda así; si es una sola cadena, también.
+//   o el par viejo HIGGSFIELD_KEY_ID / HIGGSFIELD_KEY_SECRET.
 //
 // Todo pedido de generación devuelve un request_id; se consulta su estado
 // hasta que termina (completed, failed, nsfw o canceled). Lo que falla o
@@ -10,8 +13,17 @@
 
 const BASE = () => process.env.HIGGSFIELD_API_URL?.trim().replace(/\/$/, '') || 'https://api.higgsfield.ai';
 
+/** La credencial para "Authorization: Key …", o null si no hay. */
+export function credencial(env: NodeJS.ProcessEnv = process.env): string | null {
+  const una = env.HIGGSFIELD_API_KEY?.trim().replace(/^Key\s+/i, '');
+  if (una) return una;
+  const id = env.HIGGSFIELD_KEY_ID?.trim();
+  const secreto = env.HIGGSFIELD_KEY_SECRET?.trim();
+  return id && secreto ? `${id}:${secreto}` : null;
+}
+
 export function hfConfigurado(): boolean {
-  return Boolean(process.env.HIGGSFIELD_KEY_ID?.trim() && process.env.HIGGSFIELD_KEY_SECRET?.trim());
+  return credencial() !== null;
 }
 
 export class ErrorHiggsfield extends Error {
@@ -26,9 +38,10 @@ export class ErrorHiggsfield extends Error {
 type Fetch = typeof fetch;
 
 async function hf<T>(ruta: string, init: RequestInit & { json?: unknown } = {}, f: Fetch = fetch): Promise<T> {
-  if (!hfConfigurado()) throw new ErrorHiggsfield('Higgsfield no está configurado (HIGGSFIELD_KEY_ID / HIGGSFIELD_KEY_SECRET)');
+  const llave = credencial();
+  if (!llave) throw new ErrorHiggsfield('Higgsfield no está configurado (HIGGSFIELD_API_KEY)');
   const headers: Record<string, string> = {
-    Authorization: `Key ${process.env.HIGGSFIELD_KEY_ID!.trim()}:${process.env.HIGGSFIELD_KEY_SECRET!.trim()}`,
+    Authorization: `Key ${llave}`,
     Accept: 'application/json',
     ...(init.headers as Record<string, string> | undefined),
   };

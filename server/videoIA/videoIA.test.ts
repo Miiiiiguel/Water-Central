@@ -102,3 +102,15 @@ describe('cliente de Higgsfield', () => {
     await expect(estimar('x', {}, f)).rejects.toThrow(/no está configurado/);
   });
 });
+
+describe('credencial de Higgsfield', async () => {
+  const { credencial } = await import('./higgsfield');
+  it('usa la llave única de la consola nueva, tal cual', () => {
+    expect(credencial({ HIGGSFIELD_API_KEY: ' abc:def ' } as NodeJS.ProcessEnv)).toBe('abc:def');
+    expect(credencial({ HIGGSFIELD_API_KEY: 'Key solo' } as NodeJS.ProcessEnv)).toBe('solo');
+  });
+  it('o el par viejo id + secreto', () => {
+    expect(credencial({ HIGGSFIELD_KEY_ID: 'a', HIGGSFIELD_KEY_SECRET: 'b' } as NodeJS.ProcessEnv)).toBe('a:b');
+    expect(credencial({} as NodeJS.ProcessEnv)).toBeNull();
+  });
+});
