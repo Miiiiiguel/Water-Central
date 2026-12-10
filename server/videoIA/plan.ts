@@ -95,9 +95,17 @@ export function entradaVideo(opts: { prompt: string; imagenes: string[]; duracio
   };
 }
 
-export function entradaRetrato(prompt: string, referencia: string) {
-  return { prompt, aspect_ratio: '9:16', resolution: '1080p', custom_reference_id: referencia, custom_reference_strength: 0.9, batch_size: 1 };
+/** El retrato que hace de referencia del video: con el personaje propio (Soul ID) o, sin él, el avatar listo descrito en texto. */
+export function entradaRetrato(prompt: string, referencia?: string | null) {
+  return { prompt, aspect_ratio: '9:16', resolution: '1080p', ...(referencia ? { custom_reference_id: referencia, custom_reference_strength: 0.9 } : {}), batch_size: 1 };
 }
+
+/**
+ * Seedance 2.5 "reference to video" exige al menos una imagen de
+ * referencia. Para cotizar antes de que exista el retrato se usa una
+ * imagen pública cualquiera (el precio no depende de la imagen).
+ */
+export const IMAGEN_DE_MUESTRA = () => `${(process.env.PUBLIC_APP_URL || 'https://easycomex.onrender.com').replace(/\/$/, '')}/icons/icon-512.png`;
 
 /** Dólares → tokens del cliente, con el margen de la app. */
 export function aTokens(usd: number, env: NodeJS.ProcessEnv = process.env): number {

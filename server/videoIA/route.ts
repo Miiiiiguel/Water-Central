@@ -11,7 +11,7 @@ import { cobrarTokens, devolverTodo } from './cobro';
 import { firmar, leerFicha } from './fichas';
 import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estimar, hfConfigurado, leerReferencia, subirImagen } from './higgsfield';
 import {
-  AVATARES, MODELO_RETRATO, MODELO_VIDEO, aTokens, duracionDe, entradaRetrato, entradaVideo, promptRetrato, promptVideo, tokensAvatar,
+  AVATARES, IMAGEN_DE_MUESTRA, MODELO_RETRATO, MODELO_VIDEO, aTokens, duracionDe, entradaRetrato, entradaVideo, promptRetrato, promptVideo, tokensAvatar,
 } from './plan';
 
 // Video con IA a partir de un guion: el cliente elige un avatar listo o
@@ -23,6 +23,31 @@ import {
 export const videoIARouter = express.Router();
 const lim = makeLimiter('video_ia', 40);
 const limSubida = makeLimiter('video_ia_subida', 60);
+
+// ---- ¿Está conectada la cuenta de Higgsfield? --------------------------
+// Dos cotizaciones (no generan nada ni cobran): un retrato y un video de
+// 15 s. Si la llave no sirve, Higgsfield contesta 401. El resultado se
+// guarda 10 minutos y se deja en el registro al arrancar.
+let conexion: { hasta: number; conectado: boolean; detalle: string } | null = null;
+export async function revisarConexion(forzar = false): Promise<{ conectado: boolean; detalle: string }> {
+  if (!hfConfigurado()) return { conectado: false, detalle: 'sin llave (HIGGSFIELD_API_KEY)' };
+  if (!forzar && conexion && conexion.hasta > Date.now()) return conexion;
+  try {
+    const retrato = await estimar(MODELO_RETRATO, entradaRetrato(promptRetrato(AVATARES[0].prompt)));
+    const video = await estimar(MODELO_VIDEO, entradaVideo({ prompt: 'A person talks to the camera holding a product.', imagenes: [IMAGEN_DE_MUESTRA()], duracion: 15, resolucion: '720p' }));
+    conexion = { hasta: Date.now() + 600_000, conectado: true, detalle: `retrato US$ ${retrato.toFixed(3)} · video 15 s 720p US$ ${video.toFixed(3)} (${aTokens(retrato + video)} tokens)` };
+  } catch (err) {
+    const e = err as ErrorHiggsfield;
+    conexion = { hasta: Date.now() + 60_000, conectado: false, detalle: e.status === 401 || e.status === 403 ? `la llave fue rechazada (${e.status})` : e.message.slice(0, 240) };
+  }
+  return conexion;
+}
+
+// Público y mínimo: sólo si está conectado o no (nada de la cuenta).
+videoIARouter.get('/video-ia/estado', makeLimiter('video_ia_estado', 20), async (_req, res) => {
+  const r = await revisarConexion();
+  res.json({ conectado: r.conectado });
+});
 
 interface FichaAvatar extends Record<string, unknown> {
   t: 'avatar';
@@ -182,21 +207,25 @@ interface Armado {
 function armar(p: Pedido, userId: string): Armado | { error: string } {
   const duracion = duracionDe(p.duracion, p.guion);
   const imagenesProducto = p.fotoProducto ? [p.fotoProducto] : [];
+  // Siempre primero un retrato de la persona (SOUL V2) y después el video
+  // con ese retrato como referencia: el modelo de video exige al menos una
+  // imagen, y así la cara es la misma de principio a fin.
+  let retrato: { prompt: string; ref: string | null };
   if (p.avatar.tipo === 'listo') {
     const avatar = p.avatar;
     const a = AVATARES.find((x) => x.id === avatar.id);
     if (!a) return { error: 'Ese avatar no existe.' };
-    const prompt = promptVideo({ guion: p.guion, presentador: a.prompt, conRetrato: false, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma });
-    const v = { endpoint: MODELO_VIDEO, entrada: entradaVideo({ prompt, imagenes: imagenesProducto, duracion, resolucion: p.resolucion }) };
-    return { primero: v, video: v };
+    retrato = { prompt: promptRetrato(a.prompt), ref: null };
+  } else {
+    const f = leerFicha<FichaAvatar>(p.avatar.ficha);
+    if (!f || f.t !== 'avatar' || f.u !== userId) return { error: 'Ese avatar no es tuyo.' };
+    retrato = { prompt: promptRetrato(p.guion.formato), ref: f.ref };
   }
-  const f = leerFicha<FichaAvatar>(p.avatar.ficha);
-  if (!f || f.t !== 'avatar' || f.u !== userId) return { error: 'Ese avatar no es tuyo.' };
   const prompt = promptVideo({ guion: p.guion, presentador: '', conRetrato: true, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma });
   return {
-    primero: { endpoint: MODELO_RETRATO, entrada: entradaRetrato(promptRetrato(p.guion.formato), f.ref) },
-    // Para cotizar, el video lleva una imagen de ejemplo en lugar del retrato que todavía no existe.
-    video: { endpoint: MODELO_VIDEO, entrada: entradaVideo({ prompt, imagenes: ['https://example.com/retrato.jpg', ...imagenesProducto], duracion, resolucion: p.resolucion }) },
+    primero: { endpoint: MODELO_RETRATO, entrada: entradaRetrato(retrato.prompt, retrato.ref) },
+    // Para cotizar, el video lleva una imagen de muestra en lugar del retrato que todavía no existe.
+    video: { endpoint: MODELO_VIDEO, entrada: entradaVideo({ prompt, imagenes: [IMAGEN_DE_MUESTRA(), ...imagenesProducto], duracion, resolucion: p.resolucion }) },
     sig: { prompt, producto: p.fotoProducto, duracion, resolucion: p.resolucion },
   };
 }

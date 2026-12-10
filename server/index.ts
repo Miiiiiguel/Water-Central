@@ -26,7 +26,7 @@ import { casilleroRouter } from "./casillero/route";
 import { inventarioRouter } from "./inventario/route";
 import { vivoRouter } from "./comercio/vivo/route";
 import { viralesRouter } from "./virales/route";
-import { videoIARouter } from "./videoIA/route";
+import { revisarConexion, videoIARouter } from "./videoIA/route";
 import { securityHeaders, permissionsPolicy, corsPolicy, methodAllowlist, apiRateLimiter } from "./security";
 import compression from "compression";
 import { validateEnv } from "./env";
@@ -140,6 +140,10 @@ async function startServer() {
   const port = process.env.PORT || 3000;
 
   server.listen(port, () => {
+    // Deja en el registro si la cuenta de Higgsfield (videos con IA) responde.
+    setTimeout(() => {
+      void revisarConexion(true).then((r) => console.log(`[video ia] ${r.conectado ? 'conectado' : 'NO conectado'}: ${r.detalle}`));
+    }, 5000);
     console.log(`Server running on http://localhost:${port}/`);
   });
 }
