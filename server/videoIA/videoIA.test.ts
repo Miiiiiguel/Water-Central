@@ -125,3 +125,13 @@ describe('el estimado de Higgsfield', async () => {
     expect(leerUsd({ nada: true })).toBeNull();
   });
 });
+
+describe('la tarifa en texto de Seedance', async () => {
+  const { usdDeDescripcion } = await import('./higgsfield');
+  const t = 'Standard self-serve rates in USD per second of generated video.\n\n- Without video input: 480p: $0.1177; 720p: $0.2647; 1080p: $0.6518.\n- With video input: 480p: $0.2; 720p: $0.4; 1080p: $0.9.';
+  it('toma la de la resolución, sin video de entrada, por los segundos', () => {
+    expect(usdDeDescripcion(t, '720p', 15)).toBeCloseTo(0.2647 * 15, 6);
+    expect(usdDeDescripcion(t, '1080p', 10)).toBeCloseTo(6.518, 6);
+    expect(usdDeDescripcion(t, '4k', 10)).toBeNull();
+  });
+});

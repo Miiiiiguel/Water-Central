@@ -106,10 +106,27 @@ export function leerUsd(r: unknown): number | null {
   return null;
 }
 
+/**
+ * Algunos modelos (Seedance) no dan un precio sino la tarifa en texto:
+ * "Without video input: 480p: $0.1177; 720p: $0.2647; 1080p: $0.6518."
+ * dólares por segundo. Se toma la de la resolución pedida, sin video de
+ * entrada (sólo mandamos imágenes), por la duración. Pura, para probarla.
+ */
+export function usdDeDescripcion(texto: string, resolucion: string, segundos: number): number | null {
+  const linea = texto.split(/\n/).find((l) => /without video input/i.test(l)) ?? texto;
+  const m = linea.match(new RegExp(`${resolucion.replace(/[^0-9a-z]/gi, '')}\\s*:\\s*\\$\\s*([0-9]+(?:\\.[0-9]+)?)`, 'i'));
+  const porSegundo = m ? Number(m[1]) : NaN;
+  return Number.isFinite(porSegundo) && porSegundo > 0 && segundos > 0 ? porSegundo * segundos : null;
+}
+
 /** Lo que costaría en dólares, para la cuenta autenticada. */
 export async function estimar(endpoint: string, entrada: Record<string, unknown>, f?: Fetch): Promise<number> {
   const r = await hf<unknown>(`/estimate/${endpoint}`, { method: 'POST', json: entrada }, f);
-  const usd = leerUsd(r);
+  let usd = leerUsd(r);
+  const desc = (r as { pricing_description?: unknown } | null)?.pricing_description;
+  if (usd === null && typeof desc === 'string') {
+    usd = usdDeDescripcion(desc, String(entrada.resolution ?? '720p'), Number(entrada.duration ?? 5));
+  }
   if (usd === null) throw new ErrorHiggsfield(`Higgsfield no devolvió un estimado válido: ${JSON.stringify(r).slice(0, 300)}`);
   return usd;
 }
