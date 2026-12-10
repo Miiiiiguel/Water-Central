@@ -10,10 +10,32 @@ export interface AvatarListo {
   descripcion: string;
 }
 
+export interface Escenario {
+  id: string;
+  es: string;
+  en: string;
+  emoji: string;
+}
+
 export interface Opciones {
   disponible: boolean;
   avatares: AvatarListo[];
   tokensAvatar: number;
+  escenarios?: Escenario[];
+  analisisEstilo?: boolean;
+}
+
+/** El fondo del video. */
+export type FondoVideo =
+  | { tipo: 'auto' }
+  | { tipo: 'escenario'; id: string }
+  | { tipo: 'foto'; url: string }
+  | { tipo: 'replicar'; ficha: string };
+
+export interface EstiloAnalizado {
+  ficha: string;
+  resumen: string;
+  detalle: { escenario: string; iluminacion: string; encuadre: string; camara: string; colores: string; ambiente: string };
 }
 
 export interface AvatarPropio {
@@ -84,6 +106,13 @@ export async function subirFoto(token: string | null, archivo: File): Promise<Re
   return pedir<{ url: string }>('/api/video-ia/subir', token, { method: 'POST', headers: { 'Content-Type': tipo }, body: blob });
 }
 
+/** Analiza la captura de un video para replicar su estilo (fondo, luz, encuadre). Cuesta una consulta. */
+export async function analizarEstilo(token: string | null, archivo: File): Promise<Respuesta<EstiloAnalizado>> {
+  const blob = await prepararFoto(archivo);
+  const tipo = blob.type && /image\/(jpeg|png|webp)/.test(blob.type) ? blob.type : 'image/jpeg';
+  return pedir<EstiloAnalizado>('/api/video-ia/estilo', token, { method: 'POST', headers: { 'Content-Type': tipo }, body: blob });
+}
+
 export const crearAvatar = (token: string | null, nombre: string, fotos: string[]) =>
   pedir<{ ficha: string; nombre: string; estado: string; tokens: number }>('/api/video-ia/avatar', token, json({ nombre, fotos }));
 
@@ -96,6 +125,7 @@ export interface PedidoVideo {
   idioma: 'es' | 'en';
   avatar: { tipo: 'listo'; id: string } | { tipo: 'propio'; ficha: string };
   fotoProducto: string | null;
+  fondo: FondoVideo;
   duracion: number;
   resolucion: '720p' | '1080p';
 }

@@ -600,6 +600,7 @@ function PanelGuion({
                     idioma={idioma}
                     es={es}
                     token={token}
+                    videoOriginal={video.url}
                     onCerrar={() => setConIA(false)}
                   />
                 )}

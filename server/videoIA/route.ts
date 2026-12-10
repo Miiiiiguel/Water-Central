@@ -8,10 +8,12 @@ import { esCuentaMaestra } from '../maestros';
 import { CREDIT_PACK, getQuota } from '../research';
 import { JSON_BODY_LIMIT, makeLimiter } from '../security';
 import { cobrarTokens, devolverTodo } from './cobro';
+import { analizarEstilo, hayAnalisis } from './estilo';
+import { cobrarConsulta, devolverConsulta } from '../research';
 import { firmar, leerFicha } from './fichas';
 import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estimar, hfConfigurado, leerReferencia, subirImagen } from './higgsfield';
 import {
-  AVATARES, IMAGEN_DE_MUESTRA, MODELO_RETRATO, MODELO_VIDEO, aTokens, duracionDe, entradaRetrato, entradaVideo, promptRetrato, promptVideo, tokensAvatar,
+  AVATARES, ESCENARIOS, IMAGEN_DE_MUESTRA, MODELO_RETRATO, type FondoResuelto, MODELO_VIDEO, aTokens, duracionDe, entradaRetrato, entradaVideo, promptRetrato, promptVideo, tokensAvatar,
 } from './plan';
 
 // Video con IA a partir de un guion: el cliente elige un avatar listo o
@@ -64,7 +66,14 @@ interface FichaTrabajo extends Record<string, unknown> {
   req: string;
   billed: string[];
   /** Lo necesario para lanzar el video cuando el retrato termine. */
-  sig?: { prompt: string; producto: string | null; duracion: number; resolucion: '480p' | '720p' | '1080p' };
+  sig?: { prompt: string; producto: string | null; lugar?: string | null; duracion: number; resolucion: '480p' | '720p' | '1080p' };
+}
+
+/** El estilo sacado de la captura de un video: sólo lo puede usar quien lo pidió. */
+interface FichaEstilo extends Record<string, unknown> {
+  t: 'estilo';
+  u: string;
+  d: string;
 }
 
 const devueltos = new Set<string>();
@@ -104,6 +113,8 @@ videoIARouter.get('/video-ia/opciones', lim, requireUser(), (_req, res) => {
   res.json({
     disponible: hfConfigurado(),
     avatares: AVATARES.map(({ id, nombre, emoji, descripcion }) => ({ id, nombre, emoji, descripcion })),
+    escenarios: ESCENARIOS.map(({ id, es, en, emoji }) => ({ id, es, en, emoji })),
+    analisisEstilo: hayAnalisis(),
     tokensAvatar: tokensAvatar(),
   });
 });
@@ -127,6 +138,50 @@ videoIARouter.post(
       res.json({ url: await subirImagen(req.body, tipo) });
     } catch (err) {
       fallo(res, err, esCuentaMaestra(res.locals.auth?.user), 'No se pudo subir la foto.');
+    }
+  },
+);
+
+// ---------------------------------------------------------------------------
+// Replicar el estilo de un video: se analiza una captura y se guarda la
+// descripción en una ficha firmada. Cuesta una consulta (la gratis del día
+// o un token), como un guion; si falla, se devuelve.
+// ---------------------------------------------------------------------------
+
+videoIARouter.post(
+  '/video-ia/estilo',
+  lim,
+  requireUser(),
+  express.raw({ type: [...TIPOS_IMAGEN], limit: '12mb' }),
+  async (req, res) => {
+    const auth = res.locals.auth!;
+    if (!hayAnalisis()) return res.status(503).json({ error: 'sin_analisis', message: 'El análisis de videos todavía no está disponible.' });
+    const tipo = String(req.headers['content-type'] ?? '').split(';')[0].trim() as 'image/jpeg' | 'image/png' | 'image/webp';
+    if (!(TIPOS_IMAGEN as readonly string[]).includes(tipo) || !Buffer.isBuffer(req.body) || req.body.length < 1000) {
+      return res.status(400).json({ error: 'imagen_invalida', message: 'Sube una captura JPG, PNG o WEBP de hasta 12 MB.' });
+    }
+    const maestra = esCuentaMaestra(auth.user);
+    const cobro = await cobrarConsulta(auth.user.id, 'estilo', 'estilo de video', { maestra });
+    if (!cobro.ok) {
+      if (cobro.motivo === 'sin_saldo') {
+        return res.status(402).json({
+          error: 'quota_exhausted',
+          quota: await getQuota(auth.user.id, maestra),
+          creditPack: CREDIT_PACK,
+          message: 'Se te acabaron las consultas gratis de hoy. Analizar el video usa una consulta (un token).',
+        });
+      }
+      return res.status(cobro.motivo === 'sin_base' ? 503 : 500).json({ error: 'quota_check_failed' });
+    }
+    try {
+      const e = await analizarEstilo(req.body, tipo);
+      const ficha = firmar({ t: 'estilo', u: auth.user.id, d: e.prompt } satisfies FichaEstilo);
+      res.json({ ficha, resumen: e.resumen, detalle: { escenario: e.escenario, iluminacion: e.iluminacion, encuadre: e.encuadre, camara: e.camara, colores: e.colores, ambiente: e.ambiente }, quota: await getQuota(auth.user.id, maestra) });
+    } catch (err) {
+      await devolverConsulta(auth.user.id, cobro.billed);
+      console.error('[video ia] estilo:', (err as Error).message);
+      const detalle = maestra ? ` Detalle para el equipo: ${(err as Error).message.slice(0, 200)}` : '';
+      res.status(502).json({ error: 'estilo_fallo', message: `No se pudo analizar la captura. No te descontamos la consulta.${detalle}` });
     }
   },
 );
@@ -192,6 +247,14 @@ const pedidoSchema = z.object({
   idioma: z.enum(['es', 'en']).default('es'),
   avatar: z.discriminatedUnion('tipo', [z.object({ tipo: z.literal('listo'), id: z.string().max(40) }), z.object({ tipo: z.literal('propio'), ficha: z.string().max(4000) })]),
   fotoProducto: urlHf.nullable().default(null),
+  fondo: z
+    .discriminatedUnion('tipo', [
+      z.object({ tipo: z.literal('auto') }),
+      z.object({ tipo: z.literal('escenario'), id: z.string().max(40) }),
+      z.object({ tipo: z.literal('foto'), url: urlHf }),
+      z.object({ tipo: z.literal('replicar'), ficha: z.string().max(4000) }),
+    ])
+    .default({ tipo: 'auto' }),
   duracion: z.number().int().min(5).max(30).optional(),
   resolucion: z.enum(['480p', '720p', '1080p']).default('720p'),
 });
@@ -204,29 +267,49 @@ interface Armado {
   sig?: FichaTrabajo['sig'];
 }
 
+/** El fondo elegido, ya en texto para el modelo (o la foto del lugar). */
+function resolverFondo(p: Pedido, userId: string): FondoResuelto | { error: string } {
+  const f = p.fondo;
+  if (f.tipo === 'escenario') {
+    const e = ESCENARIOS.find((x) => x.id === f.id);
+    return e ? { texto: e.prompt, lugar: null, estilo: false } : { error: 'Ese escenario no existe.' };
+  }
+  if (f.tipo === 'foto') return { texto: null, lugar: f.url, estilo: false };
+  if (f.tipo === 'replicar') {
+    const e = leerFicha<FichaEstilo>(f.ficha);
+    if (!e || e.t !== 'estilo' || e.u !== userId) return { error: 'Vuelve a analizar la captura del video.' };
+    return { texto: e.d, lugar: null, estilo: true };
+  }
+  return { texto: null, lugar: null, estilo: false };
+}
+
 function armar(p: Pedido, userId: string): Armado | { error: string } {
   const duracion = duracionDe(p.duracion, p.guion);
   const imagenesProducto = p.fotoProducto ? [p.fotoProducto] : [];
+  const fondo = resolverFondo(p, userId);
+  if ('error' in fondo) return fondo;
+  const lugar = fondo.lugar ? [fondo.lugar] : [];
   // Siempre primero un retrato de la persona (SOUL V2) y después el video
   // con ese retrato como referencia: el modelo de video exige al menos una
-  // imagen, y así la cara es la misma de principio a fin.
+  // imagen, y así la cara es la misma de principio a fin. Si hay escenario
+  // o estilo elegido, el retrato ya sale en ese lugar y con esa luz.
   let retrato: { prompt: string; ref: string | null };
   if (p.avatar.tipo === 'listo') {
     const avatar = p.avatar;
     const a = AVATARES.find((x) => x.id === avatar.id);
     if (!a) return { error: 'Ese avatar no existe.' };
-    retrato = { prompt: promptRetrato(a.prompt), ref: null };
+    retrato = { prompt: promptRetrato(a.prompt, fondo), ref: null };
   } else {
     const f = leerFicha<FichaAvatar>(p.avatar.ficha);
     if (!f || f.t !== 'avatar' || f.u !== userId) return { error: 'Ese avatar no es tuyo.' };
-    retrato = { prompt: promptRetrato(p.guion.formato), ref: f.ref };
+    retrato = { prompt: promptRetrato(p.guion.formato, fondo), ref: f.ref };
   }
-  const prompt = promptVideo({ guion: p.guion, presentador: '', conRetrato: true, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma });
+  const prompt = promptVideo({ guion: p.guion, presentador: '', conRetrato: true, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma, fondo });
   return {
     primero: { endpoint: MODELO_RETRATO, entrada: entradaRetrato(retrato.prompt, retrato.ref) },
     // Para cotizar, el video lleva una imagen de muestra en lugar del retrato que todavía no existe.
-    video: { endpoint: MODELO_VIDEO, entrada: entradaVideo({ prompt, imagenes: [IMAGEN_DE_MUESTRA(), ...imagenesProducto], duracion, resolucion: p.resolucion }) },
-    sig: { prompt, producto: p.fotoProducto, duracion, resolucion: p.resolucion },
+    video: { endpoint: MODELO_VIDEO, entrada: entradaVideo({ prompt, imagenes: [IMAGEN_DE_MUESTRA(), ...imagenesProducto, ...lugar], duracion, resolucion: p.resolucion }) },
+    sig: { prompt, producto: p.fotoProducto, lugar: fondo.lugar, duracion, resolucion: p.resolucion },
   };
 }
 
@@ -312,7 +395,7 @@ videoIARouter.get('/video-ia/trabajo', lim, requireUser(), async (req, res) => {
         await devolverUnaVez(`trabajo:${f.req}`, auth.user.id, f.billed);
         return res.json({ estado: 'fallo', motivo: 'No salió el retrato de tu avatar. Te devolvimos los tokens.' });
       }
-      const imagenes = [retrato, ...(f.sig.producto ? [f.sig.producto] : [])];
+      const imagenes = [retrato, ...(f.sig.producto ? [f.sig.producto] : []), ...(f.sig.lugar ? [f.sig.lugar] : [])];
       const envio = await enviar(MODELO_VIDEO, entradaVideo({ prompt: f.sig.prompt, imagenes, duracion: f.sig.duracion, resolucion: f.sig.resolucion }), `video-${f.req}`);
       const ficha = firmar({ t: 'trabajo', u: f.u, etapa: 'video', req: envio.request_id, billed: f.billed } satisfies FichaTrabajo);
       return res.json({ estado: 'en_proceso', etapa: 'video', ficha, retrato });

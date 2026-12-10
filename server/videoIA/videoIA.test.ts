@@ -135,3 +135,22 @@ describe('la tarifa en texto de Seedance', async () => {
     expect(usdDeDescripcion(t, '4k', 10)).toBeNull();
   });
 });
+
+describe('el fondo del video', async () => {
+  const { promptVideo, promptRetrato } = await import('./plan');
+  const guion = { gancho: 'g', formato: 'reseña', escenas: [{ segundos: '0-3', visual: 'v', voz: 'hola', texto_pantalla: '' }], llamado_a_la_accion: 'compra', duracion_segundos: 15 };
+  it('la foto del lugar va como referencia después del retrato y el producto', () => {
+    const p = promptVideo({ guion, presentador: '', conRetrato: true, conProducto: true, producto: 'faja', idioma: 'es', fondo: { texto: null, lugar: 'https://x/l.jpg', estilo: false } });
+    expect(p).toContain('reference image 3');
+    const sinProducto = promptVideo({ guion, presentador: '', conRetrato: true, conProducto: false, producto: 'faja', idioma: 'es', fondo: { texto: null, lugar: 'https://x/l.jpg', estilo: false } });
+    expect(sinProducto).toContain('place shown in reference image 2');
+  });
+  it('el estilo replicado pide la misma luz, encuadre y cámara', () => {
+    const p = promptVideo({ guion, presentador: '', conRetrato: true, conProducto: false, producto: 'faja', idioma: 'es', fondo: { texto: 'bathroom, ring light, close-up selfie', lugar: null, estilo: true } });
+    expect(p).toMatch(/Visual style to match .*ring light/);
+  });
+  it('el retrato ya sale en el escenario elegido', () => {
+    expect(promptRetrato('a woman', { texto: 'a bright kitchen', lugar: null, estilo: false })).toContain('a bright kitchen');
+    expect(promptRetrato('a woman')).toContain('casual setting');
+  });
+});

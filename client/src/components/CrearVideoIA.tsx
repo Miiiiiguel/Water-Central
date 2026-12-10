@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { Camera, Check, Download, ImagePlus, Loader2, RefreshCw, Sparkles, UserRound, Users, Video, X } from 'lucide-react';
+import { Camera, Check, Copy, Download, ExternalLink, ImagePlus, Loader2, MapPin, RefreshCw, Sparkles, UserRound, Users, Video, Wand2, X } from 'lucide-react';
+import { openExternal } from '@/lib/native';
 import {
-  cotizar, crearAvatar, descargarVideo, estadoAvatar, generar, guardarAvatares, guardarVideos, misAvatares, misVideos, opciones, subirFoto, trabajo,
-  type AvatarPropio, type GuionParaVideo, type Opciones, type PedidoVideo, type VideoIA,
+  analizarEstilo, cotizar, crearAvatar, descargarVideo, estadoAvatar, generar, guardarAvatares, guardarVideos, misAvatares, misVideos, opciones, subirFoto, trabajo,
+  type AvatarPropio, type EstiloAnalizado, type FondoVideo, type GuionParaVideo, type Opciones, type PedidoVideo, type VideoIA,
 } from '@/lib/videoIA';
 
 // Paso a paso para convertir un guion en un video con IA:
 //   1. Avatar: uno listo, o el propio entrenado con fotos de la persona.
 //   2. Producto: la foto del producto (para que salga tal cual).
-//   3. Ajustes: duración y calidad.
+//   3. Fondo y ajustes: el fondo (automático, un escenario, una foto del
+//      lugar del cliente o el estilo de un video viral) y duración/calidad.
 //   4. Costo en tokens → generar → seguir el avance → ver y descargar.
 
 type Paso = 1 | 2 | 3 | 4;
 
 function Pasos({ paso, es }: { paso: Paso | 5; es: boolean }) {
-  const nombres = es ? ['Avatar', 'Producto', 'Ajustes', 'Video'] : ['Avatar', 'Product', 'Settings', 'Video'];
+  const nombres = es ? ['Avatar', 'Producto', 'Fondo y ajustes', 'Video'] : ['Avatar', 'Product', 'Background', 'Video'];
   return (
     <ol className="mb-4 flex items-center gap-1.5">
       {nombres.map((n, i) => {
@@ -59,10 +61,14 @@ function SubirFotos({ multiple, onArchivos, es, children }: { multiple: boolean;
   );
 }
 
+type ModoFondo = FondoVideo['tipo'];
+
 export default function CrearVideoIA({
-  guion, producto, idioma, es, token, onCerrar,
+  guion, producto, idioma, es, token, onCerrar, videoOriginal = null,
 }: {
   guion: GuionParaVideo; producto: string; idioma: 'es' | 'en'; es: boolean; token: string | null; onCerrar: () => void;
+  /** El video viral del que salió el guion, para tomarle la captura si se quiere replicar su estilo. */
+  videoOriginal?: string | null;
 }) {
   const [ops, setOps] = useState<Opciones | null>(null);
   const [paso, setPaso] = useState<Paso | 5>(1);
@@ -72,6 +78,10 @@ export default function CrearVideoIA({
   const [nombreNuevo, setNombreNuevo] = useState('');
   const [fotosNuevo, setFotosNuevo] = useState<File[]>([]);
   const [fotoProducto, setFotoProducto] = useState<{ url: string; vista: string } | null>(null);
+  const [modoFondo, setModoFondo] = useState<ModoFondo>('auto');
+  const [escenario, setEscenario] = useState<string | null>(null);
+  const [fotoLugar, setFotoLugar] = useState<{ url: string; vista: string } | null>(null);
+  const [estilo, setEstilo] = useState<(EstiloAnalizado & { vista: string }) | null>(null);
   const [duracion, setDuracion] = useState(() => Math.min(30, Math.max(5, Math.round(guion.duracion_segundos || 15))));
   const [resolucion, setResolucion] = useState<'720p' | '1080p'>('720p');
   const [precio, setPrecio] = useState<number | null>(null);
@@ -125,8 +135,36 @@ export default function CrearVideoIA({
     return () => clearInterval(id);
   }, [video, token]);
 
+  const fondo = (): FondoVideo =>
+    modoFondo === 'escenario' && escenario
+      ? { tipo: 'escenario', id: escenario }
+      : modoFondo === 'foto' && fotoLugar
+        ? { tipo: 'foto', url: fotoLugar.url }
+        : modoFondo === 'replicar' && estilo
+          ? { tipo: 'replicar', ficha: estilo.ficha }
+          : { tipo: 'auto' };
+  const fondoListo = modoFondo === 'auto' || fondo().tipo !== 'auto';
+
   const pedido = (): PedidoVideo | null =>
-    avatar ? { guion, producto, idioma, avatar, fotoProducto: fotoProducto?.url ?? null, duracion, resolucion } : null;
+    avatar ? { guion, producto, idioma, avatar, fotoProducto: fotoProducto?.url ?? null, fondo: fondo(), duracion, resolucion } : null;
+
+  const subirLugar = async (f: File) => {
+    setError(null);
+    setOcupado(es ? 'Subiendo la foto del lugar…' : 'Uploading the place photo…');
+    const r = await subirFoto(token, f);
+    setOcupado(null);
+    if (!r.ok) return setError(r);
+    setFotoLugar({ url: r.data.url, vista: URL.createObjectURL(f) });
+  };
+
+  const analizar = async (f: File) => {
+    setError(null);
+    setOcupado(es ? 'Analizando el estilo del video…' : 'Analyzing the video style…');
+    const r = await analizarEstilo(token, f);
+    setOcupado(null);
+    if (!r.ok) return setError(r);
+    setEstilo({ ...r.data, vista: URL.createObjectURL(f) });
+  };
 
   const entrenar = async () => {
     if (fotosNuevo.length < 3 || nombreNuevo.trim().length < 2) return;
@@ -333,7 +371,7 @@ export default function CrearVideoIA({
             {es ? 'Atrás' : 'Back'}
           </button>
           <button type="button" disabled={Boolean(ocupado)} onClick={() => setPaso(3)} className="tap-scale inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-bold text-white disabled:opacity-50">
-            {fotoProducto ? (es ? 'Siguiente: ajustes' : 'Next: settings') : es ? 'Seguir sin foto' : 'Continue without photo'}
+            {fotoProducto ? (es ? 'Siguiente: fondo y ajustes' : 'Next: background') : es ? 'Seguir sin foto' : 'Continue without photo'}
           </button>
         </div>
       </div>
@@ -341,6 +379,128 @@ export default function CrearVideoIA({
   else if (paso === 3)
     cuerpo = (
       <div className="space-y-4">
+        <div className="rounded-2xl border border-gray-100 bg-white p-3.5">
+          <p className="text-sm font-bold text-primary">{es ? '¿Dónde se graba el video?' : 'Where is the video filmed?'}</p>
+          <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {(
+              [
+                ['auto', Sparkles, es ? 'Automático' : 'Automatic', es ? 'La IA elige' : 'AI picks'],
+                ['escenario', MapPin, es ? 'Escenario' : 'Setting', es ? 'Cocina, baño, tienda…' : 'Kitchen, store…'],
+                ['foto', Camera, es ? 'Mi lugar' : 'My place', es ? 'Con una foto tuya' : 'From your photo'],
+                ['replicar', Copy, es ? 'Igual al viral' : 'Like the viral', es ? 'Fondo, luz y cámara' : 'Set, light, camera'],
+              ] as Array<[ModoFondo, typeof Sparkles, string, string]>
+            ).map(([m, Icono, t, d]) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={modoFondo === m}
+                onClick={() => setModoFondo(m)}
+                className={`tap-scale-sm rounded-2xl border-2 p-2.5 text-left ${modoFondo === m ? 'border-accent bg-orange-50' : 'border-gray-100 bg-white'}`}
+              >
+                <Icono size={16} className="text-accent" />
+                <span className="mt-1 block text-xs font-black text-primary">{t}</span>
+                <span className="block text-[10.5px] leading-snug text-muted-foreground">{d}</span>
+              </button>
+            ))}
+          </div>
+
+          {modoFondo === 'auto' && (
+            <p className="mt-2.5 text-xs text-muted-foreground">
+              {es ? 'Con un avatar listo se usa su escenario (Sofía en su cocina, Valentina en el gimnasio…); con tu avatar, un ambiente casero con luz natural.' : 'Uses the avatar’s own setting.'}
+            </p>
+          )}
+
+          {modoFondo === 'escenario' && (
+            <div className="mt-2.5">
+              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+                {(ops?.escenarios ?? []).map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    aria-pressed={escenario === e.id}
+                    onClick={() => setEscenario(e.id)}
+                    className={`tap-scale-sm flex flex-col items-center gap-0.5 rounded-xl border-2 px-1.5 py-2 text-[11px] font-bold ${escenario === e.id ? 'border-accent bg-orange-50 text-accent' : 'border-gray-100 bg-white text-primary'}`}
+                  >
+                    <span className="text-xl">{e.emoji}</span>
+                    {es ? e.es : e.en}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">{es ? 'Usa siempre el mismo escenario y todos los videos de tu marca se verán de la misma familia.' : 'Use the same setting for a consistent brand look.'}</p>
+            </div>
+          )}
+
+          {modoFondo === 'foto' && (
+            <div className="mt-2.5 space-y-2">
+              <p className="text-xs text-muted-foreground">
+                {es ? 'Sube una foto de tu tienda, bodega, estudio o casa, horizontal o vertical, con buena luz y sin personas. El video se graba en ese lugar.' : 'Upload a photo of your store, studio or home, well lit and without people.'}
+              </p>
+              {fotoLugar ? (
+                <div className="flex items-center gap-3 rounded-xl bg-secondary/40 p-2.5">
+                  <img src={fotoLugar.vista} alt="" className="h-20 w-28 rounded-lg object-cover" />
+                  <button type="button" onClick={() => setFotoLugar(null)} className="text-sm font-bold text-accent">
+                    {es ? 'Cambiar foto' : 'Change photo'}
+                  </button>
+                </div>
+              ) : (
+                <SubirFotos multiple={false} es={es} onArchivos={(f) => void subirLugar(f[0])}>
+                  {es ? 'Elegir foto del lugar' : 'Choose place photo'}
+                </SubirFotos>
+              )}
+            </div>
+          )}
+
+          {modoFondo === 'replicar' && (
+            <div className="mt-2.5 space-y-2">
+              {ops?.analisisEstilo === false ? (
+                <p className="rounded-xl bg-secondary/60 p-3 text-xs text-primary">{es ? 'El análisis de videos todavía no está disponible.' : 'Video analysis is not available yet.'}</p>
+              ) : (
+                <>
+                  <ol className="list-decimal space-y-0.5 pl-5 text-xs text-muted-foreground">
+                    <li>
+                      {es ? 'Abre el video viral, páusalo en una toma donde se vea bien el fondo y la luz, y toma una captura de pantalla.' : 'Open the viral video, pause on a shot that shows the background and light, and take a screenshot.'}
+                      {videoOriginal && (
+                        <button type="button" onClick={() => void openExternal(videoOriginal)} className="ml-1 inline-flex items-center gap-0.5 font-bold text-accent hover:underline">
+                          {es ? 'Abrir el video' : 'Open the video'} <ExternalLink size={11} />
+                        </button>
+                      )}
+                    </li>
+                    <li>{es ? 'Súbela aquí: analizamos el escenario, la iluminación, el encuadre, la cámara y los colores (1 consulta).' : 'Upload it: we analyze setting, lighting, framing, camera and colors (1 lookup).'}</li>
+                    <li>{es ? 'Tu video se graba con ese mismo estilo, con tu avatar y tu producto. No usamos las imágenes ni la cara del otro creador.' : 'Your video is filmed in that same style, with your avatar and product. We never use the other creator’s footage or face.'}</li>
+                  </ol>
+                  {estilo ? (
+                    <div className="rounded-xl bg-secondary/40 p-2.5">
+                      <div className="flex gap-3">
+                        <img src={estilo.vista} alt="" className="h-28 w-16 flex-none rounded-lg object-cover" />
+                        <div className="min-w-0 text-xs">
+                          <p className="flex items-center gap-1 font-black text-primary">
+                            <Wand2 size={13} className="text-accent" /> {es ? 'Así se va a ver tu video' : 'How your video will look'}
+                          </p>
+                          <p className="mt-0.5 text-muted-foreground">{estilo.resumen}</p>
+                          <ul className="mt-1.5 space-y-0.5 text-[11px] text-primary">
+                            <li><b>{es ? 'Escenario' : 'Setting'}:</b> {estilo.detalle.escenario}</li>
+                            <li><b>{es ? 'Luz' : 'Light'}:</b> {estilo.detalle.iluminacion}</li>
+                            <li><b>{es ? 'Encuadre' : 'Framing'}:</b> {estilo.detalle.encuadre}</li>
+                            <li><b>{es ? 'Cámara' : 'Camera'}:</b> {estilo.detalle.camara}</li>
+                            <li><b>{es ? 'Colores' : 'Colors'}:</b> {estilo.detalle.colores}</li>
+                          </ul>
+                        </div>
+                      </div>
+                      <button type="button" onClick={() => setEstilo(null)} className="mt-2 text-xs font-bold text-accent">
+                        {es ? 'Analizar otra captura' : 'Analyze another screenshot'}
+                      </button>
+                    </div>
+                  ) : (
+                    <SubirFotos multiple={false} es={es} onArchivos={(f) => void analizar(f[0])}>
+                      {es ? 'Subir captura del video viral' : 'Upload viral video screenshot'}
+                    </SubirFotos>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
         <label className="block">
           <span className="flex items-baseline justify-between text-sm font-bold text-primary">
             {es ? 'Duración' : 'Length'} <span className="text-accent">{duracion} s</span>
@@ -362,8 +522,8 @@ export default function CrearVideoIA({
           <button type="button" onClick={() => setPaso(2)} className="tap-scale-sm rounded-full border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-primary">
             {es ? 'Atrás' : 'Back'}
           </button>
-          <button type="button" disabled={Boolean(ocupado)} onClick={() => void calcular()} className="tap-scale inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-bold text-white disabled:opacity-50">
-            {es ? 'Ver el costo' : 'See the price'}
+          <button type="button" disabled={Boolean(ocupado) || !fondoListo} onClick={() => void calcular()} className="tap-scale inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-bold text-white disabled:opacity-50">
+            {fondoListo ? (es ? 'Ver el costo' : 'See the price') : es ? 'Completa el fondo' : 'Finish the background'}
           </button>
         </div>
       </div>

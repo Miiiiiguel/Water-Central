@@ -31,6 +31,30 @@ export const AVATARES: AvatarListo[] = [
   { id: 'rosa', nombre: 'Doña Rosa', emoji: '👵🏽', descripcion: 'Abuela de 65 años, cálida y tradicional', prompt: 'a warm Latina grandmother in her sixties, gray hair in a bun, apron, traditional family kitchen' },
 ];
 
+/** Escenarios para elegir el fondo del video (todos los videos de una marca pueden ir en el mismo). */
+export const ESCENARIOS: Array<{ id: string; es: string; en: string; emoji: string; prompt: string }> = [
+  { id: 'cocina', es: 'Cocina', en: 'Kitchen', emoji: '🍳', prompt: 'a bright modern home kitchen, clean counter, warm natural window light' },
+  { id: 'bano', es: 'Baño', en: 'Bathroom', emoji: '🛁', prompt: 'a clean bright bathroom with a mirror and sink, soft diffused daylight' },
+  { id: 'tocador', es: 'Tocador', en: 'Vanity', emoji: '💄', prompt: 'a cozy vanity table with a mirror and ring-light glow, soft warm tones' },
+  { id: 'sala', es: 'Sala', en: 'Living room', emoji: '🛋️', prompt: 'a cozy modern living room with a sofa and plants, natural daylight' },
+  { id: 'habitacion', es: 'Habitación', en: 'Bedroom', emoji: '🛏️', prompt: 'a tidy bedroom with soft bedding, warm lamp and window light' },
+  { id: 'gimnasio', es: 'Gimnasio', en: 'Gym', emoji: '🏋️', prompt: 'a bright modern gym with equipment in the background, energetic light' },
+  { id: 'oficina', es: 'Oficina', en: 'Office', emoji: '💼', prompt: 'a tidy home office with a desk and shelves, soft daylight' },
+  { id: 'tienda', es: 'Tienda', en: 'Store', emoji: '🏪', prompt: 'a small boutique store with shelves of products behind, bright even light' },
+  { id: 'exterior', es: 'Exterior', en: 'Outdoors', emoji: '🌳', prompt: 'outdoors on a sunny street or park, golden-hour natural light' },
+  { id: 'estudio', es: 'Estudio liso', en: 'Plain studio', emoji: '🎬', prompt: 'a clean studio with a plain seamless backdrop, soft professional lighting' },
+];
+
+/** El fondo del video ya resuelto: texto para el modelo y, si hay, la foto del lugar. */
+export interface FondoResuelto {
+  /** Descripción en inglés del escenario o del estilo a replicar. */
+  texto: string | null;
+  /** Foto del lugar del cliente (referencia de imagen para el video). */
+  lugar: string | null;
+  /** true si es el estilo copiado de un video: luz, encuadre y cámara además del fondo. */
+  estilo: boolean;
+}
+
 export interface EscenaGuion {
   segundos: string;
   visual: string;
@@ -56,10 +80,21 @@ export function promptVideo(opts: {
   conProducto: boolean;
   producto: string;
   idioma: 'es' | 'en';
+  fondo?: FondoResuelto | null;
 }): string {
   const { guion: g } = opts;
   const quien = opts.conRetrato ? 'the person shown in reference image 1' : opts.presentador;
-  const prod = opts.conProducto ? `the product shown in reference image ${opts.conRetrato ? 2 : 1} (${limpia(opts.producto, 160)})` : limpia(opts.producto, 200);
+  const indiceProducto = opts.conRetrato ? 2 : 1;
+  const prod = opts.conProducto ? `the product shown in reference image ${indiceProducto} (${limpia(opts.producto, 160)})` : limpia(opts.producto, 200);
+  const indiceLugar = (opts.conRetrato ? 1 : 0) + (opts.conProducto ? 1 : 0) + 1;
+  const f = opts.fondo;
+  const lineaFondo = f?.lugar
+    ? `Location: film it in the place shown in reference image ${indiceLugar}; keep that same space, furniture, colors and light as the background.${f.texto ? ` ${limpia(f.texto, 300)}` : ''}`
+    : f?.texto
+      ? f.estilo
+        ? `Visual style to match (setting, lighting, framing, camera and colors): ${limpia(f.texto, 600)}.`
+        : `Setting: ${limpia(f.texto, 300)}. Keep the same background in every scene.`
+      : null;
   const lengua = opts.idioma === 'en' ? 'American English' : 'neutral Latin American Spanish';
   const escenas = g.escenas
     .slice(0, 8)
@@ -69,6 +104,7 @@ export function promptVideo(opts: {
     `Vertical 9:16 UGC-style TikTok Shop video, shot handheld on a smartphone, natural light, authentic and unpolished.`,
     `Presenter: ${quien}, talking directly to the camera with natural lip sync.`,
     `Product: ${prod}. Keep the product's shape, colors and label faithful to the reference.`,
+    ...(lineaFondo ? [lineaFondo] : []),
     `Format: ${limpia(g.formato, 120)}. Opening hook in the first 3 seconds.`,
     escenas,
     `Final line said by the presenter: "${limpia(g.llamado_a_la_accion, 200)}"`,
@@ -76,8 +112,10 @@ export function promptVideo(opts: {
   ].join('\n').slice(0, 3800);
 }
 
-export function promptRetrato(descripcion: string): string {
-  return `Smartphone selfie-style portrait of the person, looking at the camera, natural daylight, casual setting, waist up, 9:16. ${limpia(descripcion, 300)}`;
+/** El retrato que abre el video: si hay escenario o estilo elegido, ya va en ese lugar y con esa luz. */
+export function promptRetrato(descripcion: string, fondo?: FondoResuelto | null): string {
+  const lugar = fondo?.texto && !fondo.lugar ? limpia(fondo.texto, 400) : 'natural daylight, casual setting';
+  return `Smartphone selfie-style portrait of the person, looking at the camera, waist up, 9:16. ${limpia(descripcion, 300)}. Background and light (this overrides any other setting): ${lugar}.`;
 }
 
 /** Duración del video: la del guion, entre 5 y 30 s (el máximo del modelo). */
