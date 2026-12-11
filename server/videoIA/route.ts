@@ -11,9 +11,10 @@ import { cobrarTokens, devolverTodo } from './cobro';
 import { analizarEstilo, hayAnalisis } from './estilo';
 import { cobrarConsulta, devolverConsulta } from '../research';
 import { firmar, leerFicha } from './fichas';
-import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estimar, hfConfigurado, leerReferencia, subirImagen } from './higgsfield';
+import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estimar, hfConfigurado, leerReferencia, subirAudio, subirImagen } from './higgsfield';
+import { ErrorVoz, TIPOS_AUDIO, clonarVoz, hablar, hayVoz, textoDelGuion } from './voz';
 import {
-  AVATARES, ESCENARIOS, IMAGEN_DE_MUESTRA, MODELO_RETRATO, type FondoResuelto, MODELO_VIDEO, aTokens, duracionDe, entradaRetrato, entradaVideo, promptRetrato, promptVideo, tokensAvatar,
+  AVATARES, ESCENARIOS, IMAGEN_DE_MUESTRA, MODELO_RETRATO, duracionConVoz, tokensVoz, type FondoResuelto, MODELO_VIDEO, aTokens, duracionDe, entradaRetrato, entradaVideo, promptRetrato, promptVideo, tokensAvatar,
 } from './plan';
 
 // Video con IA a partir de un guion: el cliente elige un avatar listo o
@@ -66,7 +67,18 @@ interface FichaTrabajo extends Record<string, unknown> {
   req: string;
   billed: string[];
   /** Lo necesario para lanzar el video cuando el retrato termine. */
-  sig?: { prompt: string; producto: string | null; lugar?: string | null; duracion: number; resolucion: '480p' | '720p' | '1080p' };
+  sig?: { prompt: string; producto: string | null; lugar?: string | null; audio?: string | null; duracion: number; resolucion: '480p' | '720p' | '1080p' };
+  /** El audio con la voz propia, para descargarlo aparte. */
+  audio?: string | null;
+}
+
+/** Una voz clonada (ElevenLabs): sólo la puede usar quien la creó. */
+interface FichaVoz extends Record<string, unknown> {
+  t: 'voz';
+  u: string;
+  id: string;
+  nombre: string;
+  billed: string[];
 }
 
 /** El estilo sacado de la captura de un video: sólo lo puede usar quien lo pidió. */
@@ -114,6 +126,8 @@ videoIARouter.get('/video-ia/opciones', lim, requireUser(), (_req, res) => {
     disponible: hfConfigurado(),
     avatares: AVATARES.map(({ id, nombre, emoji, descripcion }) => ({ id, nombre, emoji, descripcion })),
     escenarios: ESCENARIOS.map(({ id, es, en, emoji }) => ({ id, es, en, emoji })),
+    voz: hayVoz(),
+    tokensVoz: tokensVoz(),
     analisisEstilo: hayAnalisis(),
     tokensAvatar: tokensAvatar(),
   });
@@ -187,6 +201,51 @@ videoIARouter.post(
 );
 
 // ---------------------------------------------------------------------------
+// Mi voz: clonar la voz de la persona con una muestra de 1 a 2 minutos.
+// Exige confirmar que la voz es suya (o que tiene permiso de su dueño).
+// ---------------------------------------------------------------------------
+
+videoIARouter.post(
+  '/video-ia/voz',
+  limSubida,
+  requireUser(),
+  express.raw({ type: [...TIPOS_AUDIO], limit: '15mb' }),
+  async (req, res) => {
+    const auth = res.locals.auth!;
+    if (!hayVoz()) return res.status(503).json({ error: 'sin_voz', message: 'La voz propia todavía no está disponible.' });
+    const tipo = String(req.headers['content-type'] ?? '').split(';')[0].trim();
+    const nombre = String(req.query.nombre ?? '').trim().slice(0, 60);
+    if (req.query.consentimiento !== '1') return res.status(400).json({ error: 'sin_consentimiento', message: 'Confirma que la voz es tuya o que tienes permiso de su dueño.' });
+    if (nombre.length < 2) return res.status(400).json({ error: 'nombre_invalido', message: 'Ponle un nombre a tu voz.' });
+    if (!(TIPOS_AUDIO as readonly string[]).includes(tipo) || !Buffer.isBuffer(req.body) || req.body.length < 20_000) {
+      return res.status(400).json({ error: 'audio_invalido', message: 'Sube un audio (MP3, M4A, WAV o WEBM) de al menos 30 segundos y hasta 15 MB.' });
+    }
+    const maestra = esCuentaMaestra(auth.user);
+    const n = tokensVoz();
+    const cobro = await cobrarTokens(auth.user.id, n, `voz ia: ${nombre}`, maestra);
+    if (!cobro.ok) {
+      if (cobro.motivo === 'sin_saldo') return sinTokens(res, auth.user.id, maestra, n);
+      return res.status(500).json({ error: 'quota_check_failed' });
+    }
+    try {
+      const id = await clonarVoz(nombre, req.body, tipo);
+      const ficha = firmar({ t: 'voz', u: auth.user.id, id, nombre, billed: cobro.billed } satisfies FichaVoz);
+      res.json({ ficha, nombre, tokens: n, quota: await getQuota(auth.user.id, maestra) });
+    } catch (err) {
+      await devolverTodo(auth.user.id, cobro.billed);
+      console.error('[video ia] voz:', (err as Error).message);
+      const e = err as ErrorVoz;
+      const lleno = e.status === 400 && /voice_limit|limit/i.test(e.message);
+      const detalle = maestra ? ` Detalle para el equipo: ${e.message.slice(0, 200)}` : '';
+      res.status(502).json({
+        error: 'voz_fallo',
+        message: `${lleno ? 'Llegamos al máximo de voces guardadas en este momento.' : 'No se pudo crear tu voz.'} No te descontamos tokens.${detalle}`,
+      });
+    }
+  },
+);
+
+// ---------------------------------------------------------------------------
 // Avatar propio (Soul ID)
 // ---------------------------------------------------------------------------
 
@@ -255,6 +314,8 @@ const pedidoSchema = z.object({
       z.object({ tipo: z.literal('replicar'), ficha: z.string().max(4000) }),
     ])
     .default({ tipo: 'auto' }),
+  /** Ficha de la voz propia; null = la voz que pone la IA. */
+  voz: z.string().max(4000).nullable().default(null),
   duracion: z.number().int().min(5).max(30).optional(),
   resolucion: z.enum(['480p', '720p', '1080p']).default('720p'),
 });
@@ -283,8 +344,9 @@ function resolverFondo(p: Pedido, userId: string): FondoResuelto | { error: stri
   return { texto: null, lugar: null, estilo: false };
 }
 
-function armar(p: Pedido, userId: string): Armado | { error: string } {
-  const duracion = duracionDe(p.duracion, p.guion);
+function armar(p: Pedido, userId: string, voz: { url: string; segundos: number } | null = null): Armado | { error: string } {
+  const duracion = voz ? duracionConVoz(voz.segundos) : duracionDe(p.duracion, p.guion);
+  const audios = voz ? [voz.url] : [];
   const imagenesProducto = p.fotoProducto ? [p.fotoProducto] : [];
   const fondo = resolverFondo(p, userId);
   if ('error' in fondo) return fondo;
@@ -304,13 +366,37 @@ function armar(p: Pedido, userId: string): Armado | { error: string } {
     if (!f || f.t !== 'avatar' || f.u !== userId) return { error: 'Ese avatar no es tuyo.' };
     retrato = { prompt: promptRetrato(p.guion.formato, fondo), ref: f.ref };
   }
-  const prompt = promptVideo({ guion: p.guion, presentador: '', conRetrato: true, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma, fondo });
+  const prompt = promptVideo({ guion: p.guion, presentador: '', conRetrato: true, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma, fondo, conVoz: Boolean(voz) });
   return {
     primero: { endpoint: MODELO_RETRATO, entrada: entradaRetrato(retrato.prompt, retrato.ref) },
     // Para cotizar, el video lleva una imagen de muestra en lugar del retrato que todavía no existe.
-    video: { endpoint: MODELO_VIDEO, entrada: entradaVideo({ prompt, imagenes: [IMAGEN_DE_MUESTRA(), ...imagenesProducto, ...lugar], duracion, resolucion: p.resolucion }) },
-    sig: { prompt, producto: p.fotoProducto, lugar: fondo.lugar, duracion, resolucion: p.resolucion },
+    video: { endpoint: MODELO_VIDEO, entrada: entradaVideo({ prompt, imagenes: [IMAGEN_DE_MUESTRA(), ...imagenesProducto, ...lugar], duracion, resolucion: p.resolucion, audios }) },
+    sig: { prompt, producto: p.fotoProducto, lugar: fondo.lugar, audio: voz?.url ?? null, duracion, resolucion: p.resolucion },
   };
+}
+
+// El guion leído con la voz propia se guarda 30 minutos: cotizar y generar
+// usan el mismo audio (y ElevenLabs no lo cobra dos veces).
+const audios = new Map<string, { url: string; segundos: number; hasta: number }>();
+
+/** Arma el pedido; con voz propia, primero lee el guion con esa voz y sube el audio. */
+async function preparar(p: Pedido, userId: string): Promise<Armado | { error: string }> {
+  if (!p.voz) return armar(p, userId);
+  const v = leerFicha<FichaVoz>(p.voz);
+  if (!v || v.t !== 'voz' || v.u !== userId) return { error: 'Esa voz no es tuya.' };
+  if (!hayVoz()) return { error: 'La voz propia no está disponible en este momento.' };
+  const texto = textoDelGuion(p.guion);
+  if (texto.length < 5) return { error: 'El guion no tiene frases para decir.' };
+  const clave = `${v.id}|${p.idioma}|${texto}`;
+  let a = audios.get(clave);
+  if (!a || a.hasta < Date.now()) {
+    const { wav, segundos } = await hablar(v.id, texto, p.idioma);
+    if (segundos > 30) return { error: `Con tu voz el guion dura ${Math.round(segundos)} s y el máximo son 30 s. Pide un guion más corto.` };
+    a = { url: await subirAudio(wav), segundos, hasta: Date.now() + 30 * 60_000 };
+    if (audios.size > 200) audios.delete(audios.keys().next().value as string);
+    audios.set(clave, a);
+  }
+  return armar(p, userId, a);
 }
 
 async function cotizar(a: Armado): Promise<number> {
@@ -324,12 +410,12 @@ videoIARouter.post('/video-ia/cotizar', lim, requireUser(), express.json({ limit
   const p = pedidoSchema.safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: 'datos_invalidos' });
   if (!hfConfigurado()) return sinConfigurar(res);
-  const a = armar(p.data, auth.user.id);
-  if ('error' in a) return res.status(400).json({ error: 'datos_invalidos', message: a.error });
   try {
+    const a = await preparar(p.data, auth.user.id);
+    if ('error' in a) return res.status(400).json({ error: 'datos_invalidos', message: a.error });
     const usd = await cotizar(a);
     const maestra = esCuentaMaestra(auth.user);
-    res.json({ tokens: aTokens(usd), duracion: duracionDe(p.data.duracion, p.data.guion), ...(maestra ? { usd } : {}) });
+    res.json({ tokens: aTokens(usd), duracion: Number(a.video.entrada.duration), ...(maestra ? { usd } : {}) });
   } catch (err) {
     fallo(res, err, esCuentaMaestra(auth.user), 'No se pudo calcular el costo.');
   }
@@ -340,11 +426,13 @@ videoIARouter.post('/video-ia/generar', lim, requireUser(), express.json({ limit
   const p = pedidoSchema.extend({ tokens: z.number().int().min(1).max(500) }).safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: 'datos_invalidos' });
   if (!hfConfigurado()) return sinConfigurar(res);
-  const a = armar(p.data, auth.user.id);
-  if ('error' in a) return res.status(400).json({ error: 'datos_invalidos', message: a.error });
   const maestra = esCuentaMaestra(auth.user);
+  let a: Armado;
   let n: number;
   try {
+    const armado = await preparar(p.data, auth.user.id);
+    if ('error' in armado) return res.status(400).json({ error: 'datos_invalidos', message: armado.error });
+    a = armado;
     n = aTokens(await cotizar(a));
   } catch (err) {
     return fallo(res, err, maestra, 'No se pudo calcular el costo.');
@@ -396,8 +484,9 @@ videoIARouter.get('/video-ia/trabajo', lim, requireUser(), async (req, res) => {
         return res.json({ estado: 'fallo', motivo: 'No salió el retrato de tu avatar. Te devolvimos los tokens.' });
       }
       const imagenes = [retrato, ...(f.sig.producto ? [f.sig.producto] : []), ...(f.sig.lugar ? [f.sig.lugar] : [])];
-      const envio = await enviar(MODELO_VIDEO, entradaVideo({ prompt: f.sig.prompt, imagenes, duracion: f.sig.duracion, resolucion: f.sig.resolucion }), `video-${f.req}`);
-      const ficha = firmar({ t: 'trabajo', u: f.u, etapa: 'video', req: envio.request_id, billed: f.billed } satisfies FichaTrabajo);
+      const audiosVideo = f.sig.audio ? [f.sig.audio] : [];
+      const envio = await enviar(MODELO_VIDEO, entradaVideo({ prompt: f.sig.prompt, imagenes, duracion: f.sig.duracion, resolucion: f.sig.resolucion, audios: audiosVideo }), `video-${f.req}`);
+      const ficha = firmar({ t: 'trabajo', u: f.u, etapa: 'video', req: envio.request_id, billed: f.billed, audio: f.sig.audio ?? null } satisfies FichaTrabajo);
       return res.json({ estado: 'en_proceso', etapa: 'video', ficha, retrato });
     }
     const url = e.video?.url;
@@ -405,7 +494,7 @@ videoIARouter.get('/video-ia/trabajo', lim, requireUser(), async (req, res) => {
       await devolverUnaVez(`trabajo:${f.req}`, auth.user.id, f.billed);
       return res.json({ estado: 'fallo', motivo: 'El video terminó sin archivo. Te devolvimos los tokens.' });
     }
-    res.json({ estado: 'listo', url, vence: e.expires_at ?? null });
+    res.json({ estado: 'listo', url, vence: e.expires_at ?? null, audio: f.audio ?? null });
   } catch (err) {
     fallo(res, err, esCuentaMaestra(auth.user), 'No se pudo revisar el video.');
   }

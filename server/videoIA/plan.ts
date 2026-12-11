@@ -81,6 +81,8 @@ export function promptVideo(opts: {
   producto: string;
   idioma: 'es' | 'en';
   fondo?: FondoResuelto | null;
+  /** Hay audio de referencia con la voz propia de la persona. */
+  conVoz?: boolean;
 }): string {
   const { guion: g } = opts;
   const quien = opts.conRetrato ? 'the person shown in reference image 1' : opts.presentador;
@@ -108,7 +110,9 @@ export function promptVideo(opts: {
     `Format: ${limpia(g.formato, 120)}. Opening hook in the first 3 seconds.`,
     escenas,
     `Final line said by the presenter: "${limpia(g.llamado_a_la_accion, 200)}"`,
-    `All speech in ${lengua}, clear voice, no background music over the voice, no captions or subtitles.`,
+    opts.conVoz
+      ? `The presenter's voice is the provided reference audio (their own voice): they say exactly those words, in that order, with precise lip sync. Do not add other speech. No background music over the voice, no captions or subtitles.`
+      : `All speech in ${lengua}, clear voice, no background music over the voice, no captions or subtitles.`,
   ].join('\n').slice(0, 3800);
 }
 
@@ -122,7 +126,7 @@ export function promptRetrato(descripcion: string, fondo?: FondoResuelto | null)
 export const duracionDe = (pedida: number | undefined, guion: GuionVideo) =>
   Math.round(Math.min(30, Math.max(5, pedida ?? guion.duracion_segundos ?? 15)));
 
-export function entradaVideo(opts: { prompt: string; imagenes: string[]; duracion: number; resolucion: '480p' | '720p' | '1080p' }) {
+export function entradaVideo(opts: { prompt: string; imagenes: string[]; duracion: number; resolucion: '480p' | '720p' | '1080p'; audios?: string[] }) {
   return {
     prompt: opts.prompt,
     duration: opts.duracion,
@@ -130,8 +134,15 @@ export function entradaVideo(opts: { prompt: string; imagenes: string[]; duracio
     resolution: opts.resolucion,
     generate_audio: true,
     ...(opts.imagenes.length ? { image_urls: opts.imagenes } : {}),
+    ...(opts.audios?.length ? { audio_urls: opts.audios } : {}),
   };
 }
+
+/** Con voz propia, el video dura lo que dura el audio (más un respiro), entre 4 y 30 s. */
+export const duracionConVoz = (segundos: number) => Math.min(30, Math.max(4, Math.ceil(segundos + 0.5)));
+
+/** Clonar una voz: precio fijo en tokens. */
+export const tokensVoz = (env: NodeJS.ProcessEnv = process.env) => (Number(env.VOZ_IA_TOKENS) > 0 ? Math.round(Number(env.VOZ_IA_TOKENS)) : 3);
 
 /** El retrato que hace de referencia del video: con el personaje propio (Soul ID) o, sin él, el avatar listo descrito en texto. */
 export function entradaRetrato(prompt: string, referencia?: string | null) {

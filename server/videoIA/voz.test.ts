@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { clonarVoz, hablar, pcmAWav, segundosDe, textoDelGuion } from './voz';
+import { duracionConVoz, entradaVideo, promptVideo } from './plan';
+
+describe('mi voz', () => {
+  afterEach(() => {
+    delete process.env.ELEVENLABS_API_KEY;
+  });
+
+  it('le pone la cabecera WAV al PCM y calcula la duración', () => {
+    const pcm = Buffer.alloc(24_000 * 2 * 3); // 3 s
+    const wav = pcmAWav(pcm);
+    expect(wav.subarray(0, 4).toString()).toBe('RIFF');
+    expect(wav.subarray(8, 12).toString()).toBe('WAVE');
+    expect(wav.readUInt32LE(24)).toBe(24_000);
+    expect(wav.readUInt32LE(40)).toBe(pcm.length);
+    expect(segundosDe(pcm)).toBe(3);
+  });
+
+  it('lee las frases del guion y el cierre, sin marcadores', () => {
+    const t = textoDelGuion({ escenas: [{ voz: 'Mira esto.' }, { voz: 'Cuesta [precio].' }], llamado_a_la_accion: 'Toca el carrito.' });
+    expect(t).toBe('Mira esto. Cuesta . Toca el carrito.');
+  });
+
+  it('clona la voz con la llave sólo del servidor', async () => {
+    process.env.ELEVENLABS_API_KEY = 'k';
+    let enviado: RequestInit | undefined;
+    const f = (async (_u: string, init: RequestInit) => {
+      enviado = init;
+      return new Response(JSON.stringify({ voice_id: 'abc123def456' }));
+    }) as unknown as typeof fetch;
+    expect(await clonarVoz('Julián', Buffer.alloc(30_000), 'audio/mpeg', f)).toBe('abc123def456');
+    expect((enviado!.headers as Record<string, string>)['xi-api-key']).toBe('k');
+    expect(enviado!.body).toBeInstanceOf(FormData);
+  });
+
+  it('el guion leído sale en WAV con su duración', async () => {
+    process.env.ELEVENLABS_API_KEY = 'k';
+    const f = (async () => new Response(new Uint8Array(24_000 * 2 * 5))) as unknown as typeof fetch;
+    const r = await hablar('abc123def456', 'Hola', 'es', f);
+    expect(r.segundos).toBe(5);
+    expect(r.wav.subarray(0, 4).toString()).toBe('RIFF');
+  });
+
+  it('con voz el video dura lo del audio y lo lleva como referencia', () => {
+    expect(duracionConVoz(12.2)).toBe(13);
+    expect(duracionConVoz(1)).toBe(4);
+    expect(duracionConVoz(40)).toBe(30);
+    expect(entradaVideo({ prompt: 'p', imagenes: ['a'], duracion: 10, resolucion: '720p', audios: ['https://x/v.wav'] })).toMatchObject({ audio_urls: ['https://x/v.wav'] });
+    const g = { gancho: 'g', formato: 'f', escenas: [{ segundos: '0-3', visual: 'v', voz: 'hola', texto_pantalla: '' }], llamado_a_la_accion: 'c', duracion_segundos: 10 };
+    expect(promptVideo({ guion: g, presentador: '', conRetrato: true, conProducto: false, producto: 'x', idioma: 'es', conVoz: true })).toContain('reference audio');
+  });
+});

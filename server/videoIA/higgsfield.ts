@@ -136,6 +136,15 @@ export const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp'] as const;
 /** Sube una imagen al almacenamiento de Higgsfield y devuelve su URL pública (temporal). */
 export async function subirImagen(datos: Buffer, contentType: string, f: Fetch = fetch): Promise<string> {
   if (!(TIPOS_IMAGEN as readonly string[]).includes(contentType)) throw new ErrorHiggsfield('Tipo de imagen no admitido');
+  return subirArchivo(datos, contentType, f);
+}
+
+/** Sube el audio de la voz (WAV, el único formato de audio que acepta). */
+export function subirAudio(wav: Buffer, f: Fetch = fetch): Promise<string> {
+  return subirArchivo(wav, 'audio/wav', f);
+}
+
+async function subirArchivo(datos: Buffer, contentType: string, f: Fetch = fetch): Promise<string> {
   const u = await hf<{ public_url: string; upload_url: string; upload_headers?: Record<string, string> }>(
     '/files/generate-upload-url',
     { method: 'POST', json: { content_type: contentType } },

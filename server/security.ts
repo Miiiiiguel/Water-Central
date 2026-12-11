@@ -56,7 +56,8 @@ export const securityHeaders = helmet({
       // blob: es la vista previa de las fotos que el cliente elige (avatar, producto) antes de subirlas.
       imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
       // blob: is how Marco Polo plays server-generated voice clips.
-      mediaSrc: ["'self'", 'blob:'],
+      // https: los videos y audios con IA se reproducen desde el almacenamiento del servicio que los genera.
+      mediaSrc: ["'self'", 'blob:', 'https:'],
       connectSrc: [
         "'self'",
         ...supabaseOrigins(),

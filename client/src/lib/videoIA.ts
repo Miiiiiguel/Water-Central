@@ -23,6 +23,15 @@ export interface Opciones {
   tokensAvatar: number;
   escenarios?: Escenario[];
   analisisEstilo?: boolean;
+  voz?: boolean;
+  tokensVoz?: number;
+}
+
+/** Una voz clonada de la persona, guardada en este navegador. */
+export interface VozPropia {
+  ficha: string;
+  nombre: string;
+  creado: string;
 }
 
 /** El fondo del video. */
@@ -57,6 +66,8 @@ export interface VideoIA {
   vence?: string | null;
   motivo?: string | null;
   tokens?: number;
+  /** El audio con la voz propia (WAV), si el video se hizo con ella. */
+  audio?: string | null;
 }
 
 export interface GuionParaVideo {
@@ -113,6 +124,13 @@ export async function analizarEstilo(token: string | null, archivo: File): Promi
   return pedir<EstiloAnalizado>('/api/video-ia/estilo', token, { method: 'POST', headers: { 'Content-Type': tipo }, body: blob });
 }
 
+/** Clona la voz de la persona con una muestra de audio (grabada o subida). */
+export async function crearVoz(token: string | null, nombre: string, audio: Blob): Promise<Respuesta<{ ficha: string; nombre: string; tokens: number }>> {
+  const tipo = (audio.type || 'audio/webm').split(';')[0];
+  const q = new URLSearchParams({ nombre, consentimiento: '1' });
+  return pedir<{ ficha: string; nombre: string; tokens: number }>(`/api/video-ia/voz?${q}`, token, { method: 'POST', headers: { 'Content-Type': tipo }, body: audio });
+}
+
 export const crearAvatar = (token: string | null, nombre: string, fotos: string[]) =>
   pedir<{ ficha: string; nombre: string; estado: string; tokens: number }>('/api/video-ia/avatar', token, json({ nombre, fotos }));
 
@@ -126,6 +144,8 @@ export interface PedidoVideo {
   avatar: { tipo: 'listo'; id: string } | { tipo: 'propio'; ficha: string };
   fotoProducto: string | null;
   fondo: FondoVideo;
+  /** Ficha de la voz propia, o null para la voz que pone la IA. */
+  voz: string | null;
   duracion: number;
   resolucion: '720p' | '1080p';
 }
@@ -136,7 +156,7 @@ export const generar = (token: string | null, p: PedidoVideo, tokens: number) =>
   pedir<{ ficha: string; etapa: 'retrato' | 'video'; tokens: number }>('/api/video-ia/generar', token, json({ ...p, tokens }));
 
 export const trabajo = (token: string | null, ficha: string) =>
-  pedir<{ estado: 'en_proceso' | 'listo' | 'fallo'; etapa?: 'retrato' | 'video'; ficha?: string; url?: string; vence?: string | null; motivo?: string; retrato?: string }>(
+  pedir<{ estado: 'en_proceso' | 'listo' | 'fallo'; etapa?: 'retrato' | 'video'; ficha?: string; url?: string; vence?: string | null; motivo?: string; retrato?: string; audio?: string | null }>(
     `/api/video-ia/trabajo?ficha=${encodeURIComponent(ficha)}`,
     token,
   );
@@ -178,6 +198,8 @@ function escribir<T>(clave: string, lista: T[]) {
 
 export const misAvatares = () => leer<AvatarPropio>('videoia.avatares');
 export const guardarAvatares = (l: AvatarPropio[]) => escribir('videoia.avatares', l);
+export const misVoces = () => leer<VozPropia>('videoia.voces');
+export const guardarVoces = (l: VozPropia[]) => escribir('videoia.voces', l);
 export const misVideos = () => leer<VideoIA>('videoia.videos');
 export const guardarVideos = (l: VideoIA[]) => escribir('videoia.videos', l);
 

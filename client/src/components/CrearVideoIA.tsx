@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { Camera, Check, Copy, Download, ExternalLink, ImagePlus, Loader2, MapPin, RefreshCw, Sparkles, UserRound, Users, Video, Wand2, X } from 'lucide-react';
+import { Camera, Check, Copy, Download, ExternalLink, ImagePlus, Loader2, MapPin, Mic, RefreshCw, Sparkles, Square, Upload, UserRound, Users, Video, Wand2, X } from 'lucide-react';
 import { openExternal } from '@/lib/native';
 import {
-  analizarEstilo, cotizar, crearAvatar, descargarVideo, estadoAvatar, generar, guardarAvatares, guardarVideos, misAvatares, misVideos, opciones, subirFoto, trabajo,
-  type AvatarPropio, type EstiloAnalizado, type FondoVideo, type GuionParaVideo, type Opciones, type PedidoVideo, type VideoIA,
+  analizarEstilo, cotizar, crearAvatar, crearVoz, guardarVoces, misVoces, descargarVideo, estadoAvatar, generar, guardarAvatares, guardarVideos, misAvatares, misVideos, opciones, subirFoto, trabajo,
+  type AvatarPropio, type VozPropia, type EstiloAnalizado, type FondoVideo, type GuionParaVideo, type Opciones, type PedidoVideo, type VideoIA,
 } from '@/lib/videoIA';
 
 // Paso a paso para convertir un guion en un video con IA:
@@ -61,6 +61,141 @@ function SubirFotos({ multiple, onArchivos, es, children }: { multiple: boolean;
   );
 }
 
+const TEXTO_PARA_LEER =
+  'Hola, soy yo y esta es mi voz. Hoy te quiero contar por qué este producto se volvió parte de mi rutina. Lo probé por primera vez hace unas semanas y, la verdad, no esperaba mucho. Pero desde el primer día noté la diferencia. Es fácil de usar, se siente de buena calidad y el precio vale la pena. Si estás buscando algo que de verdad funcione, te lo recomiendo. Toca el carrito naranja y pídelo hoy; te va a encantar. Gracias por verme, y nos vemos en el próximo video.';
+
+/** "¿Con qué voz habla?": la de la IA, o la propia (clonada con 1-2 min de audio). */
+function SeccionVoz({
+  es, token, voces, voz, onElegir, onCreada, tokensVoz, ocupado, onError,
+}: {
+  es: boolean; token: string | null; voces: VozPropia[]; voz: string | null; onElegir: (f: string | null) => void; onCreada: (v: VozPropia) => void;
+  tokensVoz: number; ocupado: boolean; onError: (e: { status: number; message: string } | null) => void;
+}) {
+  const [modo, setModo] = useState<'ia' | 'mia'>(voz ? 'mia' : 'ia');
+  const [nombre, setNombre] = useState('');
+  const [audio, setAudio] = useState<{ blob: Blob; vista: string; segundos: number | null } | null>(null);
+  const [grabando, setGrabando] = useState(false);
+  const [seg, setSeg] = useState(0);
+  const [permiso, setPermiso] = useState(false);
+  const [creando, setCreando] = useState(false);
+  const rec = useRef<MediaRecorder | null>(null);
+  const archivo = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!grabando) return;
+    const id = setInterval(() => setSeg((x) => x + 1), 1000);
+    return () => clearInterval(id);
+  }, [grabando]);
+
+  const grabar = async () => {
+    onError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const tipo = ['audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) ?? '';
+      const r = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined);
+      const partes: Blob[] = [];
+      r.ondataavailable = (e) => e.data.size && partes.push(e.data);
+      r.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(partes, { type: (r.mimeType || 'audio/webm').split(';')[0] });
+        setAudio({ blob, vista: URL.createObjectURL(blob), segundos: null });
+      };
+      rec.current = r;
+      setSeg(0);
+      setAudio(null);
+      r.start(1000);
+      setGrabando(true);
+    } catch {
+      onError({ status: 0, message: es ? 'No pudimos usar el micrófono. Revisa el permiso del navegador o sube un audio.' : 'Could not use the microphone. Check the browser permission or upload an audio.' });
+    }
+  };
+
+  const parar = () => {
+    rec.current?.stop();
+    setGrabando(false);
+  };
+
+  const crear = async () => {
+    if (!audio || !permiso || nombre.trim().length < 2) return;
+    onError(null);
+    setCreando(true);
+    const r = await crearVoz(token, nombre.trim(), audio.blob);
+    setCreando(false);
+    if (!r.ok) return onError(r);
+    onCreada({ ficha: r.data.ficha, nombre: r.data.nombre, creado: new Date().toISOString() });
+    setAudio(null);
+    setNombre('');
+    setPermiso(false);
+  };
+
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-white p-3.5">
+      <p className="text-sm font-bold text-primary">{es ? '¿Con qué voz habla?' : 'Which voice?'}</p>
+      <div className="mt-2 flex rounded-full bg-secondary/60 p-1 text-xs font-bold">
+        <button type="button" onClick={() => { setModo('ia'); onElegir(null); }} className={`flex flex-1 items-center justify-center gap-1 rounded-full px-3 py-2 ${modo === 'ia' ? 'bg-white text-primary shadow-sm' : 'text-muted-foreground'}`}>
+          <Sparkles size={13} /> {es ? 'Voz de la IA' : 'AI voice'}
+        </button>
+        <button type="button" onClick={() => setModo('mia')} className={`flex flex-1 items-center justify-center gap-1 rounded-full px-3 py-2 ${modo === 'mia' ? 'bg-white text-primary shadow-sm' : 'text-muted-foreground'}`}>
+          <Mic size={13} /> {es ? 'Mi voz' : 'My voice'}
+        </button>
+      </div>
+
+      {modo === 'mia' && (
+        <div className="mt-3 space-y-3">
+          {voces.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {voces.map((v) => (
+                <button key={v.ficha} type="button" aria-pressed={voz === v.ficha} onClick={() => onElegir(v.ficha)} className={`tap-scale-sm inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${voz === v.ficha ? 'bg-primary text-white' : 'border border-gray-200 bg-white text-primary'}`}>
+                  <Mic size={12} /> {v.nombre}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="rounded-xl bg-secondary/40 p-3">
+            <p className="text-xs font-black text-primary">{es ? 'Crear mi voz' : 'Create my voice'}</p>
+            <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-[11.5px] text-muted-foreground">
+              <li>{es ? 'Graba o sube de 1 a 2 minutos hablando natural, en un lugar silencioso, sin música.' : 'Record or upload 1-2 minutes of natural speech, in a quiet place, no music.'}</li>
+              <li>{es ? 'Si no sabes qué decir, lee el texto de abajo con calma.' : 'If unsure what to say, read the text below calmly.'}</li>
+              <li>{es ? `Crearla cuesta ${tokensVoz} tokens y tarda unos segundos. Queda guardada para todos tus videos.` : `It costs ${tokensVoz} tokens and takes seconds.`}</li>
+            </ol>
+            <p className="mt-2 rounded-lg bg-white p-2.5 text-[11.5px] italic leading-relaxed text-primary">{TEXTO_PARA_LEER}</p>
+            <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} placeholder={es ? 'Nombre de la voz (ej.: Mi voz)' : 'Voice name'} className="mt-2 w-full rounded-xl border-[1.5px] border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-primary outline-none focus:border-accent" />
+            <div className="mt-2 flex gap-2">
+              {grabando ? (
+                <button type="button" onClick={parar} className="tap-scale-sm inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-red-600 px-4 py-2.5 text-sm font-bold text-white">
+                  <Square size={13} fill="currentColor" /> {es ? `Detener · ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}` : `Stop · ${seg}s`}
+                </button>
+              ) : (
+                <button type="button" onClick={() => void grabar()} className="tap-scale-sm inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-white">
+                  <Mic size={14} /> {audio ? (es ? 'Grabar de nuevo' : 'Record again') : es ? 'Grabar' : 'Record'}
+                </button>
+              )}
+              <input ref={archivo} type="file" accept="audio/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setAudio({ blob: f, vista: URL.createObjectURL(f), segundos: null }); }} />
+              <button type="button" disabled={grabando} onClick={() => archivo.current?.click()} className="tap-scale-sm inline-flex items-center justify-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-primary disabled:opacity-50">
+                <Upload size={14} /> {es ? 'Subir audio' : 'Upload'}
+              </button>
+            </div>
+            {grabando && seg < 45 && <p className="mt-1.5 text-[11px] text-muted-foreground">{es ? 'Sigue hablando: lo ideal es más de un minuto.' : 'Keep talking: over a minute is best.'}</p>}
+            {audio && <audio src={audio.vista} controls className="mt-2 w-full" />}
+            <label className="mt-2 flex cursor-pointer items-start gap-2 text-[11.5px] text-primary">
+              <input type="checkbox" checked={permiso} onChange={(e) => setPermiso(e.target.checked)} className="mt-0.5 h-4 w-4 flex-none accent-[#FF5A36]" />
+              <span>{es ? 'Confirmo que esta voz es mía o que tengo permiso de su dueño para clonarla y usarla en videos.' : 'I confirm this is my voice or I have its owner’s permission to clone and use it.'}</span>
+            </label>
+            <button
+              type="button"
+              disabled={ocupado || creando || grabando || !audio || !permiso || nombre.trim().length < 2}
+              onClick={() => void crear()}
+              className="tap-scale mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+            >
+              {creando ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {es ? `Crear mi voz · ${tokensVoz} tokens` : `Create my voice · ${tokensVoz} tokens`}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 type ModoFondo = FondoVideo['tipo'];
 
 export default function CrearVideoIA({
@@ -82,6 +217,8 @@ export default function CrearVideoIA({
   const [escenario, setEscenario] = useState<string | null>(null);
   const [fotoLugar, setFotoLugar] = useState<{ url: string; vista: string } | null>(null);
   const [estilo, setEstilo] = useState<(EstiloAnalizado & { vista: string }) | null>(null);
+  const [voces, setVoces] = useState<VozPropia[]>(() => misVoces());
+  const [voz, setVoz] = useState<string | null>(null);
   const [duracion, setDuracion] = useState(() => Math.min(30, Math.max(5, Math.round(guion.duracion_segundos || 15))));
   const [resolucion, setResolucion] = useState<'720p' | '1080p'>('720p');
   const [precio, setPrecio] = useState<number | null>(null);
@@ -128,7 +265,7 @@ export default function CrearVideoIA({
       const r = await trabajo(token, video.ficha);
       if (!r.ok) return;
       const d = r.data;
-      const nuevo: VideoIA = { ...video, ficha: d.ficha ?? video.ficha, estado: d.estado, etapa: d.etapa ?? video.etapa, url: d.url ?? video.url, vence: d.vence ?? video.vence, motivo: d.motivo ?? null };
+      const nuevo: VideoIA = { ...video, ficha: d.ficha ?? video.ficha, estado: d.estado, etapa: d.etapa ?? video.etapa, url: d.url ?? video.url, vence: d.vence ?? video.vence, motivo: d.motivo ?? null, audio: d.audio ?? video.audio ?? null };
       setVideo(nuevo);
       guardarVideos([nuevo, ...misVideos().filter((x) => x.ficha !== video.ficha)]);
     }, 10_000);
@@ -146,7 +283,14 @@ export default function CrearVideoIA({
   const fondoListo = modoFondo === 'auto' || fondo().tipo !== 'auto';
 
   const pedido = (): PedidoVideo | null =>
-    avatar ? { guion, producto, idioma, avatar, fotoProducto: fotoProducto?.url ?? null, fondo: fondo(), duracion, resolucion } : null;
+    avatar ? { guion, producto, idioma, avatar, fotoProducto: fotoProducto?.url ?? null, fondo: fondo(), voz, duracion, resolucion } : null;
+
+  const vozCreada = (v: VozPropia) => {
+    const lista = [v, ...voces];
+    setVoces(lista);
+    guardarVoces(lista);
+    setVoz(v.ficha);
+  };
 
   const subirLugar = async (f: File) => {
     setError(null);
@@ -210,6 +354,7 @@ export default function CrearVideoIA({
     setOcupado(null);
     if (!r.ok) return setError(r);
     setPrecio(r.data.tokens);
+    if (voz && r.data.duracion) setDuracion(r.data.duracion);
     setPaso(4);
   };
 
@@ -224,7 +369,7 @@ export default function CrearVideoIA({
       if (r.status === 409) void calcular();
       return setError(r);
     }
-    const v: VideoIA = { ficha: r.data.ficha, fecha: new Date().toISOString(), producto, gancho: guion.gancho, estado: 'en_proceso', etapa: r.data.etapa, tokens: r.data.tokens };
+    const v: VideoIA = { ficha: r.data.ficha, fecha: new Date().toISOString(), producto, gancho: guion.gancho, estado: 'en_proceso', etapa: r.data.etapa, tokens: r.data.tokens, audio: null };
     setVideo(v);
     guardarVideos([v, ...misVideos()]);
     setPaso(5);
@@ -501,6 +646,15 @@ export default function CrearVideoIA({
           )}
         </div>
 
+        {ops?.voz && (
+          <SeccionVoz es={es} token={token} voces={voces} voz={voz} onElegir={setVoz} onCreada={vozCreada} tokensVoz={ops.tokensVoz ?? 3} ocupado={Boolean(ocupado)} onError={setError} />
+        )}
+
+        {voz ? (
+          <p className="rounded-xl bg-secondary/50 px-3 py-2 text-xs text-primary">
+            {es ? 'Con tu voz, el video dura lo que tardas en decir el guion (máximo 30 s). Lo verás en el costo.' : 'With your voice, the video lasts as long as the script takes to say (max 30 s).'}
+          </p>
+        ) : (
         <label className="block">
           <span className="flex items-baseline justify-between text-sm font-bold text-primary">
             {es ? 'Duración' : 'Length'} <span className="text-accent">{duracion} s</span>
@@ -508,6 +662,7 @@ export default function CrearVideoIA({
           <input type="range" min={5} max={30} value={duracion} onChange={(e) => setDuracion(Number(e.target.value))} className="mt-2 w-full accent-[#FF5A36]" />
           <span className="mt-1 block text-xs text-muted-foreground">{es ? 'Entre más largo, más cuesta. Los virales de TikTok Shop suelen durar 15 a 30 s.' : 'Longer costs more.'}</span>
         </label>
+        )}
         <div>
           <span className="mb-1 block text-sm font-bold text-primary">{es ? 'Calidad' : 'Quality'}</span>
           <div className="flex gap-1.5">
@@ -535,7 +690,7 @@ export default function CrearVideoIA({
           <p className="text-xs font-bold uppercase tracking-wider text-orange-100">{es ? 'Este video cuesta' : 'This video costs'}</p>
           <p className="mt-1 text-4xl font-black">{precio} tokens</p>
           <p className="mt-1 text-xs text-orange-100">
-            {duracion} s · 9:16 · {resolucion} · {es ? 'con voz' : 'with voice'}
+            {duracion} s · 9:16 · {resolucion} · {voz ? (es ? 'con tu voz' : 'with your voice') : es ? 'con voz' : 'with voice'}
           </p>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -632,6 +787,11 @@ export function EstadoVideo({ v, es, token, onReintentar }: { v: VideoIA; es: bo
       >
         {bajando ? <Loader2 size={16} className="animate-spin" /> : <Download size={17} />} {es ? 'Descargar el video' : 'Download the video'}
       </button>
+      {v.audio && (
+        <a href={v.audio} target="_blank" rel="noopener noreferrer" download="voz-easycomex.wav" className="tap-scale-sm flex w-full items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-5 py-2.5 text-sm font-bold text-primary">
+          <Mic size={15} /> {es ? 'Descargar el audio con tu voz' : 'Download the audio with your voice'}
+        </a>
+      )}
       <p className="text-center text-xs text-muted-foreground">
         {es ? 'Descárgalo pronto: el servicio guarda el archivo 7 días.' : 'Download it soon: the file is kept for 7 days.'}
       </p>
