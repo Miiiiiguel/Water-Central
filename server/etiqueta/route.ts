@@ -7,7 +7,8 @@ import { EXPLICACION, proveedorActivo, queFaltaParaOcr, revisarImagen, MIMES_ACE
 import { analizar } from './analisis';
 import { diagnosticarIA, modeloDeOcr } from '../anthropicError';
 import { configurado as partidasConectadas, FalloFedex } from '../fedex/cliente';
-import { sugerirPartidas } from '../fedex/partidas';
+import { sugerirPartidas, type Partida } from '../fedex/partidas';
+import { traducir, traduccionDisponible } from '../hts/traduccion';
 import { cobrarConsulta, devolverConsulta } from '../research';
 import { esCuentaMaestra } from '../maestros';
 
@@ -165,6 +166,20 @@ etiquetaRouter.post(
 );
 
 /**
+ * Las descripciones de las partidas vienen del arancel de EE. UU., que
+ * está en inglés ("Other › Of cotton"). Se pasan al español cada pedazo
+ * por separado (los mismos textos que traduce la calculadora, así que
+ * casi siempre ya están guardados). Si la traducción tarda o falla, van
+ * como vinieron: nunca se inventa una descripción.
+ */
+async function enEspanol(partidas: Partida[]): Promise<Partida[]> {
+  if (!partidas.length || !traduccionDisponible()) return partidas;
+  const piezas = Array.from(new Set(partidas.flatMap((p) => p.descripcion.split(' › '))));
+  const tr = await Promise.race([traducir(piezas), new Promise<Record<string, string>>((ok) => setTimeout(() => ok({}), 15_000))]);
+  return partidas.map((p) => ({ ...p, descripcion: p.descripcion.split(' › ').map((t) => tr[t] ?? t).join(' › ') }));
+}
+
+/**
  * Partidas sugeridas para un producto ya analizado. Sale a un servicio
  * externo, así que pide sesión, tiene su propio límite y sólo devuelve
  * códigos que existen en el arancel cargado (ver server/fedex/).
@@ -190,7 +205,7 @@ etiquetaRouter.post(
       if (r.descartadas.length) {
         console.warn(`[partidas] ${r.descartadas.length} de ${r.sugeridas} no existen en el arancel cargado: ${r.descartadas.join(', ')}`);
       }
-      res.json({ partidas: r.partidas, sugeridas: r.sugeridas });
+      res.json({ partidas: await enEspanol(r.partidas), sugeridas: r.sugeridas });
     } catch (err) {
       if (!(err instanceof FalloFedex)) {
         console.error('[partidas] falla inesperada', err);

@@ -622,7 +622,13 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
       { label: es ? 'Administración de canal por unidad' : 'Channel management per unit', values: pick('channel', 5, 1.5), fmt: 'currency2' },
       { label: es ? 'Publicidad (ADS) por unidad' : 'Advertising per unit', values: pick('ads', 5, 1.5), fmt: 'currency2' },
       { label: es ? 'Generación de contenido propio' : 'Own content production', values: pick('content', 3, 1), fmt: 'currency2' },
-      { label: es ? 'Comisión red comercial por unidad' : 'Sales-network commission per unit', values: pick('ugc', 8, 0), fmt: 'currency2' },
+      {
+        label: canal.tipo === 'distribuidores'
+          ? es ? 'Descuento al distribuidor por unidad' : 'Distributor discount per unit'
+          : es ? 'Comisión a creadoras y afiliados por unidad' : 'Creator and affiliate commission per unit',
+        values: pick('ugc', 8, 0),
+        fmt: 'currency2',
+      },
       { label: es ? 'Costo total por unidad vendida' : 'Total cost per unit sold', values: pick('total', 40, 4), fmt: 'currency2', bold: true },
     ];
   };
@@ -943,31 +949,67 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                 <b className="tabular-nums text-primary">{fmtMoney(inputs.adsBudget + inputs.contentBudget + inputs.channelBudget)}</b>
               </p>
                 {canal.tipo !== 'distribuidores' && (
-                <div className="grid grid-cols-1 items-center gap-x-5 gap-y-1 mt-3.5 rounded-2xl border border-gray-100 bg-secondary/30 p-3.5 sm:grid-cols-2">
-                  <div>
-                    <NumberField
-                      id="in_ugc"
-                      label={es ? 'Comisión a creadores o afiliados' : 'Creator or affiliate commission'}
-                      value={inputs.ugcPct * 100}
-                      onChange={(v) => fijar('ugcPct', v === null ? null : v / 100)}
-                      sugerido={sugerido('ugcPct')}
-                      es={es}
-                      suffix="%"
-                      step={1}
-                      ayuda={es ? 'Lo que le pagas por cada venta a quien recomienda tu producto (creadores de TikTok, afiliados). La comisión de la plataforma va en el paso del canal.' : 'What you pay per sale to whoever recommends your product (TikTok creators, affiliates). The platform fee goes in the channel step.'}
-                    />
+                <div className="mt-3.5 rounded-2xl border border-gray-100 bg-secondary/30 p-3.5">
+                  <p className="text-sm font-black text-primary">{es ? 'Comisión a creadoras de contenido y afiliados' : 'Creator and affiliate commission'}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {es
+                      ? 'En TikTok Shop las ventas grandes casi siempre las hacen creadoras de contenido: personas que muestran tu producto en sus videos y cobran un porcentaje de cada venta que generan (no un sueldo). En Amazon o tu tienda pasa lo mismo con los afiliados. Es distinto de la comisión de la plataforma, que ya va en el paso del canal.'
+                      : 'On TikTok Shop most big sales come from content creators: people who show your product in their videos and earn a percentage of every sale they drive (not a salary). Affiliates work the same on Amazon or your store. This is separate from the platform fee in the channel step.'}
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        [0, es ? 'No uso creadoras · 0 %' : 'No creators · 0%'],
+                        [0.1, es ? 'Afiliados · 10 %' : 'Affiliates · 10%'],
+                        [0.15, es ? 'TikTok típico · 15 %' : 'Typical TikTok · 15%'],
+                        [0.2, es ? 'Para arrancar rápido · 20 %' : 'Fast start · 20%'],
+                      ] as Array<[number, string]>
+                    ).map(([v, t]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={Math.abs(inputs.ugcPct - v) < 0.0005}
+                        onClick={() => fijar('ugcPct', v)}
+                        className={`tap-scale-sm rounded-full px-3 py-1.5 text-xs font-bold ${Math.abs(inputs.ugcPct - v) < 0.0005 ? 'bg-primary text-white' : 'border border-gray-200 bg-white text-primary'}`}
+                      >
+                        {t}
+                      </button>
+                    ))}
                   </div>
-                  <div>
-                    <Deslizador
-                      label={es ? 'Comisión a creadores o afiliados' : 'Creator or affiliate commission'}
-                      value={inputs.ugcPct * 100}
-                      max={40}
-                      step={1}
-                      onChange={(v) => fijar('ugcPct', v / 100)}
-                      sugerido={sugerido('ugcPct')}
-                      marcas={['0 %', '40 %']}
-                    />
+                  <div className="mt-2.5 grid grid-cols-1 items-center gap-x-5 gap-y-1 sm:grid-cols-2">
+                    <div>
+                      <NumberField
+                        id="in_ugc"
+                        label={es ? 'Comisión por venta' : 'Commission per sale'}
+                        value={inputs.ugcPct * 100}
+                        onChange={(v) => fijar('ugcPct', v === null ? null : v / 100)}
+                        sugerido={sugerido('ugcPct')}
+                        es={es}
+                        suffix="%"
+                        step={1}
+                      />
+                    </div>
+                    <div>
+                      <Deslizador
+                        label={es ? 'Comisión por venta' : 'Commission per sale'}
+                        value={inputs.ugcPct * 100}
+                        max={40}
+                        step={1}
+                        onChange={(v) => fijar('ugcPct', v / 100)}
+                        sugerido={sugerido('ugcPct')}
+                        marcas={['0 %', '40 %']}
+                      />
+                    </div>
                   </div>
+                  <p className="mt-2 rounded-xl bg-white px-3 py-2 text-xs text-primary">
+                    {inputs.ugcPct > 0
+                      ? es
+                        ? <>Con tu precio de <b>{fmtMoney2(inputs.price)}</b>, cada venta le deja <b>{fmtMoney2(inputs.price * inputs.ugcPct)}</b> a la creadora. La calculadora lo cobra en todas las ventas: si sólo una parte llega por creadoras (por ejemplo la mitad), pon la mitad del porcentaje.</>
+                        : <>At your price of <b>{fmtMoney2(inputs.price)}</b>, each sale pays the creator <b>{fmtMoney2(inputs.price * inputs.ugcPct)}</b>. It is applied to every sale: if only part of your sales come from creators (say half), enter half the percentage.</>
+                      : es
+                        ? 'Sin creadoras ni afiliados: vendes sólo con tu publicidad y tu contenido.'
+                        : 'No creators or affiliates: you sell with your own ads and content only.'}
+                  </p>
                 </div>
                 )}
               <FechasEspeciales es={es} pais={es ? enPais : inCountry} estado={fechas} onChange={setFechas} efecto={proy?.efectoPromos?.[heroScenario] ?? null} />
