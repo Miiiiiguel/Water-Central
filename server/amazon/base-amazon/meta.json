@@ -6,7 +6,7 @@
    "nombre": "Café",
    "nombreEn": "Coffee",
    "nodo": 16318031,
-   "productos": 100
+   "productos": 185
   },
   {
    "id": "chocolate",
@@ -139,14 +139,14 @@
    "nombre": "Bebidas",
    "nombreEn": "Beverages",
    "nodo": 16310231,
-   "productos": 95
+   "productos": 100
   },
   {
    "id": "abarrotes",
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 32
+   "productos": 37
   },
   {
    "id": "salud",
@@ -160,7 +160,7 @@
    "nombre": "Belleza y cuidado personal",
    "nombreEn": "Beauty & personal care",
    "nodo": 3760911,
-   "productos": 70
+   "productos": 71
   },
   {
    "id": "deportes",
@@ -209,10 +209,10 @@
    "nombre": "Equipaje y viaje",
    "nombreEn": "Luggage & travel gear",
    "nodo": 9479199011,
-   "productos": 60
+   "productos": 100
   }
  ],
- "productos": 2757,
+ "productos": 2893,
  "actualizado": "2026-12-11",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
