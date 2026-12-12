@@ -6,14 +6,14 @@
    "nombre": "Café",
    "nombreEn": "Coffee",
    "nodo": 16318031,
-   "productos": 185
+   "productos": 300
   },
   {
    "id": "chocolate",
    "nombre": "Chocolates y dulces",
    "nombreEn": "Chocolate candy",
    "nodo": 23759922011,
-   "productos": 100
+   "productos": 125
   },
   {
    "id": "snacks",
@@ -146,7 +146,7 @@
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 37
+   "productos": 49
   },
   {
    "id": "salud",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 2893,
- "actualizado": "2026-12-11",
+ "productos": 3045,
+ "actualizado": "2026-12-12",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
