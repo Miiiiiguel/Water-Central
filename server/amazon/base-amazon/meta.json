@@ -13,7 +13,7 @@
    "nombre": "Chocolates y dulces",
    "nombreEn": "Chocolate candy",
    "nodo": 23759922011,
-   "productos": 125
+   "productos": 285
   },
   {
    "id": "snacks",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 3045,
- "actualizado": "2026-12-12",
+ "productos": 3205,
+ "actualizado": "2026-12-13",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
