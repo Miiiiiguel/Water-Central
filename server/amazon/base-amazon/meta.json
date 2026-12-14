@@ -20,14 +20,14 @@
    "nombre": "Snacks",
    "nombreEn": "Snack foods",
    "nodo": 16322721,
-   "productos": 230
+   "productos": 300
   },
   {
    "id": "salsas",
    "nombre": "Salsas y condimentos",
    "nombreEn": "Sauces",
    "nodo": 6502775011,
-   "productos": 100
+   "productos": 175
   },
   {
    "id": "suplementos",
@@ -146,7 +146,7 @@
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 58
+   "productos": 68
   },
   {
    "id": "salud",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 3359,
+ "productos": 3514,
  "actualizado": "2026-12-14",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
