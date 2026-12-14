@@ -13,14 +13,14 @@
    "nombre": "Chocolates y dulces",
    "nombreEn": "Chocolate candy",
    "nodo": 23759922011,
-   "productos": 285
+   "productos": 300
   },
   {
    "id": "snacks",
    "nombre": "Snacks",
    "nombreEn": "Snack foods",
    "nodo": 16322721,
-   "productos": 100
+   "productos": 230
   },
   {
    "id": "salsas",
@@ -146,7 +146,7 @@
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 49
+   "productos": 58
   },
   {
    "id": "salud",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 3205,
- "actualizado": "2026-12-13",
+ "productos": 3359,
+ "actualizado": "2026-12-14",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
