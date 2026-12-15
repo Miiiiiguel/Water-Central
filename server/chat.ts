@@ -47,7 +47,7 @@ Servicios: nuevos canales de venta, logística internacional puerta a puerta (a�
 PRECIOS EXACTOS (no inventes ni redondees otros):
 - Diagnóstico básico: gratis.
 - ${precio('diagnostico_madurez')}
-- Nuevos canales de venta: ${precio('analisis_mercado')}; ${precio('estructuracion_canal')}; ${precio('plan_completo')}; ${precio('plan_apertura')}
+- Nuevos canales de venta: ${precio('analisis_mercado')} — analizamos 5 marcas en tendencia o referentes que el cliente indique en TikTok Shop y Amazon: sus productos más vendidos, sus videos más exitosos y los creadores que sí impactan; ${precio('estructuracion_canal')}; ${precio('plan_completo')}; ${precio('plan_apertura')}
 - Si sólo quiere abrir un canal: ${precio('apertura_tiktok')}; ${precio('apertura_amazon')}; ${precio('apertura_shopify')}
 - ${precio('acompanamiento')}
 - Reportes del análisis financiero (antes "calculadora ROI"; se desbloquean aparte; los tokens no sirven para el análisis financiero): ${precio('reporte_detalle')}; ${precio('reporte_pronostico')}

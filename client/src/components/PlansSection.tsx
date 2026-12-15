@@ -55,8 +55,8 @@ const plans: Plan[] = [
     title: { es: 'Investigación de mercado', en: 'Market research' },
     price: { es: 'USD 499', en: 'USD 499' },
     features: {
-      es: ['Investigación de mercado de tus canales de venta en Amazon y TikTok Shop', 'Demanda, competencia y precios reales, mercado por mercado'],
-      en: ['Market research of your sales channels on Amazon and TikTok Shop', 'Real demand, competition and prices, market by market'],
+      es: ['Analizamos 5 marcas en tendencia o referentes que tú nos indiques, dentro de TikTok Shop y Amazon', 'Sus productos más vendidos y sus videos más exitosos', 'Los creadores que sí impactan con su contenido'],
+      en: ['We analyze 5 trending or benchmark brands you choose, on TikTok Shop and Amazon', 'Their best-selling products and most successful videos', 'The creators whose content really drives sales'],
     },
     checkoutPlan: 'analisis_mercado',
   },

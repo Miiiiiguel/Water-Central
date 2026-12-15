@@ -141,8 +141,8 @@ export const PORTAFOLIO: ItemPortafolio[] = [
     grupo: 'servicios',
     nombre: { es: 'Investigación de mercado (Amazon y TikTok Shop)', en: 'Market research (Amazon and TikTok Shop)' },
     descripcion: {
-      es: 'Investigación de mercado de los canales de venta en Amazon y TikTok Shop, mercado por mercado.',
-      en: 'Market research of the sales channels on Amazon and TikTok Shop, market by market.',
+      es: 'Analizamos 5 marcas en tendencia o referentes en TikTok Shop y Amazon: sus productos más vendidos, sus videos más exitosos y los creadores que sí impactan.',
+      en: 'We analyze 5 trending or benchmark brands on TikTok Shop and Amazon: best-selling products, most successful videos and the creators who drive sales.',
     },
     ruta: '/#planes',
     respaldo: 'USD 499',
