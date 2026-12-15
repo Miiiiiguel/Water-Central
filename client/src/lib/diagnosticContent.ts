@@ -215,15 +215,14 @@ export interface DiagnosticOffer {
 }
 
 /** What to offer once the diagnosis is done. Prices in USD. */
+// Los mismos planes de la página principal (client/src/components/PlansSection.tsx
+// y server/catalog.ts): si cambia un precio allá, cambia aquí.
 export const OFFERS: DiagnosticOffer[] = [
-  { t: 'Diagnóstico 1 a 1', d: 'Una hora con nuestro equipo para revisar su caso y trazar los primeros pasos.', p: 99, eta: 'Agenda en línea' },
-  { t: 'Análisis de mercado y competencia', d: 'Estudio de su categoría en Amazon y TikTok Shop USA.', p: 399, eta: 'Entrega 48 h', feat: true },
-  { t: 'Plan de acción 360° a 90 días', d: 'Hoja de ruta completa con prioridades y responsables.', p: 699, eta: 'Entrega 48 h' },
-  { t: 'Plan Social Commerce USA', d: 'Estructuración con costos, logística internacional e interna y aranceles.', p: 999, eta: 'Entrega 48 h' },
-  { t: 'Apertura de un canal de ventas', d: 'Montamos y dejamos operativo un canal de venta en USA.', p: 999, eta: 'Con agenda' },
-  { t: 'Apertura de dos canales de ventas', d: 'Dos canales listos para vender, integrados a su operación.', p: 1699, eta: 'Con agenda' },
-  { t: 'Asesoría · 1 hora', d: 'Sesión enfocada en la decisión o duda que tenga en este momento.', p: 69, eta: 'Con agenda' },
-  { t: 'Llamada de 30 minutos', d: 'Conversemos su caso sin costo y veamos si somos el aliado indicado.', p: 0, eta: 'Sin costo', free: true },
+  { t: 'Investigación de mercado', d: 'Analizamos 5 marcas en tendencia o referentes que nos indiques en TikTok Shop y Amazon: sus productos más vendidos, sus videos más exitosos y los creadores que sí impactan.', p: 499, eta: 'Nuevos canales de venta' },
+  { t: 'Estructuración del canal comercial', d: 'Estructura de tu canal comercial, retorno de inversión, flujo de caja y las inversiones recomendadas, con números.', p: 499, eta: 'Nuevos canales de venta' },
+  { t: 'Todo incluido', d: 'Investigación de mercado + estructuración del canal, plan de contenido con 3 videos diarios generados con IA y un mes de acceso a Marco Polo IA (200 tokens).', p: 1200, eta: 'Nuevos canales de venta', feat: true },
+  { t: 'Apertura de un canal de venta', d: 'TikTok Shop, Amazon o Shopify, con capacitación y acompañamiento personalizado: 4 sesiones durante un mes.', p: 999, eta: 'Por cada canal' },
+  { t: 'Llamada de 30 minutos', d: 'Conversemos tu caso sin costo y veamos si somos el aliado indicado.', p: 0, eta: 'Sin costo', free: true },
 ];
 
 // ---------------------------------------------------------------------

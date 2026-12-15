@@ -126,3 +126,15 @@ describe('the tiers', () => {
     expect(TIERS.map((t) => t.max)).toEqual([25, 50, 75, 100]);
   });
 });
+
+describe('los servicios de la ruta', () => {
+  it('son los mismos planes y precios de la página principal', async () => {
+    const { CATALOG } = await import('../../../server/catalog');
+    const precio = (t: string) => OFFERS.find((o) => o.t === t)!.p * 100;
+    expect(precio('Investigación de mercado')).toBe(CATALOG.analisis_mercado.usdCents);
+    expect(precio('Estructuración del canal comercial')).toBe(CATALOG.estructuracion_canal.usdCents);
+    expect(precio('Todo incluido')).toBe(CATALOG.plan_completo.usdCents);
+    expect(precio('Apertura de un canal de venta')).toBe(CATALOG.apertura_tiktok.usdCents);
+    expect(OFFERS).toHaveLength(5);
+  });
+});

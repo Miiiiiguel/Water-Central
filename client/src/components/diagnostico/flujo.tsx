@@ -913,7 +913,7 @@ export function PlanDeAccion({ d, es, onVerRuta }: { d: Diagnostico; es: boolean
 export function Servicios({ d, es }: { d: Diagnostico | null; es: boolean }) {
   const wa = (texto: string) => (d ? whatsappDiagnostico(d, texto) : whatsappUrl(`Hola Easycomex, ${texto}`));
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {OFFERS.map((o) => (
         <div
           key={o.t}
