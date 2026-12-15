@@ -27,14 +27,14 @@
    "nombre": "Salsas y condimentos",
    "nombreEn": "Sauces",
    "nodo": 6502775011,
-   "productos": 175
+   "productos": 300
   },
   {
    "id": "suplementos",
    "nombre": "Vitaminas y suplementos",
    "nombreEn": "Vitamins & supplements",
    "nodo": 23675621011,
-   "productos": 100
+   "productos": 115
   },
   {
    "id": "piel",
@@ -146,7 +146,7 @@
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 68
+   "productos": 85
   },
   {
    "id": "salud",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 3514,
- "actualizado": "2026-12-14",
+ "productos": 3671,
+ "actualizado": "2026-12-15",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
