@@ -2,7 +2,7 @@ import { Check, ShoppingBag, Store, Truck } from 'lucide-react';
 import { openExternal } from '@/lib/native';
 import { fmtMoney2 } from '@/lib/roiFormat';
 import {
-  TARIFAS, activas, costoPorVenta, partes, partesEscritas, partesIguales, ponerParte, sumaPartes,
+  TARIFAS, activas, costoPorVenta, disponibles, partes, partesEscritas, partesIguales, ponerParte, sumaPartes,
   type EstadoCanal, type IdPlataforma, type Plataforma, type TipoCanal, type TipoTienda,
 } from '@/lib/canalVenta';
 
@@ -60,7 +60,14 @@ function Opcion({ activo, onClick, icono, titulo, texto }: { activo: boolean; on
   );
 }
 
-export default function CanalVenta({ es, estado, onChange, precio }: { es: boolean; estado: EstadoCanal; onChange: (e: EstadoCanal) => void; precio: number }) {
+export default function CanalVenta({
+  es, estado, onChange, precio, pais,
+}: {
+  es: boolean; estado: EstadoCanal; onChange: (e: EstadoCanal) => void; precio: number;
+  /** El país de destino: Amazon y TikTok Shop sólo se ofrecen donde existen. */
+  pais: { iso: string; nombre: string };
+}) {
+  const disp = disponibles(pais.iso);
   const elegir = (tipo: TipoCanal) => onChange({ ...estado, tipo });
   const cambiar = (id: IdPlataforma, cambio: Partial<Plataforma>) => {
     const nuevo = { ...estado, [id]: { ...estado[id], ...cambio } };
@@ -86,6 +93,15 @@ export default function CanalVenta({ es, estado, onChange, precio }: { es: boole
   const tarjeta = (id: IdPlataforma, titulo: string, nota: React.ReactNode, extra?: React.ReactNode) => {
     const pl = estado[id];
     const on = ids.includes(id);
+    if ((id === 'amazon' && !disp.amazon) || (id === 'tiktok' && !disp.tiktok)) {
+      return (
+        <div className="flex items-center gap-2 rounded-2xl border border-dashed border-gray-200 bg-secondary/20 p-3.5 opacity-80">
+          <input type="checkbox" checked={false} disabled className="h-4 w-4" aria-label={titulo} />
+          <span className="font-black text-muted-foreground line-through decoration-1">{titulo}</span>
+          <span className="ml-auto text-right text-xs text-muted-foreground">{es ? `No tiene tienda para vendedores en ${pais.nombre}` : `No seller store in ${pais.nombre}`}</span>
+        </div>
+      );
+    }
     return (
       <div className={`rounded-2xl border p-3.5 ${on ? 'border-accent/40 bg-white' : 'border-gray-100 bg-secondary/30'}`}>
         <div className="flex items-center justify-between gap-2">
@@ -158,6 +174,13 @@ export default function CanalVenta({ es, estado, onChange, precio }: { es: boole
           <p className="text-sm font-bold text-primary">
             {es ? '¿En cuáles vas a vender? Marca los tuyos.' : 'Where will you sell? Tick yours.'}
           </p>
+          {!disp.amazon && !disp.tiktok && (
+            <p className="rounded-xl bg-orange-50 px-3.5 py-2.5 text-sm text-primary">
+              {es
+                ? `En ${pais.nombre} no hay Amazon ni TikTok Shop para vendedores: vendes por tu página propia.`
+                : `${pais.nombre} has neither Amazon nor TikTok Shop for sellers: you sell through your own store.`}
+            </p>
+          )}
           {tarjeta(
             'tiktok',
             'TikTok Shop',

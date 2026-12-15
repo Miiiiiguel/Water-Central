@@ -152,3 +152,82 @@ export function aServidor(e: EstadoCanal): { canal: CanalParaServidor | null; ug
     ugcPct: null,
   };
 }
+
+// ---- Dónde existen Amazon y TikTok Shop -----------------------------------
+//
+// Si el país de destino no tiene tienda de Amazon o de TikTok Shop para
+// vendedores, ese canal no se puede elegir: queda la página propia.
+// Listas de dic. 2026 (actualizar cuando abran países nuevos):
+// - Amazon: las tiendas donde venden terceros (sell.amazon.com/global-selling).
+// - TikTok Shop: los 20 mercados con tienda local para vendedores. Portugal,
+//   Chequia, Grecia y Hungría sólo reciben ventas de otros países de la UE;
+//   Canadá y Australia, anunciados para 2027.
+
+export const PAISES_AMAZON = new Set([
+  'US', 'CA', 'MX', 'BR', 'GB', 'DE', 'FR', 'IT', 'ES', 'NL', 'SE', 'PL', 'BE', 'IE', 'TR', 'AE', 'SA', 'EG', 'IN', 'JP', 'AU', 'SG', 'ZA',
+]);
+export const PAISES_TIKTOK = new Set([
+  'US', 'MX', 'BR', 'GB', 'DE', 'FR', 'IT', 'ES', 'IE', 'NL', 'PL', 'BE', 'AT', 'JP', 'ID', 'MY', 'PH', 'TH', 'VN', 'SG',
+]);
+
+export function disponibles(iso: string): { amazon: boolean; tiktok: boolean } {
+  const i = iso.toUpperCase();
+  return { amazon: PAISES_AMAZON.has(i), tiktok: PAISES_TIKTOK.has(i) };
+}
+
+/**
+ * El canal ajustado al país: apaga Amazon o TikTok Shop donde no existen
+ * (y reparte las ventas de nuevo). Si no cambia nada, devuelve el mismo objeto.
+ */
+export function ajustarAlPais(e: EstadoCanal, iso: string): EstadoCanal {
+  const d = disponibles(iso);
+  const apagarAmazon = e.amazon.activa && !d.amazon;
+  const apagarTiktok = e.tiktok.activa && !d.tiktok;
+  if (!apagarAmazon && !apagarTiktok) return e;
+  return partesIguales({
+    ...e,
+    amazon: apagarAmazon ? { ...e.amazon, activa: false } : e.amazon,
+    tiktok: apagarTiktok ? { ...e.tiktok, activa: false } : e.tiktok,
+  });
+}
+
+// ---- La publicidad recomendada para la meta -------------------------------
+//
+// Cuánto invertir en publicidad al mes para llegar a la meta de ventas
+// (las unidades al mes que el cliente quiere vender al cumplir el año),
+// como porcentaje de esas ventas según el canal (TACoS: lo que se gasta
+// en publicidad sobre el total vendido). Referencias para una marca nueva
+// en su primer año:
+// - Amazon: ~12 % (anuncios patrocinados; baja cuando hay reseñas y ventas orgánicas).
+// - TikTok Shop: ~15 % (GMV Max y anuncios de videos; la comisión de las
+//   creadoras va aparte).
+// - Página propia: ~25 % (Meta y Google; sin tráfico propio, todo se compra).
+// - Distribuidores: ~5 % (mercadeo de punto de venta y apoyo al distribuidor).
+
+export const TACOS = { amazon: 0.12, tiktok: 0.15, tienda: 0.25, distribuidores: 0.05 } as const;
+
+export interface AdsRecomendado {
+  /** Dólares al mes, redondeados a 50. */
+  usd: number;
+  /** Porcentaje de las ventas meta que va a publicidad. */
+  pct: number;
+  /** Las ventas meta al mes, en dólares. */
+  ventasMeta: number;
+}
+
+export function adsRecomendado(e: EstadoCanal, precio: number, unidadesMes: number | null): AdsRecomendado | null {
+  if (!unidadesMes || unidadesMes <= 0 || !(precio > 0) || !e.tipo) return null;
+  const ventasMeta = precio * unidadesMes;
+  let pct: number;
+  if (e.tipo === 'distribuidores') {
+    // El distribuidor paga con descuento: la publicidad se calcula sobre lo que de verdad entra.
+    pct = TACOS.distribuidores;
+    const neto = ventasMeta * (1 - e.descuentoDistribuidor);
+    return { usd: Math.max(50, Math.round((neto * pct) / 50) * 50), pct, ventasMeta: neto };
+  }
+  const ids = activas(e);
+  if (!ids.length) return null;
+  const p = partes(e);
+  pct = ids.reduce((s, id) => s + p[id] * TACOS[id], 0);
+  return { usd: Math.max(50, Math.round((ventasMeta * pct) / 50) * 50), pct, ventasMeta };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ESTADO_INICIAL, aServidor, activas, canalListo, partes, ponerParte, sumaPartes } from './canalVenta';
+import { ESTADO_INICIAL, aServidor, activas, adsRecomendado, ajustarAlPais, canalListo, disponibles, partes, ponerParte, sumaPartes } from './canalVenta';
 
 describe('canal de ventas (navegador)', () => {
   it('sin responder no manda canal', () => {
@@ -54,5 +54,27 @@ describe('canal de ventas (navegador)', () => {
     const bien = ponerParte(ponerParte(mal, 'tiktok', 30), 'tienda', 20);
     expect(canalListo(bien)).toBe(true);
     expect(partes(bien).amazon).toBeCloseTo(0.5, 9);
+  });
+
+  it('Amazon y TikTok Shop sólo donde existen', () => {
+    expect(disponibles('us')).toEqual({ amazon: true, tiktok: true });
+    expect(disponibles('CA')).toEqual({ amazon: true, tiktok: false });
+    expect(disponibles('CO')).toEqual({ amazon: false, tiktok: false });
+    const e = { ...ESTADO_INICIAL, tipo: 'ecommerce' as const, amazon: { ...ESTADO_INICIAL.amazon, activa: true, parte: 0.5 }, tiktok: { ...ESTADO_INICIAL.tiktok, activa: true, parte: 0.3 } };
+    expect(ajustarAlPais(e, 'US')).toBe(e);
+    const co = ajustarAlPais(e, 'CO');
+    expect(activas(co)).toEqual(['tienda']);
+    expect(canalListo(co)).toBe(true);
+    expect(activas(ajustarAlPais(e, 'CA'))).toEqual(['amazon', 'tienda']);
+  });
+
+  it('recomienda la publicidad según la meta y los canales', () => {
+    const tienda = { ...ESTADO_INICIAL, tipo: 'ecommerce' as const };
+    expect(adsRecomendado(tienda, 50, 1000)).toEqual({ usd: 12500, pct: 0.25, ventasMeta: 50000 });
+    const mezcla = { ...tienda, tiktok: { ...tienda.tiktok, activa: true, parte: 0.5 }, tienda: { ...tienda.tienda, parte: 0.5 } };
+    expect(adsRecomendado(mezcla, 50, 1000)!.pct).toBeCloseTo(0.2, 9);
+    const dist = { ...ESTADO_INICIAL, tipo: 'distribuidores' as const, descuentoDistribuidor: 0.3 };
+    expect(adsRecomendado(dist, 50, 1000)).toEqual({ usd: 1750, pct: 0.05, ventasMeta: 35000 });
+    expect(adsRecomendado(ESTADO_INICIAL, 50, 1000)).toBeNull();
   });
 });

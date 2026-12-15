@@ -27,7 +27,7 @@ import {
 import RoiPaywall from '@/components/roi/RoiPaywall';
 import CashChart from '@/components/roi/CashChart';
 import CanalVenta from '@/components/roi/CanalVenta';
-import { ESTADO_INICIAL as CANAL_INICIAL, aServidor as canalAServidor, canalListo, type EstadoCanal } from '@/lib/canalVenta';
+import { ESTADO_INICIAL as CANAL_INICIAL, adsRecomendado, ajustarAlPais, aServidor as canalAServidor, canalListo, type EstadoCanal } from '@/lib/canalVenta';
 
 // The ROI calculator: the client types their own numbers and sees the
 // same month-by-month model the team uses in a real engagement.
@@ -397,6 +397,11 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
   const [destinoIso, setDestinoIso] = useState('US');
   const dest = destinoDe(destinoIso) ?? DESTINOS[0];
   const esUS = dest.fuente === 'hts';
+  // Amazon y TikTok Shop sólo donde existen: al cambiar de país se apagan los que no hay.
+  useEffect(() => {
+    setCanal((c) => ajustarAlPais(c, dest.iso));
+  }, [dest.iso]);
+
   // El país en los textos ("en EE. UU.", "en México", "en España").
   const enPais = esUS ? 'EE. UU.' : dest.nombre.replace(/ \(UE\)$/, '');
   const inCountry = esUS ? 'the US' : dest.nombreEn.replace(/ \(EU\)$/, '');
@@ -935,7 +940,7 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
 
 
             <Paso n={3} listo={canalListo(canal)} title={es ? 'Tu canal de ventas' : 'Your sales channel'} help={es ? 'Por dónde le vas a vender al cliente final: cada canal se queda con una parte distinta de cada venta.' : 'How you will reach the end customer: each channel keeps a different share of every sale.'}>
-              <CanalVenta es={es} estado={canal} onChange={setCanal} precio={inputs.price} />
+              <CanalVenta es={es} estado={canal} onChange={setCanal} precio={inputs.price} pais={{ iso: dest.iso, nombre: es ? enPais : inCountry }} />
             </Paso>
 
             <Paso n={4} listo={!sugerido('adsBudget') || !sugerido('contentBudget') || !sugerido('channelBudget') || !sugerido('ugcPct')} title={es ? 'Tu mercadeo del mes' : 'Your monthly marketing'} help={es ? 'Lo que vas a invertir cada mes para vender y la comisión de quien te ayuda a vender.' : 'What you will invest every month to sell, and the commission of whoever helps you sell.'}>
@@ -944,6 +949,42 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                 <NumberField {...campo('contentBudget')} label={es ? 'Creación de contenido' : 'Content creation'} prefix="$" step={50} />
                 <NumberField {...campo('channelBudget')} label={es ? 'Manejo del canal' : 'Channel management'} prefix="$" step={50} ayuda={es ? 'Sueldo de una persona interna de la compañía o de una agencia externa de mercadeo.' : 'Salary of an in-house person or an outside marketing agency.'} />
               </div>
+              {(() => {
+                // La publicidad que pide la meta: las ventas meta al mes por el
+                // porcentaje típico de cada canal (ver adsRecomendado).
+                const rec = adsRecomendado(canal, inputs.price, inputs.unitsMonth);
+                if (!rec) return null;
+                const igual = Math.abs(inputs.adsBudget - rec.usd) < 1;
+                const pct = (rec.pct * 100).toLocaleString(es ? 'es-CO' : 'en-US', { maximumFractionDigits: 1 });
+                return (
+                  <div className="mt-3 rounded-2xl border border-orange-100 bg-orange-50/70 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm text-primary">
+                        <span className="font-black">{es ? 'Publicidad recomendada para tu meta: ' : 'Recommended ads for your goal: '}</span>
+                        <b className="tabular-nums text-accent">{fmtMoney(rec.usd)}</b>
+                        <span className="text-muted-foreground">{es ? ' al mes' : ' a month'}</span>
+                      </p>
+                      <button
+                        type="button"
+                        disabled={igual}
+                        onClick={() => fijar('adsBudget', rec.usd)}
+                        className="tap-scale-sm rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-white disabled:bg-green-600 disabled:opacity-100"
+                      >
+                        {igual ? (es ? '✓ Usando la recomendada' : '✓ Using it') : es ? 'Usar este valor' : 'Use this value'}
+                      </button>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {canal.tipo === 'distribuidores'
+                        ? es
+                          ? `Tu meta: ${fmtInt(inputs.unitsMonth)} unidades al mes, ${fmtMoney(rec.ventasMeta)} que te paga el distribuidor. Para mercadeo en el punto de venta y apoyo al distribuidor se suele invertir cerca del ${pct} %.`
+                          : `Your goal: ${fmtInt(inputs.unitsMonth)} units a month, ${fmtMoney(rec.ventasMeta)} paid by the distributor. Point-of-sale marketing usually takes about ${pct}%.`
+                        : es
+                          ? `Tu meta: ${fmtInt(inputs.unitsMonth)} unidades al mes a ${fmtMoney2(inputs.price)} = ${fmtMoney(rec.ventasMeta)} en ventas. Una marca nueva suele invertir el ${pct} % de sus ventas en publicidad según tus canales (Amazon ~12 %, TikTok Shop ~15 %, página propia ~25 %). Los primeros meses cuesta más vender; luego baja con las reseñas y las ventas orgánicas.`
+                          : `Your goal: ${fmtInt(inputs.unitsMonth)} units a month at ${fmtMoney2(inputs.price)} = ${fmtMoney(rec.ventasMeta)} in sales. A new brand usually invests ${pct}% of sales in ads for your channels (Amazon ~12%, TikTok Shop ~15%, own store ~25%).`}
+                    </p>
+                  </div>
+                );
+              })()}
               <p className="mt-3 flex items-center justify-between rounded-xl bg-secondary/50 px-3.5 py-2 text-sm">
                 <span className="text-muted-foreground">{es ? 'Total de mercadeo al mes' : 'Total marketing per month'}</span>
                 <b className="tabular-nums text-primary">{fmtMoney(inputs.adsBudget + inputs.contentBudget + inputs.channelBudget)}</b>
