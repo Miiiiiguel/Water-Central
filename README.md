@@ -15,6 +15,12 @@ Tienda en línea con despacho desde bodega propia, panel de administración tipo
   - Reseñas: solo los clientes con pedido entregado pueden opinar (desde la página de su pedido); se publican al aprobarlas y la tienda puede responder. La calificación se envía a Google como datos estructurados.
   - Aviso de pedidos nuevos con sonido y notificación del navegador (botón "Avisarme de pedidos nuevos" en Inicio).
   - Estadísticas anónimas (sin cookies ni IP): visitas, embudo de compra, productos más vistos, búsquedas, búsquedas sin resultado, fuentes de tráfico y dispositivos.
+- **Facturación electrónica (Siigo Nube)** — Administración → Facturación:
+  - Con `SIIGO_USERNAME` y `SIIGO_ACCESS_KEY` (Siigo Nube → Alianzas → Mi Credencial API) el panel carga desde Siigo los tipos de factura, formas de pago, impuestos, vendedores y grupos de inventario para elegirlos.
+  - Facturación manual (botón "Facturar en Siigo" en cada pedido y facturación por lotes de pedidos elegidos) o automática al confirmarse el pago o al despachar. Solo se facturan automáticamente los pedidos desde que se activa.
+  - Crea el cliente si no existe (cédula, NIT sin dígito de verificación, cédula de extranjería o pasaporte; sin documento: consumidor final 222222222222) con la ciudad en código DANE (`data/divipola.json`), y crea en Siigo los productos y el servicio de envío que falten.
+  - Los precios de la tienda incluyen IVA: la factura separa base e IVA, reparte el cupón en los precios y cuadra el pago con el total que calcula Siigo. Envío a la DIAN y por correo opcionales, llave de idempotencia por pedido, reintentos automáticos ante fallas temporales y aviso de nota crédito si se cancela un pedido facturado.
+  - El cliente descarga su factura en PDF desde la página de su pedido; el checkout pide tipo de documento y razón social (si es NIT).
 - **Clientes**: rastreo de pedido desde cualquier dispositivo (`/rastrear`, número de pedido + celular), filtro por tipo dentro de cada categoría, "Más vendido" y compras recientes calculadas con pedidos reales, y complementos económicos en el checkout.
   - Vendedores: ventas, conversión, comisiones por pagar/pagadas, registrar pagos y ver el **panel de cada vendedor** tal como lo ve él.
 - **Vendedores** (`/afiliados.html`): registro, link personal, panel con nivel (Bronce/Plata/Oro/Diamante), ganancias por mes, estado de cada venta y productos listos para compartir.
@@ -42,4 +48,4 @@ Supabase, en un esquema aislado `shop` que **no** está expuesto por la API. El 
 - Fuentes propias precargadas, compresión, JS/CSS minificados al arrancar con versión en la URL y caché de un año, Content-Security-Policy estricta.
 
 ## Despliegue (Render)
-`render.yaml` define el servicio. Variables: ver `.env.example`. Llena `LEGAL_NAME`, `LEGAL_ID` (NIT), `LEGAL_ADDRESS`, `LEGAL_CITY`, `CONTACT_EMAIL` y `CONTACT_PHONE` para que aparezcan los datos del responsable en las páginas legales. Para activar Mercado Pago agrega `MP_ACCESS_TOKEN` (y `MP_WEBHOOK_SECRET`) y configura el webhook `https://TU-DOMINIO/api/mp/webhook`.
+`render.yaml` define el servicio. Variables: ver `.env.example`. Llena `LEGAL_NAME`, `LEGAL_ID` (NIT), `LEGAL_ADDRESS`, `LEGAL_CITY`, `CONTACT_EMAIL` y `CONTACT_PHONE` para que aparezcan los datos del responsable en las páginas legales. Para facturar en Siigo agrega `SIIGO_USERNAME` y `SIIGO_ACCESS_KEY` y completa Administración → Facturación. Para activar Mercado Pago agrega `MP_ACCESS_TOKEN` (y `MP_WEBHOOK_SECRET`) y configura el webhook `https://TU-DOMINIO/api/mp/webhook`.

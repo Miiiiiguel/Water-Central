@@ -100,6 +100,8 @@ create table if not exists shop.coupons (
 );
 alter table shop.orders add column if not exists discount integer not null default 0;
 alter table shop.orders add column if not exists coupon text;
+-- Factura electrónica (Siigo): id, número, estado DIAN, CUFE, errores
+alter table shop.orders add column if not exists invoice jsonb;
 
 -- Reseñas verificadas: solo de pedidos entregados; se publican al aprobarlas en Administración
 create table if not exists shop.reviews (
@@ -125,6 +127,13 @@ create table if not exists shop.stats (
   primary key (day, kind, key)
 );
 
+-- Ajustes de la tienda editables desde el panel (p. ej. configuración de facturación en Siigo; sin credenciales)
+create table if not exists shop.settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
 alter table shop.products enable row level security;
 alter table shop.affiliates enable row level security;
 alter table shop.orders enable row level security;
@@ -133,6 +142,7 @@ alter table shop.messages enable row level security;
 alter table shop.coupons enable row level security;
 alter table shop.reviews enable row level security;
 alter table shop.stats enable row level security;
+alter table shop.settings enable row level security;
 alter table shop_private.config enable row level security;
 
 create or replace function public.shop_api(p_secret text, p_action text, p_args jsonb default '{}'::jsonb)
@@ -207,9 +217,9 @@ begin
   when 'order_update' then
     update shop.orders o set
       (status, payment_method, fulfillment, commission, commission_status, stock_applied, carrier, tracking, admin_note,
-       mp_preference_id, mp_payment_id, paid_at, packed_at, shipped_at, delivered_at, cancelled_at) =
+       mp_preference_id, mp_payment_id, paid_at, packed_at, shipped_at, delivered_at, cancelled_at, invoice) =
       (select r.status, r.payment_method, r.fulfillment, r.commission, r.commission_status, r.stock_applied, r.carrier, r.tracking, r.admin_note,
-              r.mp_preference_id, r.mp_payment_id, r.paid_at, r.packed_at, r.shipped_at, r.delivered_at, r.cancelled_at
+              r.mp_preference_id, r.mp_payment_id, r.paid_at, r.packed_at, r.shipped_at, r.delivered_at, r.cancelled_at, r.invoice
          from jsonb_populate_record(o, p_args->'patch') r),
       updated_at = now()
     where o.id = (p_args->>'id')::uuid
@@ -294,6 +304,13 @@ begin
   when 'stats' then
     return coalesce((select jsonb_agg(jsonb_build_object('day', to_char(s.day, 'YYYY-MM-DD'), 'kind', s.kind, 'key', s.key, 'n', s.n))
       from shop.stats s where s.day >= (p_args->>'since')::date), '[]'::jsonb);
+  -- ---------- ajustes ----------
+  when 'setting_get' then
+    return coalesce((select value from shop.settings where key = p_args->>'key'), 'null'::jsonb);
+  when 'setting_set' then
+    insert into shop.settings (key, value) values (p_args->>'key', p_args->'value')
+    on conflict (key) do update set value = excluded.value, updated_at = now();
+    return p_args->'value';
   else
     raise exception 'unknown action %', p_action;
   end case;

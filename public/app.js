@@ -1151,6 +1151,18 @@ function favsPage(v) {
 }
 
 // ---------- Checkout ----------
+// Documento para la factura electrónica (opcional: sin documento se factura a consumidor final)
+const DOC_TYPES = [['CC', 'Cédula'], ['NIT', 'NIT (empresa)'], ['CE', 'Cédula de extranjería'], ['PA', 'Pasaporte']];
+function docFields(field, data) {
+  const comp = field('company', 'Razón social de la empresa', { autocomplete: 'organization' }, true);
+  comp.hidden = data.doc_type !== 'NIT';
+  const sel = h('select', { id: 'f-doc_type', name: 'doc_type', on: { change: e => { data.doc_type = e.target.value; store.set('customer', data); comp.hidden = e.target.value !== 'NIT'; } } },
+    DOC_TYPES.map(([v, t]) => h('option', { value: v, selected: (data.doc_type || 'CC') === v }, t)));
+  return h('div', { class: 'fields' },
+    h('div', { class: 'f2' }, h('div', { class: 'field' }, h('label', { for: 'f-doc_type' }, 'Tipo de documento', h('span', { class: 'opt' }, ' (opcional)')), sel),
+      field('doc', 'Número de documento', { inputmode: 'numeric', help: 'Para tu factura electrónica.' }, true)),
+    comp);
+}
 const RULES = {
   name: [v => v.trim().length >= 3, 'Escribe tu nombre y apellido.'],
   email: [v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()), 'Escribe un correo válido, por ejemplo nombre@gmail.com.'],
@@ -1244,7 +1256,7 @@ function checkout(v) {
       h('div', { class: 'fields' },
         field('name', 'Nombre completo', { autocomplete: 'name' }),
         h('div', { class: 'f2' }, field('email', 'Correo electrónico', { type: 'email', autocomplete: 'email', inputmode: 'email' }), field('phone', 'Celular', { type: 'tel', autocomplete: 'tel', inputmode: 'tel', help: 'Te escribiremos para coordinar la entrega.' })),
-        field('doc', 'Cédula', { inputmode: 'numeric' }, true),
+        docFields(field, data),
         h('div', { class: 'f2' }, field('dept', 'Departamento', { tag: 'select', autocomplete: 'address-level1' }), field('city', 'Ciudad o municipio', { autocomplete: 'address-level2', list: 'cities' })),
         h('datalist', { id: 'cities' }, (CITIES[data.dept] || '').split(',').filter(Boolean).map(c => h('option', { value: c }))),
         field('address', 'Dirección', { autocomplete: 'street-address', placeholder: 'Calle 10 # 20-30, barrio' }),
@@ -1359,7 +1371,8 @@ function orderView(id, o, reload) {
     o.discount ? h('div', { class: 'sum disc' }, h('span', {}, `Cupón ${o.coupon || ''}`), h('b', {}, `−${fmt(o.discount)}`)) : null,
     h('div', { class: 'sum' }, h('span', {}, 'Envío'), h('b', {}, o.shipping ? fmt(o.shipping) : 'GRATIS')),
     h('div', { class: 'sum total' }, h('span', {}, cod && !o.paid_at ? 'Total a pagar al recibir' : 'Total'), h('span', { class: 'price' }, fmt(o.total))),
-    h('div', { class: 'muted small' }, `Medio de pago: ${cod ? 'contra entrega (efectivo)' : 'Mercado Pago'}`));
+    h('div', { class: 'muted small' }, `Medio de pago: ${cod ? 'contra entrega (efectivo)' : 'Mercado Pago'}`),
+    o.invoice ? h('a', { class: 'btn sm', href: `/api/orders/${encodeURIComponent(id)}/factura.pdf`, target: '_blank', rel: 'noopener' }, icon('i-receipt', 'sm'), `Factura electrónica ${o.invoice.name || ''}`.trim()) : null);
   const ctas = h('div', { style: 'display:flex;flex-wrap:wrap;gap:10px;justify-content:center' },
     st === 'failed' && S.cart.length ? h('a', { class: 'btn primary xl', href: '/checkout', 'data-nav': '' }, icon('i-lock', 'sm'), 'Intentar pagar de nuevo') : null,
     wa ? h('a', { class: 'btn wa xl', target: '_blank', rel: 'noopener', href: `https://wa.me/${wa}?text=${encodeURIComponent(`Hola, hice el pedido #${o.code} en ${STORE}.`)}` }, icon('i-msg', 'sm'), 'Escríbenos por WhatsApp') : null,

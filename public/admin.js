@@ -22,7 +22,7 @@ function h(tag, attrs = {}, ...kids) {
 const STAGE = { awaiting_payment: 'Pendiente de pago', preparing: 'Por despachar', packed: 'Empacado', shipped: 'Enviado', delivered: 'Entregado', cancelled: 'Cancelado', failed: 'Pago fallido' };
 const stChip = s => h('span', { class: `st ${s}` }, STAGE[s] || s);
 const pmChip = m => h('span', { class: 'pmc' }, icon(m === 'contraentrega' ? 'i-wallet' : 'i-card'), m === 'contraentrega' ? 'Contra entrega' : 'Mercado Pago');
-const EV = { created: 'Pedido creado', paid: 'Pago confirmado', packed: 'Empacado', shipped: 'Despachado', delivered: 'Entregado', cancelled: 'Cancelado', refunded: 'Reembolsado', payment_failed: 'Pago fallido', note: 'Nota interna', commission_paid: 'Comisión pagada' };
+const EV = { created: 'Pedido creado', paid: 'Pago confirmado', packed: 'Empacado', shipped: 'Despachado', delivered: 'Entregado', cancelled: 'Cancelado', refunded: 'Reembolsado', payment_failed: 'Pago fallido', note: 'Nota interna', commission_paid: 'Comisión pagada', invoiced: 'Factura electrónica', invoice_error: 'Error de facturación', invoice_note: 'Factura por anular' };
 let ME = {}, ORDERS = null;
 
 function toast(msg, ok = true) {
@@ -217,7 +217,8 @@ async function viewOrder(m, id) {
         h('div', { class: 'card2' }, h('h2', {}, 'Historial'), h('ul', { class: 'events' }, events.map(e => h('li', {}, h('div', {}, h('b', {}, EV[e.type] || e.type), h('span', {}, `${dt(e.created_at)}${e.detail ? ` · ${e.detail}` : ''}`))))))),
       h('div', {},
         h('div', { class: 'card2' }, h('h2', {}, 'Cliente'),
-          h('dl', { class: 'kv' }, h('dt', {}, 'Nombre'), h('dd', {}, c.name), h('dt', {}, 'Celular'), h('dd', {}, h('a', { href: `tel:${c.phone}` }, c.phone)), h('dt', {}, 'Correo'), h('dd', {}, c.email), c.doc ? [h('dt', {}, 'Cédula'), h('dd', {}, c.doc)] : null)),
+          h('dl', { class: 'kv' }, h('dt', {}, 'Nombre'), h('dd', {}, c.name), h('dt', {}, 'Celular'), h('dd', {}, h('a', { href: `tel:${c.phone}` }, c.phone)), h('dt', {}, 'Correo'), h('dd', {}, c.email), c.doc ? [h('dt', {}, ({ NIT: 'NIT', CE: 'Cédula extranjería', PA: 'Pasaporte' })[c.doc_type] || 'Cédula'), h('dd', {}, c.doc)] : null, c.company ? [h('dt', {}, 'Empresa'), h('dd', {}, c.company)] : null)),
+        invoiceCard(o),
         h('div', { class: 'card2' }, h('h2', {}, 'Dirección de envío', h('button', { class: 'btn sm', type: 'button', on: { click: () => navigator.clipboard.writeText(addr).then(() => toast('Dirección copiada')) } }, icon('i-copy', 'sm'), 'Copiar')),
           h('div', { class: 'addr' }, `${c.address}\n${c.city}, ${c.dept}`), c.notes ? h('p', { class: 'muted', style: 'margin:0' }, `Indicaciones: ${c.notes}`) : null,
           o.carrier ? h('dl', { class: 'kv' }, h('dt', {}, 'Transportadora'), h('dd', {}, o.carrier), h('dt', {}, 'Guía'), h('dd', {}, o.tracking || '—')) : null),
@@ -378,7 +379,7 @@ async function viewReviews(m, q) {
 // ---------- Más (menú en celular) ----------
 function viewMore(m) {
   m.append(pageHead('Más secciones', 'Todo lo de tu tienda en un solo lugar.'),
-    h('div', { class: 'more' }, [['#/estadisticas', 'i-trend', 'Estadísticas', 'Visitas, embudo y búsquedas'], ['#/vendedores', 'i-users', 'Vendedores', 'Referidos, comisiones y su panel'], ['#/cupones', 'i-ticket', 'Cupones', 'Descuentos para tus campañas'], ['#/resenas', 'i-star', 'Reseñas', 'Opiniones por publicar'], ['/', 'i-ext', 'Ver tienda', 'Abre la tienda en otra pestaña']]
+    h('div', { class: 'more' }, [['#/facturacion', 'i-file', 'Facturación', 'Facturas electrónicas en Siigo'], ['#/estadisticas', 'i-trend', 'Estadísticas', 'Visitas, embudo y búsquedas'], ['#/vendedores', 'i-users', 'Vendedores', 'Referidos, comisiones y su panel'], ['#/cupones', 'i-ticket', 'Cupones', 'Descuentos para tus campañas'], ['#/resenas', 'i-star', 'Reseñas', 'Opiniones por publicar'], ['/', 'i-ext', 'Ver tienda', 'Abre la tienda en otra pestaña']]
       .map(([href, i, t, d]) => h('a', { class: 'card2 more-i', href, target: href === '/' ? '_blank' : null, rel: href === '/' ? 'noopener' : null }, icon(i), h('span', {}, h('b', {}, t), h('small', { class: 'muted' }, d)), icon('i-chev-r', 'sm')))));
 }
 // ---------- Cupones ----------
@@ -450,6 +451,160 @@ async function viewMessages(m, q) {
   })));
 }
 
+// ---------- Facturación electrónica (Siigo) ----------
+const INV_ST = { ok: ['Facturado', 'delivered'], error: ['Error al facturar', 'failed'], retry: ['Reintentando', 'awaiting_payment'] };
+const DIAN = { Accepted: ['Aceptada por la DIAN', 'delivered'], Rejected: ['Rechazada por la DIAN', 'failed'], Draft: ['Sin enviar a la DIAN', 'packed'] };
+const invChip = inv => {
+  if (!inv) return h('span', { class: 'st packed' }, 'Sin factura');
+  if (inv.status === 'ok') { const d = DIAN[inv.stamp] || [inv.stamp ? `DIAN: ${inv.stamp}` : 'Factura creada', 'shipped']; return h('span', { class: `st ${d[1]}` }, d[0]); }
+  const s = INV_ST[inv.status] || [inv.status, 'packed']; return h('span', { class: `st ${s[1]}` }, s[0]);
+};
+const AUTO = { off: 'Manual: yo facturo desde el panel', paid: 'Automática al confirmarse el pago (recomendado)', shipped: 'Automática al despachar el pedido' };
+function siigoSetup() {
+  const step = (n, title, ...body) => h('li', {}, h('b', {}, `${n}. ${title}`), h('div', { class: 'muted' }, ...body));
+  return h('div', { class: 'card2' },
+    h('h2', {}, 'Conecta tu cuenta de Siigo Nube'),
+    h('p', { class: 'muted', style: 'margin:0' }, 'Con la conexión, cada pedido pagado crea el cliente y la factura electrónica en Siigo y la envía a la DIAN. Solo falta hacerlo una vez:'),
+    h('ol', { class: 'steps-s' },
+      step(1, 'Genera tu credencial API en Siigo', 'En Siigo Nube entra a ', h('b', {}, 'Alianzas → Mi Credencial API'), ' y copia el usuario y la ', h('b', {}, 'access key'), '. Si no ves esa opción, pide a soporte de Siigo que active la API para tu NIT.'),
+      step(2, 'Agrégala al servidor de la tienda', 'En Render abre el servicio de la tienda → ', h('b', {}, 'Environment'), ' y agrega ', h('code', {}, 'SIIGO_USERNAME'), ' y ', h('code', {}, 'SIIGO_ACCESS_KEY'), '. Por seguridad las claves no se escriben en este panel.'),
+      step(3, 'Vuelve aquí', 'Cuando el servidor se reinicie verás tus tipos de factura, formas de pago e impuestos de Siigo para elegirlos.')));
+}
+let BILL_POLL = 0;
+async function viewBilling(m) {
+  clearTimeout(BILL_POLL); m.classList.add('bill');
+  const s = await api('/api/admin/siigo');
+  m.append(pageHead('Facturación electrónica', 'Facturas de tus pedidos en Siigo Nube, enviadas a la DIAN.',
+    s.configured ? h('button', { class: 'btn', type: 'button', on: { click: () => route({ silent: true }) } }, icon('i-refresh', 'sm'), 'Actualizar') : null));
+  if (!s.configured) { m.append(siigoSetup()); return; }
+  const cfg = s.settings;
+  const kpi = (n, t, cls = '') => h('div', { class: `card2 bill-k ${cls}` }, h('b', {}, String(n)), h('span', { class: 'muted' }, t));
+  m.append(h('div', { class: 'bill-kpis' }, kpi(s.counts.ok, 'Facturados'), kpi(s.counts.pending, 'Por facturar', s.counts.pending ? 'warn' : ''), kpi(s.counts.error + s.counts.retry, 'Con error', s.counts.error ? 'bad' : '')));
+  if (!s.ready) m.append(h('div', { class: 'card2 alert-msg' }, icon('i-alert'), h('span', {}, h('b', {}, 'Falta completar la configuración'), h('small', { class: 'muted' }, 'Elige el tipo de factura y las formas de pago para empezar a facturar.'))));
+
+  // --- Configuración ---
+  const box = h('div', { class: 'card2' }, h('h2', {}, 'Configuración'), h('p', { class: 'muted', style: 'margin:0' }, `Conectando con Siigo (${s.account.username || 'usuario API'})…`));
+  m.append(box);
+  api('/api/admin/siigo/test', { method: 'POST', body: {} }).then(c => box.replaceChildren(...billingForm(c, cfg, s.account)))
+    .catch(e => box.replaceChildren(h('h2', {}, 'Configuración'), h('p', { class: 'alert', style: 'margin:0' }, e.message), h('div', {}, h('button', { class: 'btn', type: 'button', on: { click: () => route({ silent: true }) } }, icon('i-refresh', 'sm'), 'Reintentar'))));
+
+  // --- Pedidos por facturar ---
+  const pend = h('div', { class: 'card2' }, h('h2', {}, 'Pedidos por facturar'));
+  if (s.bulk.running) {
+    pend.append(h('p', { class: 'muted', role: 'status', style: 'margin:0' }, `Facturando… ${s.bulk.done + s.bulk.failed} de ${s.bulk.total}`));
+    BILL_POLL = setTimeout(() => { if (location.hash.startsWith('#/facturacion')) route({ silent: true }); }, 3000);
+  } else if (!s.pending.length) pend.append(h('p', { class: 'empty-s', style: 'margin:0' }, 'No tienes pedidos pagados o despachados pendientes de factura.'));
+  else {
+    const sel = new Set(s.pending.filter(o => !o.invoice).map(o => o.id));
+    const btn = h('button', { class: 'btn primary', type: 'button', disabled: !s.ready }, icon('i-receipt', 'sm'), 'Facturar seleccionados');
+    const paint = () => { btn.lastChild.textContent = `Facturar seleccionados (${sel.size})`; btn.disabled = !s.ready || !sel.size; };
+    btn.addEventListener('click', async () => {
+      if (!(await confirmBox('¿Facturar en Siigo?', `Se crearán ${sel.size} factura(s) electrónicas${cfg.stamp ? ' y se enviarán a la DIAN' : ''}. Revisa que no sean pedidos de prueba.`, 'Sí, facturar'))) return;
+      try { await api('/api/admin/siigo/run', { method: 'POST', body: { ids: [...sel] } }); toast('Facturación iniciada'); route({ silent: true }); } catch (e) { toast(e.message, false); }
+    });
+    pend.append(h('p', { class: 'muted', style: 'margin:0' }, 'Pedidos pagados o despachados que aún no tienen factura. Desmarca los que no quieras facturar (por ejemplo, pedidos de prueba).'),
+      h('div', { class: 'ilist' }, s.pending.map(o => {
+        const ck = h('input', { type: 'checkbox', checked: sel.has(o.id), 'aria-label': `Facturar pedido ${o.code}`, on: { change: e => { e.target.checked ? sel.add(o.id) : sel.delete(o.id); paint(); } } });
+        return h('label', { class: 'irow' }, ck,
+          h('span', { class: 'irow-m' }, h('span', {}, h('a', { href: `#/pedidos/${o.id}` }, `#${o.code}`), ` · ${o.name || ''}`), h('small', { class: 'muted' }, `${dshort(o.date)} · ${o.payment_method === 'contraentrega' ? 'Contra entrega' : 'Mercado Pago'}${o.invoice?.error ? ` · ${o.invoice.error}` : ''}`)),
+          h('span', { class: 'irow-r' }, h('b', {}, fmt(o.total)), o.invoice ? invChip(o.invoice) : null));
+      })), h('div', {}, btn));
+    paint();
+  }
+  m.append(pend);
+
+  // --- Últimas facturas ---
+  m.append(h('div', { class: 'card2' }, h('h2', {}, 'Últimos movimientos'),
+    s.recent.length ? h('div', { class: 'ilist' }, s.recent.map(o => h('a', { class: 'irow nock', href: `#/pedidos/${o.id}` },
+      h('span', { class: 'irow-m' }, h('span', {}, h('b', {}, o.invoice.status === 'ok' ? o.invoice.name || 'Factura' : `#${o.code}`), ` · ${o.name || ''}`),
+        h('small', { class: 'muted' }, `Pedido #${o.code} · ${dt(o.invoice.at)}${o.invoice.status !== 'ok' && o.invoice.error ? ` · ${o.invoice.error}` : ''}`)),
+      h('span', { class: 'irow-r' }, h('b', {}, fmt(o.total)), invChip(o.invoice)))))
+      : h('p', { class: 'empty-s', style: 'margin:0' }, 'Aún no hay facturas.')));
+}
+function billingForm(c, cfg, account) {
+  const opt = (list, cur, label, none) => {
+    const o = list.map(x => h('option', { value: x.id, selected: String(x.id) === String(cur ?? '') }, label(x)));
+    if (cur && !list.some(x => String(x.id) === String(cur))) o.unshift(h('option', { value: cur, selected: true }, `ID ${cur} (guardado, ya no aparece en Siigo)`));
+    return [h('option', { value: '' }, none), ...o];
+  };
+  const sel = (name, list, label, none) => h('select', { name }, opt(list, cfg[name], label, none));
+  const fld = (t, el, help) => h('label', {}, t, el, help ? h('small', {}, help) : null);
+  const iva = c.taxes.filter(t => /iva/i.test(`${t.type} ${t.name}`));
+  const taxes = iva.length ? iva : c.taxes;
+  const docs = c.documentTypes, pays = c.paymentTypes;
+  const f = {
+    document_id: sel('document_id', docs, d => `${d.name}${d.code ? ` (${d.code})` : ''}${d.electronic && /electronic/i.test(d.electronic) ? ' · electrónica' : ''}`, 'Elige el tipo de factura'),
+    seller_id: sel('seller_id', c.users, u => u.name, 'Sin vendedor'),
+    pay_mp: sel('pay_mp', pays, p => p.name, 'Elige la forma de pago'),
+    pay_cod: sel('pay_cod', pays, p => p.name, 'Elige la forma de pago'),
+    tax_id: sel('tax_id', taxes, t => `${t.name} (${t.percentage}%)`, 'Sin IVA (no responsable de IVA)'),
+    ship_tax_id: sel('ship_tax_id', taxes, t => `${t.name} (${t.percentage}%)`, 'Sin IVA'),
+    items_mode: h('select', { name: 'items_mode' }, h('option', { value: 'product', selected: cfg.items_mode !== 'generic' }, 'Cada producto con su código de la tienda (UCS-…)'), h('option', { value: 'generic', selected: cfg.items_mode === 'generic' }, 'Un solo producto genérico de Siigo')),
+    generic_code: h('input', { name: 'generic_code', type: 'text', value: cfg.generic_code || '', placeholder: 'Ej. VENTAWEB', maxlength: 30 }),
+    account_group: sel('account_group', c.accountGroups, g => g.name, 'No crear: ya existen en Siigo'),
+    ship_code: h('input', { name: 'ship_code', type: 'text', value: cfg.ship_code || 'ENVIO', maxlength: 30 }),
+    auto: h('select', { name: 'auto' }, Object.entries(AUTO).map(([k, t]) => h('option', { value: k, selected: (cfg.auto || 'off') === k }, t))),
+    stamp: h('input', { type: 'checkbox', name: 'stamp', checked: cfg.stamp !== false }),
+    mail: h('input', { type: 'checkbox', name: 'mail', checked: cfg.mail !== false }),
+  };
+  const gen = fld('Código del producto genérico', f.generic_code, 'Debe existir en Siigo. La descripción de cada línea lleva el nombre del producto.');
+  const grp = fld('Crear en Siigo los productos que falten', f.account_group, 'Grupo de inventario donde se crean los productos nuevos de la tienda.');
+  const sync = () => { const g = f.items_mode.value === 'generic'; gen.hidden = !g; };
+  f.items_mode.addEventListener('change', sync); sync();
+  const errs = Object.entries(c.errors || {}).map(([k, v]) => `${k}: ${v}`);
+  const save = h('button', { class: 'btn primary', type: 'submit' }, icon('i-check', 'sm'), 'Guardar configuración');
+  const form = h('form', { class: 'bill-form', on: { submit: async e => {
+    e.preventDefault(); save.disabled = true;
+    const body = {}; for (const [k, el] of Object.entries(f)) body[k] = el.type === 'checkbox' ? el.checked : el.value;
+    try { await api('/api/admin/siigo/settings', { method: 'POST', body }); toast('Configuración de Siigo guardada'); route({ silent: true }); } catch (x) { toast(x.message, false); save.disabled = false; }
+  } } },
+    h('div', { class: 'fgrid' },
+      fld('Tipo de factura', f.document_id, 'Usa el comprobante de factura electrónica de venta (FV).'),
+      fld('Vendedor', f.seller_id, 'Usuario de Siigo al que se asignan las ventas en línea.'),
+      fld('Forma de pago · Mercado Pago', f.pay_mp),
+      fld('Forma de pago · Contra entrega', f.pay_cod),
+      fld('IVA de los productos', f.tax_id, 'Los precios de la tienda incluyen IVA: la factura separa la base y el impuesto.'),
+      fld('IVA del envío', f.ship_tax_id, 'Confírmalo con tu contador.'),
+      fld('Productos en la factura', f.items_mode), gen, grp,
+      fld('Código del envío en Siigo', f.ship_code, 'Servicio que se usa para cobrar el envío.'),
+      fld('Facturación', f.auto, 'Al activarla, solo se facturan automáticamente los pedidos desde ese momento.')),
+    h('label', { class: 'chk' }, f.stamp, 'Enviar la factura a la DIAN al crearla'),
+    h('label', { class: 'chk' }, f.mail, 'Enviar la factura por correo al cliente'),
+    errs.length ? h('p', { class: 'alert', style: 'margin:0' }, `Algunas listas no cargaron: ${errs.join(' · ')}`) : null,
+    h('div', {}, save));
+  return [h('h2', {}, 'Configuración'), h('p', { class: 'muted', style: 'margin:0' }, h('span', { class: 'st delivered' }, 'Conectado'), ` Siigo Nube · ${account.username || 'usuario API'}`), form];
+}
+function invoiceCard(o) {
+  const inv = o.invoice, can = !['cancelled', 'failed', 'awaiting_payment'].includes(o.stage);
+  const card = h('div', { class: 'card2' }, h('h2', {}, 'Factura electrónica'));
+  const add = (...k) => card.append(...k.flat().filter(x => x != null && x !== false));
+  const act = async (url, body, ok, btn) => {
+    if (btn) btn.disabled = true;
+    try { await api(url, { method: 'POST', body }); toast(ok); route({ silent: true }); } catch (e) { toast(e.message, false); if (btn) btn.disabled = false; }
+  };
+  if (inv?.status === 'ok') {
+    const refresh = h('button', { class: 'btn sm', type: 'button', on: { click: e => act(`/api/admin/orders/${o.id}/invoice/refresh`, {}, 'Estado actualizado', e.currentTarget) } }, icon('i-refresh', 'sm'), 'Actualizar estado');
+    const stamp = ['Accepted'].includes(inv.stamp) ? null : h('button', { class: 'btn sm', type: 'button', on: { click: e => act(`/api/admin/orders/${o.id}/invoice/refresh`, { stamp: true }, 'Enviada a la DIAN', e.currentTarget) } }, 'Enviar a la DIAN');
+    const errs = Array.isArray(inv.stamp_errors) ? inv.stamp_errors.map(x => typeof x === 'string' ? x : x.Message || x.message || JSON.stringify(x)).join(' · ') : inv.stamp_errors;
+    add(
+      h('dl', { class: 'kv' }, h('dt', {}, 'Número'), h('dd', {}, inv.name || '—'), h('dt', {}, 'Estado'), h('dd', {}, invChip(inv)),
+        h('dt', {}, 'Cliente'), h('dd', {}, inv.final ? 'Consumidor final' : inv.customer), inv.total != null ? [h('dt', {}, 'Total Siigo'), h('dd', {}, fmt(inv.total))] : null,
+        inv.cufe ? [h('dt', {}, 'CUFE'), h('dd', { class: 'cufe' }, inv.cufe)] : null, h('dt', {}, 'Creada'), h('dd', {}, dt(inv.at))),
+      errs ? h('p', { class: 'alert', style: 'margin:0' }, errs) : null,
+      o.stage === 'cancelled' ? h('p', { class: 'alert', style: 'margin:0' }, 'El pedido se canceló: crea la nota crédito de esta factura en Siigo Nube.') : null,
+      h('div', { class: 'actionbar' }, h('a', { class: 'btn sm', href: `/api/admin/orders/${o.id}/factura.pdf`, target: '_blank', rel: 'noopener' }, icon('i-download', 'sm'), 'Ver PDF'), refresh, stamp));
+    return card;
+  }
+  if (!ME.siigo) { add(h('p', { class: 'muted', style: 'margin:0' }, 'Conecta Siigo para facturar este pedido.'), h('a', { class: 'btn sm', href: '#/facturacion' }, 'Configurar facturación')); return card; }
+  if (inv?.error) add(h('p', { class: 'alert', style: 'margin:0' }, `${inv.status === 'retry' ? 'Se reintentará automáticamente. ' : ''}${inv.error}`));
+  if (!can) { add(h('p', { class: 'muted', style: 'margin:0' }, o.stage === 'cancelled' ? 'Pedido cancelado: no se factura.' : 'Se podrá facturar cuando el pago esté confirmado.')); return card; }
+  const go = h('button', { class: 'btn navy sm', type: 'button', on: { click: async e => {
+    if (await confirmBox('¿Facturar en Siigo?', `Se creará la factura electrónica del pedido #${o.code} por ${fmt(o.total)}.`, 'Sí, facturar')) act(`/api/admin/orders/${o.id}/invoice`, {}, 'Factura creada en Siigo', e.target.closest('button'));
+  } } }, icon('i-receipt', 'sm'), inv ? 'Reintentar factura' : 'Facturar en Siigo');
+  add(inv ? null : h('p', { class: 'muted', style: 'margin:0' }, 'Este pedido aún no tiene factura.'), h('div', {}, go));
+  return card;
+}
+
 // ---------- Router ----------
 let baseTitle = 'USACARGOS ADMIN', pendingShip = 0;
 const paintTitle = () => { document.title = (pendingShip ? `(${pendingShip}) ` : '') + baseTitle; };
@@ -457,7 +612,7 @@ function setBadges(n) { pendingShip = n; for (const id of ['nbShip', 'nbShip2'])
 async function route(opts = {}) {
   const m = $('#main'), [path, qs] = (location.hash.slice(1) || '/inicio').split('?'), q = new URLSearchParams(qs || ''), y = scrollY;
   const parts = path.split('/').filter(Boolean), sec = parts[0] || 'inicio';
-  const tabSec = ['vendedores', 'cupones', 'resenas', 'estadisticas'].includes(sec) ? 'mas' : sec;
+  const tabSec = ['vendedores', 'cupones', 'resenas', 'estadisticas', 'facturacion'].includes(sec) ? 'mas' : sec;
   for (const a of $$('[data-r]')) (a.dataset.r === sec || (a.closest('.tabs') && a.dataset.r === tabSec)) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   if (!opts.silent) m.replaceChildren(h('div', { class: 'sk', style: 'height:140px;border-radius:18px' }));
   try {
@@ -469,6 +624,7 @@ async function route(opts = {}) {
     else if (sec === 'vendedores') await viewSellers(frag);
     else if (sec === 'mensajes') await viewMessages(frag, q);
     else if (sec === 'cupones') await viewCoupons(frag);
+    else if (sec === 'facturacion') await viewBilling(frag);
     else if (sec === 'resenas') await viewReviews(frag, q);
     else if (sec === 'estadisticas') await viewStats(frag, q);
     else if (sec === 'mas') viewMore(frag);

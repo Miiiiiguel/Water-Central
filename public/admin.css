@@ -216,3 +216,28 @@ textarea.note{width:100%;min-height:80px;padding:10px 12px;border-radius:12px;bo
 .adm-logo img{height:34px;width:auto}
 .adm-tag{font:800 .62rem/1 var(--font-b);letter-spacing:.16em;padding:4px 6px;border-radius:6px;background:var(--brand);color:#000}
 .login-card .adm-logo{justify-content:center;padding:14px;border-radius:16px;background:#000}
+
+/* Facturación (Siigo) */
+.bill-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.bill-k{gap:2px}.bill-k b{font:800 1.8rem/1.1 var(--font-h,inherit)}.bill-k.warn b{color:var(--brand-ink,#B84A00)}.bill-k.bad b{color:#B3261E}
+@media (prefers-color-scheme:dark){.bill-k.warn b{color:#FF9A4D}.bill-k.bad b{color:#FFB4AB}}
+.bill>.card2+.card2,.bill>.alert-msg+.card2{margin-top:14px}
+.bill-form{display:grid;gap:14px}
+.fgrid{display:grid;gap:14px}
+@media(min-width:760px){.fgrid{grid-template-columns:1fr 1fr}}
+.fgrid label{display:grid;gap:6px;font-weight:700;font-size:.9rem;align-content:start}
+.fgrid select,.fgrid input{width:100%;min-height:46px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-weight:500}
+.fgrid small{font-weight:500;color:var(--muted);font-size:.8rem}
+.chk{display:flex;align-items:center;gap:10px;font-weight:700}
+.chk input,.irow input{width:20px;height:20px;flex:none;accent-color:var(--brand,#FD6301)}
+.ilist{display:grid}
+.irow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none}
+.irow.nock{grid-template-columns:minmax(0,1fr) auto}
+.irow:first-child{border-top:0}
+a.irow:hover .irow-m b{text-decoration:underline}
+.irow-m{display:grid;gap:2px;min-width:0}.irow-m small{overflow-wrap:anywhere}
+.irow-r{display:grid;justify-items:end;gap:4px}
+.steps-s{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.steps-s li{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:var(--surface-2,#F5F5F9)}
+.steps-s code{font-size:.85em;padding:1px 6px;border-radius:6px;background:var(--surface);border:1px solid var(--line)}
+.cufe{font-family:ui-monospace,monospace;font-size:.75rem;font-weight:500}

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, backend } from './store.js';
+import * as siigo from './siigo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -121,6 +122,7 @@ async function markPaid(order, how) {
   if (!order.stock_applied) { await applyStock(order, -1); patch.stock_applied = true; }
   const o = await db.updateOrder(order.id, patch);
   await event(order.id, 'paid', how);
+  autoInvoice(o, 'paid');
   return o;
 }
 async function cancelOrder(order, reason, refunded = false) {
@@ -130,8 +132,94 @@ async function cancelOrder(order, reason, refunded = false) {
   const o = await db.updateOrder(order.id, patch);
   if (order.coupon) await db.releaseCoupon(order.coupon).catch(e => console.error('cupón', e.message));
   await event(order.id, refunded ? 'refunded' : 'cancelled', reason);
+  if (order.invoice?.status === 'ok') await event(order.id, 'invoice_note', `Tiene la factura ${order.invoice.name}: crea la nota crédito en Siigo Nube para anularla.`);
   return o;
 }
+
+// ---------- Facturación electrónica en Siigo ----------
+const SIIGO_DEFAULTS = {
+  document_id: null, seller_id: null, pay_mp: null, pay_cod: null, tax_id: null, ship_tax_id: null, account_group: null,
+  items_mode: 'product', generic_code: '', ship_code: 'ENVIO', auto: 'off', stamp: true, mail: true, since: null,
+};
+let siigoCfg = { ...SIIGO_DEFAULTS };
+const loadSiigoCfg = async () => { siigoCfg = { ...SIIGO_DEFAULTS, ...((await db.getSetting('siigo').catch(() => null)) || {}) }; return siigoCfg; };
+await loadSiigoCfg();
+const siigoReady = () => siigo.configured() && !!siigoCfg.document_id && !!(siigoCfg.pay_mp || siigoCfg.pay_cod);
+const invoiceable = o => !['cancelled', 'failed', 'awaiting_payment'].includes(stage(o));
+const invoicing = new Set();
+const RETRY_MIN = [2, 5, 15, 60, 180, 720];
+async function invoiceOrder(order) {
+  const cfg = siigoCfg;
+  const fail = m => { throw new siigo.SiigoError(m, { status: 400, code: 'config' }); };
+  if (!siigo.configured()) fail('Siigo no está conectado: faltan las credenciales en el servidor.');
+  if (order.invoice?.status === 'ok') return order;
+  if (!invoiceable(order)) fail('Este pedido no se puede facturar (está cancelado o sin pago).');
+  if (invoicing.has(order.id)) fail('La factura de este pedido ya se está generando.');
+  invoicing.add(order.id);
+  const prev = order.invoice || {}, n = prev.n || 1, attempts = (prev.attempts || 0) + 1;
+  try {
+    if (!cfg.document_id) fail('Elige el tipo de factura en Facturación (Siigo).');
+    const payId = order.payment_method === 'contraentrega' ? cfg.pay_cod || cfg.pay_mp : cfg.pay_mp || cfg.pay_cod;
+    if (!payId) fail('Elige la forma de pago en Facturación (Siigo).');
+    if (cfg.items_mode === 'generic' && !cfg.generic_code) fail('Escribe el código del producto genérico en Facturación (Siigo).');
+    const docType = (await siigo.documentTypes()).find(d => String(d.id) === String(cfg.document_id));
+    if (!docType) fail('El tipo de factura elegido ya no existe en Siigo. Revisa Facturación (Siigo).');
+    const payType = (await siigo.paymentTypes()).find(p => String(p.id) === String(payId)) || { id: payId };
+    const taxList = cfg.tax_id || cfg.ship_tax_id ? await siigo.taxes() : [];
+    const pct = id => { if (!id) return 0; const t = taxList.find(x => String(x.id) === String(id)); if (!t) fail('Un impuesto elegido en Facturación ya no existe en Siigo.'); return Number(t.percentage) || 0; };
+    const taxPct = pct(cfg.tax_id), shipTaxPct = pct(cfg.ship_tax_id);
+    const cust = siigo.customerFromOrder(order);
+    await siigo.ensureCustomer(cust.body);
+    const grp = cfg.account_group;
+    if (cfg.items_mode === 'generic') await siigo.ensureProduct({ code: cfg.generic_code, name: 'Venta tienda en línea', price: 0, taxId: cfg.tax_id, accountGroup: grp });
+    else for (const i of order.items) await siigo.ensureProduct({ code: i.id, name: byId.get(i.id)?.name || i.name, price: i.price, taxId: cfg.tax_id, accountGroup: grp });
+    if (order.shipping > 0) await siigo.ensureProduct({ code: cfg.ship_code || 'ENVIO', name: 'Envío a domicilio', price: order.shipping, service: true, taxId: cfg.ship_tax_id, accountGroup: grp });
+    const observations = [
+      `Pedido en línea #${order.code} · ${STORE_NAME}`,
+      order.payment_method === 'contraentrega' ? 'Pago contra entrega' : `Pago con Mercado Pago${order.mp_payment_id ? ` #${order.mp_payment_id}` : ''}`,
+      order.coupon ? `Cupón ${order.coupon}: descuento de ${cop(order.discount || 0)} incluido en los precios` : '',
+      cust.final ? 'Cliente sin documento: consumidor final' : '',
+    ].filter(Boolean).join(' · ');
+    const { body, total } = siigo.buildInvoice({ order, settings: cfg, customerId: cust.body.identification, docType, payType, taxPct, shipTaxPct, observations });
+    const inv = siigo.summary(await siigo.createInvoice(body, `UCS${order.code}N${n}`.replace(/[^A-Za-z0-9]/g, '').slice(0, 30)));
+    const o = await db.updateOrder(order.id, { invoice: { provider: 'siigo', status: 'ok', ...inv, customer: cust.body.identification, final: cust.final, expected_total: total, attempts, n, at: nowIso(), error: null } });
+    await event(order.id, 'invoiced', `Factura ${inv.name || ''} creada en Siigo${cfg.stamp ? ' y enviada a la DIAN' : ''}`.replace('  ', ' '));
+    return o;
+  } catch (e) {
+    const transient = !(e instanceof siigo.SiigoError) || e.transient;
+    const invoice = {
+      provider: 'siigo', status: transient ? 'retry' : 'error', error: String(e.message || e).slice(0, 600), attempts, at: nowIso(),
+      n: transient ? n : n + 1, next_at: transient ? new Date(Date.now() + RETRY_MIN[Math.min(attempts, RETRY_MIN.length) - 1] * 60_000).toISOString() : null,
+    };
+    await db.updateOrder(order.id, { invoice }).catch(x => console.error('siigo guardar', x.message));
+    if (!transient || [1, 3, 6].includes(attempts)) await event(order.id, 'invoice_error', `Siigo: ${invoice.error.slice(0, 220)}`);
+    throw e;
+  } finally { invoicing.delete(order.id); }
+}
+const autoWhen = o => siigoCfg.auto === 'paid' ? o.status === 'paid' && o.paid_at : siigoCfg.auto === 'shipped' ? ['shipped', 'delivered'].includes(o.fulfillment) && (o.shipped_at || o.delivered_at) : null;
+function autoInvoice(o, when) {
+  if (!o || siigoCfg.auto !== when || !siigoReady() || o.invoice?.status === 'ok' || !invoiceable(o)) return;
+  const t = autoWhen(o); if (!t || (siigoCfg.since && Date.parse(t) < Date.parse(siigoCfg.since))) return;
+  invoiceOrder(o).catch(e => console.error('siigo', o.code, e.message));
+}
+const siigoBulk = { running: false, total: 0, done: 0, failed: 0, at: null };
+async function siigoPending({ manual = false } = {}) {
+  const orders = await db.listOrders({ limit: 400 });
+  return orders.filter(o => {
+    const inv = o.invoice;
+    if (inv?.status === 'ok' || !invoiceable(o)) return false;
+    if (manual) return o.status === 'paid' || ['shipped', 'delivered'].includes(o.fulfillment);
+    if (inv?.status === 'error') return false;
+    if (inv?.status === 'retry' && (inv.attempts >= RETRY_MIN.length || Date.parse(inv.next_at || 0) > Date.now())) return false;
+    const t = autoWhen(o); return !!t && !(siigoCfg.since && Date.parse(t) < Date.parse(siigoCfg.since));
+  }).reverse();
+}
+async function siigoSweep() {
+  if (!siigoReady() || siigoCfg.auto === 'off' || siigoBulk.running) return;
+  for (const o of await siigoPending()) await invoiceOrder(o).catch(() => {});
+}
+setInterval(() => siigoSweep().catch(e => console.error('siigo sweep', e.message)), 10 * 60_000).unref();
+setTimeout(() => siigoSweep().catch(() => {}), 30_000).unref();
 // ---------- Cupones ----------
 const couponCode = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
 const couponLabel = c => c.kind === 'percent' ? `${c.value}% de descuento` : `${cop(c.value)} de descuento`;
@@ -314,6 +402,7 @@ app.post('/api/checkout', rateLimit('checkout', 10, 600_000), wrap(async (req, r
   const b = req.body || {}, c = b.customer || {};
   const customer = {
     name: str(c.name, 80), email: str(c.email, 120).toLowerCase(), phone: str(c.phone, 20), doc: str(c.doc, 20),
+    doc_type: siigo.ID_TYPES[c.doc_type] ? c.doc_type : 'CC', company: c.doc_type === 'NIT' ? str(c.company, 100) : '',
     address: str(c.address, 160), city: str(c.city, 60), dept: str(c.dept, 60), notes: str(c.notes, 300),
   };
   if (customer.name.length < 3 || !isEmail(customer.email) || !isPhone(customer.phone) || customer.address.length < 6 || !customer.city || !customer.dept)
@@ -418,7 +507,20 @@ app.get('/api/orders/:id/status', rateLimit('ostatus', 120, 600_000), wrap(async
     items: o.items.map(i => ({ id: i.id, name: i.name, qty: i.qty, price: i.price, image: byId.get(i.id)?.image || null })),
     subtotal: o.subtotal, discount: o.discount || 0, coupon: o.coupon || null, shipping: o.shipping, total: o.total,
     reviewed: stage(o) === 'delivered' ? (await db.listReviews({ order_id: o.id }).catch(() => [])).map(r => r.product_id) : [],
+    invoice: o.invoice?.status === 'ok' && !o.invoice.annulled ? { name: o.invoice.name } : null,
   });
+}));
+// PDF de la factura electrónica para el cliente (enlace privado por UUID)
+async function sendInvoicePdf(res, o) {
+  if (!o || o.invoice?.status !== 'ok' || !o.invoice.id) return res.status(404).json({ error: 'Este pedido aún no tiene factura.' });
+  const j = await siigo.invoicePdf(o.invoice.id);
+  const b64 = j?.base64 || j?.Base64 || '';
+  if (!b64) return res.status(502).json({ error: 'Siigo no devolvió el PDF. Intenta más tarde.' });
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="Factura-${String(o.invoice.name || o.code).replace(/[^A-Za-z0-9-]/g, '')}.pdf"`, 'Cache-Control': 'private, no-store' }).send(Buffer.from(b64, 'base64'));
+}
+app.get('/api/orders/:id/factura.pdf', rateLimit('opdf', 20, 600_000), wrap(async (req, res) => {
+  const o = isUuid(req.params.id) ? await db.getOrder(req.params.id) : null;
+  try { await sendInvoicePdf(res, o); } catch (e) { res.status(502).json({ error: 'No se pudo descargar la factura. Intenta más tarde.' }); }
 }));
 
 if (DEMO) {
@@ -438,7 +540,7 @@ app.post('/api/admin/login', rateLimit('login', 10, 900_000), (req, res) => {
   res.json({ ok: true });
 });
 app.post('/api/admin/logout', (_req, res) => { res.set('Set-Cookie', `ucs_adm=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${PROD ? '; Secure' : ''}`); res.json({ ok: true }); });
-app.get('/api/admin/me', (req, res) => res.json({ admin: isAdmin(req), storeName: STORE_NAME, backend, carriers: Object.keys(CARRIERS), commissionPct: COMMISSION_PCT, baseUrl: BASE_URL, whatsapp: WHATSAPP }));
+app.get('/api/admin/me', (req, res) => res.json({ admin: isAdmin(req), storeName: STORE_NAME, backend, carriers: Object.keys(CARRIERS), commissionPct: COMMISSION_PCT, baseUrl: BASE_URL, whatsapp: WHATSAPP, siigo: siigo.configured() }));
 
 const dayKey = iso => new Date(new Date(iso).getTime() - 5 * 3600_000).toISOString().slice(0, 10); // hora de Colombia
 app.get('/api/admin/dashboard', adminOnly, wrap(async (_req, res) => {
@@ -549,6 +651,7 @@ app.post('/api/admin/orders/:id/action', adminOnly, wrap(async (req, res) => {
     if (carrier !== 'Entrega propia' && !tracking) return fail('Escribe el número de guía.');
     o = await db.updateOrder(o.id, { fulfillment: 'shipped', shipped_at: nowIso(), packed_at: o.packed_at || nowIso(), carrier, tracking: tracking || null });
     await event(o.id, 'shipped', `${carrier}${tracking ? ` · guía ${tracking}` : ''}`);
+    autoInvoice(o, 'shipped');
   } else if (action === 'deliver') {
     if (st !== 'shipped') return fail('Primero marca el pedido como enviado.');
     o = await db.updateOrder(o.id, { fulfillment: 'delivered', delivered_at: nowIso() }); await event(o.id, 'delivered', 'Entregado al cliente');
@@ -568,6 +671,89 @@ app.post('/api/admin/orders/:id/note', adminOnly, wrap(async (req, res) => {
   const o = await db.updateOrder(req.params.id, { admin_note: note });
   if (note) await event(req.params.id, 'note', note);
   res.json(adminOrder(o));
+}));
+// ---------- Facturación (Siigo) en el panel ----------
+const siigoState = async () => {
+  const orders = await db.listOrders({ limit: 400 }).catch(() => []);
+  const count = st => orders.filter(o => o.invoice?.status === st).length;
+  const pending = siigo.configured() ? await siigoPending({ manual: true }).catch(() => []) : [];
+  return {
+    configured: siigo.configured(), account: siigo.account(), settings: siigoCfg, ready: siigoReady(), bulk: siigoBulk,
+    counts: { ok: count('ok'), error: count('error'), retry: count('retry'), pending: pending.length },
+    pending: pending.slice(-50).reverse().map(o => ({ id: o.id, code: o.code, name: o.customer?.name, total: o.total, date: o.paid_at || o.created_at, invoice: o.invoice || null, payment_method: o.payment_method, stage: stage(o) })),
+    recent: orders.filter(o => o.invoice).sort((a, b) => String(b.invoice.at).localeCompare(String(a.invoice.at))).slice(0, 25)
+      .map(o => ({ id: o.id, code: o.code, name: o.customer?.name, total: o.total, invoice: o.invoice, stage: stage(o) })),
+  };
+};
+const siigoFail = (res, e) => res.status(e instanceof siigo.SiigoError && !e.transient ? 400 : 502).json({ error: e.message || 'Error con Siigo' });
+app.get('/api/admin/siigo', adminOnly, wrap(async (_req, res) => res.json(await siigoState())));
+app.post('/api/admin/siigo/test', adminOnly, wrap(async (_req, res) => {
+  siigo.clearCache();
+  try {
+    const c = await siigo.catalogs();
+    const on = x => x.active !== false;
+    res.json({
+      ok: true, errors: c.errors,
+      documentTypes: c.documentTypes.filter(on).map(d => ({ id: d.id, code: d.code, name: d.name, electronic: d.electronic_type || null, decimals: d.decimals !== false })),
+      paymentTypes: c.paymentTypes.filter(on).map(p => ({ id: p.id, name: p.name, type: p.type || '', due_date: !!p.due_date })),
+      taxes: c.taxes.filter(on).map(t => ({ id: t.id, name: t.name, type: t.type, percentage: t.percentage })),
+      users: c.users.filter(on).map(u => ({ id: u.id, name: [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || u.email || `Usuario ${u.id}` })),
+      accountGroups: c.accountGroups.filter(on).map(g => ({ id: g.id, name: g.name })),
+    });
+  } catch (e) { siigoFail(res, e); }
+}));
+app.post('/api/admin/siigo/settings', adminOnly, wrap(async (req, res) => {
+  const b = req.body || {}, id = v => (v === '' || v === null || v === undefined) ? null : (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
+  const next = { ...siigoCfg };
+  for (const k of ['document_id', 'seller_id', 'pay_mp', 'pay_cod', 'tax_id', 'ship_tax_id', 'account_group']) if (k in b) { const v = id(b[k]); if (v === undefined) return res.status(400).json({ error: `Valor no válido en ${k}` }); next[k] = v; }
+  if ('items_mode' in b) next.items_mode = b.items_mode === 'generic' ? 'generic' : 'product';
+  const code = v => String(v ?? '').trim().toUpperCase().replace(/[^A-Z0-9_.-]/g, '').slice(0, 30);
+  if ('generic_code' in b) next.generic_code = code(b.generic_code);
+  if ('ship_code' in b) next.ship_code = code(b.ship_code) || 'ENVIO';
+  for (const k of ['stamp', 'mail']) if (k in b) next[k] = !!b[k];
+  if ('auto' in b) {
+    const a = ['off', 'paid', 'shipped'].includes(b.auto) ? b.auto : 'off';
+    if (a !== 'off' && (a !== siigoCfg.auto || !siigoCfg.since)) next.since = nowIso(); // solo se facturan automáticamente los pedidos desde ahora
+    next.auto = a;
+  }
+  if (next.auto !== 'off' && !next.document_id) return res.status(400).json({ error: 'Para facturar automáticamente elige primero el tipo de factura.' });
+  if (next.items_mode === 'generic' && !next.generic_code) return res.status(400).json({ error: 'Escribe el código del producto genérico que existe en Siigo.' });
+  await db.setSetting('siigo', next); siigoCfg = next;
+  res.json(await siigoState());
+}));
+app.post('/api/admin/siigo/run', adminOnly, wrap(async (req, res) => {
+  if (!siigoReady()) return res.status(400).json({ error: 'Completa la configuración de Siigo antes de facturar.' });
+  if (siigoBulk.running) return res.json(await siigoState());
+  const ids = new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).filter(isUuid));
+  const list = (await siigoPending({ manual: true })).filter(o => ids.has(o.id)).slice(0, 50);
+  if (!list.length) return res.status(400).json({ error: 'Elige los pedidos que quieres facturar.' });
+  Object.assign(siigoBulk, { running: true, total: list.length, done: 0, failed: 0, at: nowIso() });
+  (async () => {
+    for (const o of list) { try { await invoiceOrder(await db.getOrder(o.id)); siigoBulk.done++; } catch { siigoBulk.failed++; } }
+    siigoBulk.running = false;
+  })();
+  res.json(await siigoState());
+}));
+const orderOr404 = async (req, res) => { const o = isUuid(req.params.id) ? await db.getOrder(req.params.id) : null; if (!o) res.status(404).json({ error: 'Pedido no encontrado' }); return o; };
+app.post('/api/admin/orders/:id/invoice', adminOnly, wrap(async (req, res) => {
+  const o = await orderOr404(req, res); if (!o) return;
+  try { res.json(adminOrder(await invoiceOrder(o))); } catch (e) { siigoFail(res, e); }
+}));
+app.post('/api/admin/orders/:id/invoice/refresh', adminOnly, wrap(async (req, res) => {
+  const o = await orderOr404(req, res); if (!o) return;
+  if (o.invoice?.status !== 'ok') return res.status(400).json({ error: 'Este pedido no tiene factura.' });
+  try {
+    if (req.body?.stamp) await siigo.stampInvoice(o.invoice.id);
+    const inv = siigo.summary(await siigo.getInvoice(o.invoice.id));
+    if (inv.stamp === 'Rejected' && !inv.stamp_errors) inv.stamp_errors = await siigo.stampErrors(o.invoice.id);
+    const u = await db.updateOrder(o.id, { invoice: { ...o.invoice, ...inv, checked_at: nowIso() } });
+    if (req.body?.stamp) await event(o.id, 'invoiced', `Factura ${inv.name} enviada a la DIAN`);
+    res.json(adminOrder(u));
+  } catch (e) { siigoFail(res, e); }
+}));
+app.get('/api/admin/orders/:id/factura.pdf', adminOnly, wrap(async (req, res) => {
+  const o = await orderOr404(req, res); if (!o) return;
+  try { await sendInvoicePdf(res, o); } catch (e) { siigoFail(res, e); }
 }));
 app.get('/api/admin/products', adminOnly, wrap(async (_req, res) => { await loadProducts(); res.json(allProducts); }));
 app.post('/api/admin/products/:id', adminOnly, wrap(async (req, res) => {

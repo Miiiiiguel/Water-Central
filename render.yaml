@@ -50,3 +50,9 @@ services:
         sync: false
       - key: CONTACT_PHONE
         sync: false
+      - key: SIIGO_USERNAME
+        sync: false
+      - key: SIIGO_ACCESS_KEY
+        sync: false
+      - key: SIIGO_PARTNER_ID
+        value: USACARGOSSHOP

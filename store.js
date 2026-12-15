@@ -49,15 +49,17 @@ const remote = {
   listStats: since => rpc('stats', { since }),
   listReviews: (f = {}) => rpc('reviews', f),
   updateReview: (id, patch) => rpc('review_update', { id, ...patch }),
+  getSetting: key => rpc('setting_get', { key }),
+  setSetting: (key, value) => rpc('setting_set', { key, value }),
 };
 
 // ---------- Local (JSON) ----------
-const DB_FILE = path.join(__dirname, 'data', 'db.json');
+const DB_FILE = process.env.LOCAL_DB_FILE ? path.resolve(process.env.LOCAL_DB_FILE) : path.join(__dirname, 'data', 'db.json'); // LOCAL_DB_FILE: solo pruebas
 const SEED = path.join(__dirname, 'data', 'products.json');
 function read() {
   let db;
   try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { db = {}; }
-  db.affiliates ??= []; db.orders ??= []; db.events ??= []; db.messages ??= []; db.coupons ??= []; db.reviews ??= []; db.stats ??= [];
+  db.affiliates ??= []; db.orders ??= []; db.events ??= []; db.messages ??= []; db.coupons ??= []; db.reviews ??= []; db.stats ??= []; db.settings ??= {};
   if (!db.products) {
     const seed = JSON.parse(fs.readFileSync(SEED, 'utf8'));
     db.products = seed.map((p, i) => ({ active: true, sort: i, cost: null, ...p, updated_at: new Date().toISOString() }));
@@ -88,7 +90,7 @@ const local = {
     const row = {
       id, code: id.replace(/-/g, '').slice(0, 8).toUpperCase(), status: 'pending', payment_method: 'mercadopago', fulfillment: 'unfulfilled',
       commission: 0, commission_status: 'none', stock_applied: false, discount: 0, coupon: null, carrier: null, tracking: null, admin_note: null,
-      created_at: now(), updated_at: now(), paid_at: null, packed_at: null, shipped_at: null, delivered_at: null, cancelled_at: null, ...o,
+      created_at: now(), updated_at: now(), paid_at: null, packed_at: null, shipped_at: null, delivered_at: null, cancelled_at: null, invoice: null, ...o,
     };
     db.orders.push(row); write(db); return row;
   },
@@ -144,6 +146,8 @@ const local = {
     for (const k of ['status', 'admin_note']) if (patch[k] !== undefined) m[k] = patch[k];
     m.updated_at = now(); write(db); return m;
   },
+  async getSetting(key) { return read().settings[key] ?? null; },
+  async setSetting(key, value) { const db = read(); db.settings[key] = value; write(db); return value; },
 };
 
 export const db = backend === 'supabase' ? remote : local;
