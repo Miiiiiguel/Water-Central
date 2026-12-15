@@ -13,7 +13,7 @@ describe('the data', () => {
     expect(CLIENT_TYPES).toEqual(['Normal', 'VIP']);
     // Export: "Tarifa Descuento" is the list price × 0.85 (public) and × 0.62 (VIP).
     expect(DISCOUNTS).toEqual({ normal: 15, vip: 38 });
-    expect(DISCOUNTS_IMPORT).toEqual({ normal: 10, vip: 25 });
+    expect(DISCOUNTS_IMPORT).toEqual({ normal: 20, vip: 30 });
   });
 
   it('has every destination in a zone of each table, or none, with no duplicate id', () => {
@@ -230,12 +230,12 @@ describe('importar (hacia Colombia)', () => {
     expect(listPrice('3', 35, 'importar')).toBe(819.66);
   });
 
-  it('quotes an import from the rest of the US, VIP: list minus 25%', () => {
+  it('quotes an import from the rest of the US, VIP: list minus 30%', () => {
     const q = quote({ customerType: 'VIP', destination: '196', direction: 'importar', packages: [{ weight: 5 }] }, HOY, []);
     expect(q.direction).toBe('importar');
     expect(q.zone).toBe('3');
-    // The import discount stays 25 % for VIP.
-    expect(q.pricing).toEqual({ list_price: 236.81, discount_percent: 25, discount_amount: 59.2, fuel_percent: null, fuel_amount: 0, final_price: 177.61 });
+    // Al importar: Normal 20 %, VIP 30 % (dic. 2026).
+    expect(q.pricing).toEqual({ list_price: 236.81, discount_percent: 30, discount_amount: 71.04, fuel_percent: null, fuel_amount: 0, final_price: 165.77 });
   });
 
   it('exports by default', () => {

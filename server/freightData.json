@@ -29,12 +29,12 @@
   {
    "type": "Normal",
    "discount_percent": 15.0,
-   "discount_import_percent": 10.0
+   "discount_import_percent": 20.0
   },
   {
    "type": "VIP",
    "discount_percent": 38.0,
-   "discount_import_percent": 25.0
+   "discount_import_percent": 30.0
   }
  ],
  "zones": [
