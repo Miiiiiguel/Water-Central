@@ -18,7 +18,7 @@ interface Props {
   onPais: (iso: string) => void;
   cumple: boolean;
   /** Arancel por unidad que resulta, para mostrarlo junto a la partida. */
-  derecho: { usd: number; texto: string; calculable: boolean; preferencial: boolean; falta?: string } | null;
+  derecho: { usd: number | null; texto: string; calculable: boolean; preferencial: boolean; falta?: string } | null;
   /**
    * El destino no es EE. UU.: el código sólo sirve para llegar a la
    * subpartida de 6 dígitos, y las tarifas de EE. UU. no se muestran.
@@ -171,7 +171,7 @@ export default function PartidaArancel({ es, detalle, onDetalle, pais, onPais, c
                 <>
                   {es ? 'El cálculo usa' : 'The projection uses'} <b>{derecho.texto}</b>
                   {derecho.preferencial ? (es ? ' (tarifa preferencial)' : ' (preferential rate)') : ''}:{' '}
-                  <b>{fmt(derecho.usd)}</b> {es ? 'de arancel por unidad.' : 'of duty per unit.'}
+                  {derecho.usd !== null ? <><b>{fmt(derecho.usd)}</b> {es ? 'de arancel por unidad.' : 'of duty per unit.'}</> : <span className="text-muted-foreground">{es ? 'el valor por unidad lo ves al desbloquear el desglose de costos.' : 'unlock the cost breakdown to see the amount per unit.'}</span>}
                 </>
               ) : (
                 <>
@@ -180,7 +180,7 @@ export default function PartidaArancel({ es, detalle, onDetalle, pais, onPais, c
                     : es ? 'Esta tarifa no se puede calcular con un solo precio' : 'This rate cannot be computed from a single price'}{' '}
                   (<b>{derecho.texto || '—'}</b>).{' '}
                   {derecho.falta === 'volumen' && (es ? 'Escribe abajo el contenido por unidad (ml). ' : 'Type the content per unit (ml) below. ')}
-                  {es ? 'Mientras la confirmas con tu agente de aduanas, el cálculo usa un 8 % estimado' : 'Until your customs broker confirms it, the projection uses an 8% estimate'}: <b>{fmt(derecho.usd)}</b> {es ? 'por unidad.' : 'per unit.'}
+                  {es ? 'Mientras la confirmas con tu agente de aduanas, el cálculo usa un 8 % estimado' : 'Until your customs broker confirms it, the projection uses an 8% estimate'}{derecho.usd !== null ? <>: <b>{fmt(derecho.usd)}</b> {es ? 'por unidad.' : 'per unit.'}</> : '.'}
                 </>
               )}
             </p>

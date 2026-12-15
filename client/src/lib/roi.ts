@@ -91,7 +91,8 @@ export interface Proyeccion {
   resumen: { cons1: AnioUnoResumen; opt1: AnioUnoResumen; cons2: AnioDosResumen; opt2: AnioDosResumen };
   /** `unidades`: el primer envío (los tres primeros meses de ventas del escenario conservador). */
   inversion: { productCost: number; logistics: number; marketing3: number; total: number; unidades: number };
-  derecho: { usd: number; calculable: boolean; falta?: string } | null;
+  /** `usd` es null hasta desbloquear el desglose: gratis sólo se ve la tarifa. */
+  derecho: { usd: number | null; calculable: boolean; falta?: string } | null;
   envioAplica: boolean;
   /** Con descuentos en fechas especiales: lo que cambia el año 1 frente a no hacerlos. */
   efectoPromos?: Record<Scenario, { unidades: number; ventas: number; utilidad: number }>;

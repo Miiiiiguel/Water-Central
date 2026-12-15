@@ -149,7 +149,7 @@ function ResultadoRoi({ es }: { es: boolean }) {
   ];
   return (
     <div className="rounded-2xl border border-gray-100 bg-gray-50 p-3">
-      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-accent">{es ? 'Resultado ROI · ejemplo' : 'ROI result · example'}</p>
+      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-accent">{es ? 'Análisis financiero · ejemplo' : 'Financial analysis · example'}</p>
       {filas.map(([k, v, c]) => (
         <p key={k} className="flex items-center justify-between gap-2 py-0.5 text-xs">
           <span className="text-muted-foreground">{k}</span>

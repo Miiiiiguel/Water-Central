@@ -126,12 +126,18 @@ describe('lo que viaja al navegador', () => {
     expect(r.desbloqueado).toEqual({ detalle: true, pronostico: true });
   });
 
-  it('returns the duty per unit of the chosen code, on CIF outside the US', () => {
+  it('returns the duty per unit of the chosen code, on CIF outside the US, once the breakdown is unlocked', () => {
     const tasa = parseTasa('10%');
-    const us = proyeccion({ ...BASE, hts: { codigo: '6109100012', tasa } }, { detalle: false, pronostico: false });
+    const us = proyeccion({ ...BASE, hts: { codigo: '6109100012', tasa } }, { detalle: true, pronostico: false });
     expect(us.derecho!.usd).toBeCloseTo(1.2, 9);
-    const es = proyeccion({ ...BASE, destino: 'ES', hts: { codigo: '6109100010', tasa } }, { detalle: false, pronostico: false });
+    const es = proyeccion({ ...BASE, destino: 'ES', hts: { codigo: '6109100010', tasa } }, { detalle: true, pronostico: false });
     expect(es.derecho!.usd).toBeGreaterThan(1.2);
+  });
+
+  it('keeps the duty amount out of the free result: only the rate is shown', () => {
+    const tasa = parseTasa('10%');
+    const libre = proyeccion({ ...BASE, hts: { codigo: '6109100012', tasa } }, { detalle: false, pronostico: false });
+    expect(libre.derecho).toMatchObject({ usd: null, calculable: true });
   });
 
   it('rejects nonsense instead of computing it', () => {

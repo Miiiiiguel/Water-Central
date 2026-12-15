@@ -46,7 +46,7 @@ interface Herramienta {
 const HERRAMIENTAS: Herramienta[] = [
   {
     icon: Calculator,
-    titulo: { es: 'Calculadora ROI', en: 'ROI calculator' },
+    titulo: { es: 'Análisis financiero', en: 'Financial analysis' },
     texto: { es: 'Tu retorno mes a mes, con tus números', en: 'Your month-by-month return, with your numbers' },
     href: '#roi',
   },

@@ -67,8 +67,8 @@ export const knowledgeBase: KnowledgeEntry[] = [
       'flujo de caja', 'payback', 'return', 'profit', 'margin', 'how much do i make', 'investment',
     ],
     answer: {
-      es: 'Tenemos una calculadora de ROI: escribís precio, costo, peso, inventario y presupuesto, y te muestra utilidad, margen, cuándo recuperás la inversión y el flujo de caja mes a mes de dos años. Es gratis y te la abro ahora.',
-      en: 'We have an ROI calculator: type your price, cost, weight, inventory and budget, and it shows profit, margin, when you recover the investment and the month-by-month cash flow for two years. It is free — let me open it.',
+      es: 'Tenemos un análisis financiero gratis: escribís precio, costo, peso, inventario y presupuesto, y te muestra utilidad, margen, cuándo recuperás la inversión y el flujo de caja mes a mes de dos años. Es gratis y te la abro ahora.',
+      en: 'We have a free financial analysis: type your price, cost, weight, inventory and budget, and it shows profit, margin, when you recover the investment and the month-by-month cash flow for two years. It is free — let me open it.',
     },
     route: '/roi',
   },
@@ -76,8 +76,8 @@ export const knowledgeBase: KnowledgeEntry[] = [
     id: 'precio',
     keywords: ['precio', 'cuesta', 'cuanto', 'cuánto', 'costo', 'tarifa', 'price', 'cost', 'how much', 'pricing'],
     answer: {
-      es: 'El diagnóstico básico es gratis. El diagnóstico con pasos a seguir cuesta USD 69 e incluye una llamada con uno de nuestros especialistas. Nuevos canales de venta: investigación de mercado de Amazon y TikTok Shop, USD 499; estructuración del canal comercial con retorno de inversión, flujo de caja e inversiones recomendadas, USD 499; todo lo anterior más plan de contenido con 3 videos diarios hechos con IA y un mes de Marco Polo IA, USD 1.200. Los tokens para inteligencia de mercado y de aduanas: 10 por USD 19.90, 50 por USD 85 y 100 por USD 150 (no sirven para el ROI).',
-      en: 'The basic diagnosis is free. The diagnosis with next steps costs USD 69 and includes a call with one of our specialists. New sales channels: Amazon and TikTok Shop market research, USD 499; sales-channel setup with ROI, cash flow and recommended investments, USD 499; all of the above plus a content plan with 3 AI-made videos a day and one month of Marco Polo AI, USD 1,200. Tokens for market and customs intelligence: 10 for USD 19.90, 50 for USD 85 and 100 for USD 150 (not valid for the ROI).',
+      es: 'El diagnóstico básico es gratis. El diagnóstico con pasos a seguir cuesta USD 69 e incluye una llamada con uno de nuestros especialistas. Nuevos canales de venta: investigación de mercado de Amazon y TikTok Shop, USD 499; estructuración del canal comercial con retorno de inversión, flujo de caja e inversiones recomendadas, USD 499; todo lo anterior más plan de contenido con 3 videos diarios hechos con IA y un mes de Marco Polo IA, USD 1.200; y todo eso más la apertura de un canal de venta con capacitación y acompañamiento por 30 días, USD 1.999. Si sólo quieres abrir un canal (TikTok Shop, Amazon o Shopify), cada apertura cuesta USD 999 con capacitación y acompañamiento personalizado: 4 sesiones durante un mes. Los tokens para inteligencia de mercado y de aduanas: 10 por USD 19.90, 50 por USD 85 y 100 por USD 150 (no sirven para el análisis financiero).',
+      en: 'The basic diagnosis is free. The diagnosis with next steps costs USD 69 and includes a call with one of our specialists. New sales channels: Amazon and TikTok Shop market research, USD 499; sales-channel setup with return on investment, cash flow and recommended investments, USD 499; all of the above plus a content plan with 3 AI-made videos a day and one month of Marco Polo AI, USD 1,200; and all that plus opening one sales channel with training and 30 days of support, USD 1,999. To open just one channel (TikTok Shop, Amazon or Shopify), each opening costs USD 999 with personalized training and support: 4 sessions over a month. Tokens for market and customs intelligence: 10 for USD 19.90, 50 for USD 85 and 100 for USD 150 (not valid for the financial analysis).',
     },
     action: 'planes',
   },
@@ -335,8 +335,8 @@ const CHIPS: Record<string, { es: QuickReply; en: QuickReply }> = {
     en: { label: 'How much is it?', value: 'how much does it cost' },
   },
   roi: {
-    es: { label: 'Calcular mi ROI', value: 'calculadora roi' },
-    en: { label: 'Work out my ROI', value: 'roi calculator' },
+    es: { label: 'Hacer mi análisis financiero', value: 'calculadora roi' },
+    en: { label: 'Run my financial analysis', value: 'roi calculator' },
   },
   logistica: {
     es: { label: 'Cotizar un flete', value: 'cuanto cuesta el flete' },

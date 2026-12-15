@@ -59,19 +59,19 @@ const PREGUNTAS = {
   es: [
     { p: '¿Qué es un token?', r: 'Una consulta: una búsqueda en TikTok Shop o en comercio exterior, o la lectura de una etiqueta con foto. Cada cuenta tiene 2 consultas gratis por día; los tokens se usan cuando esas se acaban.' },
     { p: '¿Los tokens vencen?', r: 'No: quedan en tu cuenta hasta que los uses.' },
-    { p: '¿Sirven para la calculadora ROI?', r: 'No. Los tokens son para inteligencia de mercado y de aduanas (y los videos y guiones). Los reportes del ROI se desbloquean aparte, dentro de la calculadora.' },
+    { p: '¿Sirven para el análisis financiero?', r: 'No. Los tokens son para inteligencia de mercado y de aduanas (y los videos y guiones). Los reportes del análisis financiero se desbloquean aparte, dentro del análisis.' },
     { p: '¿En qué orden se gastan?', r: 'Primero las 2 gratis del día y después tus tokens. Si tienes un plan con tokens del mes, esos se gastan antes.' },
     { p: '¿Qué pasa si una consulta falla?', r: 'Si la fuente no responde o la foto no se pudo leer, el token se devuelve solo. Sólo se descuenta una consulta que trajo respuesta.' },
-    { p: '¿Qué sigue siendo gratis?', r: 'El diagnóstico de madurez (la parte gratuita), la ruta exportadora, la calculadora de fletes y la calculadora de ROI con el arancel real.' },
+    { p: '¿Qué sigue siendo gratis?', r: 'El diagnóstico de madurez (la parte gratuita), la ruta exportadora, la calculadora de fletes y el análisis financiero con el arancel real.' },
     { p: '¿Cómo pago?', r: 'En Colombia, en pesos con Wompi (tarjeta, PSE, Nequi). Fuera de Colombia, con tarjeta internacional; tu banco hace la conversión.' },
   ],
   en: [
     { p: 'What is a token?', r: 'One lookup: a TikTok Shop or foreign-trade search, or reading a label from a photo. Every account gets 2 free lookups a day; tokens are used once those run out.' },
     { p: 'Do tokens expire?', r: 'No: they stay in your account until used.' },
-    { p: 'Do they work for the ROI calculator?', r: 'No. Tokens are for market and customs intelligence (and videos and scripts). ROI reports unlock separately, inside the calculator.' },
+    { p: 'Do they work for the financial analysis?', r: 'No. Tokens are for market and customs intelligence (and videos and scripts). Financial-analysis reports unlock separately, inside the analysis.' },
     { p: 'In what order are they spent?', r: 'First the 2 free ones of the day, then your tokens. If you have a plan with monthly tokens, those go first.' },
     { p: 'What if a lookup fails?', r: 'If the source does not answer or the photo could not be read, the token comes back on its own. Only a lookup that returned an answer is charged.' },
-    { p: 'What stays free?', r: 'The maturity diagnosis (the free part), the export roadmap, the freight calculator and the ROI calculator with the real duty.' },
+    { p: 'What stays free?', r: 'The maturity diagnosis (the free part), the export roadmap, the freight calculator and the financial analysis with the real duty.' },
     { p: 'How do I pay?', r: 'In Colombia, in pesos with Wompi (card, PSE, Nequi). Outside Colombia, with an international card; your bank converts.' },
   ],
 };
@@ -227,7 +227,7 @@ export default function Tokens() {
         <div className="mx-auto mt-10 max-w-6xl text-center">
           <h2 className="text-2xl font-black text-primary md:text-3xl">{es ? 'Planes de tokens' : 'Token packs'}</h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
-            {es ? 'Se usan para inteligencia de mercado y de aduanas. No vencen. No son válidos para el ROI.' : 'Used for market and customs intelligence. They never expire. Not valid for the ROI.'}
+            {es ? 'Se usan para inteligencia de mercado y de aduanas. No vencen. No son válidos para el análisis financiero.' : 'Used for market and customs intelligence. They never expire. Not valid for the financial analysis.'}
           </p>
         </div>
         <section className="mx-auto my-8 grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">

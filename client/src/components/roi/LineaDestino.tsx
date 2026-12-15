@@ -16,7 +16,7 @@ interface Props {
   cumple: boolean;
   arancel: ArancelDestino | null;
   onArancel: (a: ArancelDestino | null) => void;
-  derecho: { usd: number; texto: string; calculable: boolean; preferencial: boolean } | null;
+  derecho: { usd: number | null; texto: string; calculable: boolean; preferencial: boolean } | null;
   /**
    * La fuente en vivo no respondió (true) o volvió (false). La página
    * ofrece entonces escribir la tarifa a mano, para no quedar trabada.
@@ -135,12 +135,12 @@ export default function LineaDestino({ es, destino, hs6, origen, cumple, arancel
                 <>
                   {es ? 'El cálculo usa' : 'The projection uses'} <b>{derecho.texto}</b>
                   {derecho.preferencial ? (es ? ' (tarifa preferencial)' : ' (preferential rate)') : ''}{' '}
-                  {es ? 'sobre producto + flete' : 'on product + freight'}: <b>{fmt(derecho.usd)}</b> {es ? 'de arancel por unidad.' : 'of duty per unit.'}
+                  {es ? 'sobre producto + flete' : 'on product + freight'}: {derecho.usd !== null ? <><b>{fmt(derecho.usd)}</b> {es ? 'de arancel por unidad.' : 'of duty per unit.'}</> : <span className="text-muted-foreground">{es ? 'el valor por unidad lo ves al desbloquear el desglose de costos.' : 'unlock the cost breakdown to see the amount per unit.'}</span>}
                 </>
               ) : (
                 <>
                   {es ? 'Esta tarifa no se puede calcular con un solo precio' : 'This rate cannot be computed from a single price'} (<b>{derecho.texto || '—'}</b>).{' '}
-                  {es ? 'Mientras la confirmas con tu agente de aduanas, el cálculo usa un 8 % estimado' : 'Until your customs broker confirms it, the projection uses an 8% estimate'}: <b>{fmt(derecho.usd)}</b> {es ? 'por unidad.' : 'per unit.'}
+                  {es ? 'Mientras la confirmas con tu agente de aduanas, el cálculo usa un 8 % estimado' : 'Until your customs broker confirms it, the projection uses an 8% estimate'}{derecho.usd !== null ? <>: <b>{fmt(derecho.usd)}</b> {es ? 'por unidad.' : 'per unit.'}</> : '.'}
                 </>
               )}
             </p>

@@ -157,7 +157,7 @@ export function Panel({ f, es }: { f: PortalFabricante; es: boolean }) {
           : es ? 'Tu pauta no está activa: no sales en las búsquedas.' : 'Your listing is not active: you do not show up in searches.'];
   const lugares = [
     { k: 'chat' as const, t: es ? 'Asistente Marco Polo' : 'Marco Polo assistant' },
-    { k: 'roi' as const, t: es ? 'Calculadora de rentabilidad' : 'ROI calculator' },
+    { k: 'roi' as const, t: es ? 'Análisis financiero' : 'Financial analysis' },
     { k: 'directorio' as const, t: es ? 'Directorio de fabricantes' : 'Manufacturer directory' },
   ];
   const totalLugares = Math.max(1, lugares.reduce((n, l) => n + f.lugares[l.k], 0));

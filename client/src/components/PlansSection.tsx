@@ -80,10 +80,28 @@ const plans: Plan[] = [
       es: ['Investigación de mercado + estructuración del canal', 'Plan de contenido con 3 videos diarios generados con IA', 'Un mes de acceso a Marco Polo IA (200 tokens)'],
       en: ['Market research + sales-channel setup', 'Content plan with 3 AI-generated videos a day', 'One month of Marco Polo AI (200 tokens)'],
     },
-    highlighted: true,
     checkoutPlan: 'plan_completo',
   },
+  {
+    id: 'plan_apertura',
+    grupo: 'canales',
+    title: { es: 'Todo incluido + apertura', en: 'All included + opening' },
+    price: { es: 'USD 1.999', en: 'USD 1,999' },
+    features: {
+      es: ['Todo lo del plan Todo incluido', 'Apertura de un canal de venta: TikTok Shop, Amazon o Shopify*', 'Capacitación y acompañamiento por 30 días'],
+      en: ['Everything in the All included plan', 'Opening one sales channel: TikTok Shop, Amazon or Shopify*', 'Training and support for 30 days'],
+    },
+    highlighted: true,
+    checkoutPlan: 'plan_apertura',
+  },
 ];
+
+// *Abrir un solo canal, sin lo demás.
+const APERTURAS = [
+  { plan: 'apertura_tiktok', nombre: 'TikTok Shop' },
+  { plan: 'apertura_amazon', nombre: 'Amazon' },
+  { plan: 'apertura_shopify', nombre: 'Shopify' },
+] as const;
 
 const GRUPOS = [
   { id: 'diagnostico' as const, es: 'Diagnóstico', en: 'Diagnosis', sub: { es: 'Saber dónde estás antes de gastar.', en: 'Know where you stand before you spend.' } },
@@ -216,7 +234,7 @@ export default function PlansSection() {
                 <h3 className="text-2xl font-black text-primary md:text-3xl">{language === 'es' ? grupo.es : grupo.en}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{language === 'es' ? grupo.sub.es : grupo.sub.en}</p>
               </div>
-              <div className={`grid grid-cols-1 gap-8 ${lista.length === 2 ? 'mx-auto max-w-4xl md:grid-cols-2' : 'lg:grid-cols-3'}`}>
+              <div className={`grid grid-cols-1 gap-8 ${lista.length === 2 ? 'mx-auto max-w-4xl md:grid-cols-2' : lista.length === 4 ? 'md:grid-cols-2 xl:grid-cols-4 xl:gap-5' : 'lg:grid-cols-3'}`}>
           {lista.map((plan) => (
             <div
               key={plan.id}
@@ -231,7 +249,7 @@ export default function PlansSection() {
               }`}
             >
               {plan.highlighted && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-orange-400 text-primary text-xs font-bold rounded-full shadow-glow">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap px-4 py-1 bg-orange-400 text-primary text-xs font-bold rounded-full shadow-glow">
                   {language === 'es' ? 'Todo lo anterior y más' : 'Everything above and more'}
                 </span>
               )}
@@ -276,21 +294,59 @@ export default function PlansSection() {
             </div>
           ))}
               </div>
+              {grupo.id === 'canales' && (
+                <div className="mt-8 rounded-3xl border border-dashed border-accent/40 bg-orange-50/60 p-5 md:p-6">
+                  <p className="text-sm font-black text-primary">
+                    {language === 'es' ? '* ¿Sólo quieres abrir un canal?' : '* Only want to open one channel?'}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {language === 'es'
+                      ? 'Cada canal tiene un costo de apertura de USD 999, con capacitación y acompañamiento personalizado: 4 sesiones durante un mes.'
+                      : 'Each channel costs USD 999 to open, with personalized training and support: 4 sessions over a month.'}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {APERTURAS.map((a) => (
+                      <button
+                        key={a.plan}
+                        type="button"
+                        disabled={checkingOut !== null}
+                        onClick={() =>
+                          openSheet({
+                            plan: a.plan,
+                            title: language === 'es' ? `Apertura de ${a.nombre}` : `${a.nombre} opening`,
+                            features:
+                              language === 'es'
+                                ? [`Apertura de tu tienda en ${a.nombre}`, 'Capacitación personalizada', 'Acompañamiento: 4 sesiones durante un mes']
+                                : [`Opening your ${a.nombre} store`, 'Personalized training', 'Support: 4 sessions over a month'],
+                            priceLabel: prices[a.plan] || 'USD 999',
+                          })
+                        }
+                        className="tap-scale-sm rounded-full bg-white px-4 py-2 text-sm font-bold text-primary shadow-sm ring-1 ring-gray-200 hover:ring-accent disabled:opacity-60"
+                      >
+                        {language === 'es' ? `Abrir ${a.nombre} · USD 999` : `Open ${a.nombre} · USD 999`}
+                      </button>
+                    ))}
+                  </div>
+                  {checkoutError && checkingOut === null && sheetItem && APERTURAS.some((a) => a.plan === sheetItem.plan) && (
+                    <p className="mt-2 text-xs text-red-500">{checkoutError}</p>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}
 
         <div className="mx-auto grid max-w-4xl gap-4 md:grid-cols-2">
           <div className="rounded-3xl border border-gray-100 bg-white p-6 app-shadow">
-            <p className="text-xs font-bold uppercase tracking-wider text-accent">{language === 'es' ? 'Calculadora ROI' : 'ROI calculator'}</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-accent">{language === 'es' ? 'Análisis financiero' : 'Financial analysis'}</p>
             <p className="mt-1 font-bold text-primary">{language === 'es' ? 'Gratis, con reportes para desbloquear' : 'Free, with reports to unlock'}</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {language === 'es'
-                ? 'El desglose de costos mes a mes y el pronóstico a 2 años se desbloquean dentro de la calculadora.'
-                : 'The month-by-month cost breakdown and the 2-year forecast unlock inside the calculator.'}
+                ? 'El desglose de costos mes a mes (con el valor del arancel) y el pronóstico a 2 años se desbloquean dentro del análisis.'
+                : 'The month-by-month cost breakdown (with the duty amount) and the 2-year forecast unlock inside the analysis.'}
             </p>
             <button type="button" onClick={() => scrollToAnchor('#roi')} className="mt-3 cursor-pointer text-sm font-bold text-accent hover:underline">
-              {language === 'es' ? 'Ir a la calculadora →' : 'Go to the calculator →'}
+              {language === 'es' ? 'Ir al análisis financiero →' : 'Go to the financial analysis →'}
             </button>
           </div>
           <div className="rounded-3xl border border-gray-100 bg-white p-6 app-shadow">
@@ -298,8 +354,8 @@ export default function PlansSection() {
             <p className="mt-1 font-bold text-primary">10 tokens · USD 19.90 — 50 · USD 85 — 100 · USD 150</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {language === 'es'
-                ? 'Para inteligencia de mercado y de aduanas, videos que venden y guiones. No son válidos para el ROI.'
-                : 'For market and customs intelligence, best-selling videos and scripts. Not valid for the ROI.'}
+                ? 'Para inteligencia de mercado y de aduanas, videos que venden y guiones. No son válidos para el análisis financiero.'
+                : 'For market and customs intelligence, best-selling videos and scripts. Not valid for the financial analysis.'}
             </p>
             <Link href="/tokens" className="mt-3 inline-block text-sm font-bold text-accent hover:underline">
               {language === 'es' ? 'Ver planes de tokens →' : 'See token packs →'}

@@ -38,7 +38,7 @@ export interface Paso {
   tareas: Tarea[];
 }
 
-const ROI: Herramienta = { tipo: 'ruta', href: '/roi', es: 'Calculadora ROI', en: 'ROI calculator' };
+const ROI: Herramienta = { tipo: 'ruta', href: '/roi', es: 'Análisis financiero', en: 'Financial analysis' };
 const FLETE: Herramienta = { tipo: 'ruta', href: '/#calculadora', es: 'Calculadora de fletes', en: 'Freight calculator' };
 const ETIQUETA: Herramienta = { tipo: 'ruta', href: '/analizar', es: 'Leer mi etiqueta', en: 'Read my label' };
 const plantilla = (doc: string, es: string, en: string): Herramienta => ({ tipo: 'ruta', href: `/plantillas?doc=${doc}`, es, en });

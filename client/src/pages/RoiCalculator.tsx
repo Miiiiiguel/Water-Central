@@ -681,10 +681,10 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
         <section className="pb-2 pt-8 md:pt-10">
           <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-orange-500/10 px-4 py-2 text-xs font-bold uppercase tracking-wider text-accent">
             <Sparkles size={13} />
-            {es ? 'Calculadora interactiva' : 'Interactive calculator'}
+            {es ? 'Análisis financiero interactivo' : 'Interactive financial analysis'}
           </span>
           <h1 className="max-w-[24ch] text-3xl font-black leading-[1.08] text-primary sm:text-4xl md:text-5xl">
-            {es ? 'Calculadora logística internacional / Retorno de inversión' : 'International logistics / Return on investment calculator'}
+            {es ? 'Análisis financiero de tu producto' : 'Financial analysis of your product'}
           </h1>
           <p className="mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">
             {es
@@ -876,7 +876,9 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                         <span className="mr-2 text-[10px] font-bold uppercase tracking-wider text-gray-400">{es ? 'sugerido por norma' : 'suggested by rule'}</span>
                       )}
                       {derecho
-                        ? <>{es ? 'Arancel por unidad' : 'Duty per unit'}: <b>${derecho.usd.toFixed(2)}</b> ({es ? `sobre el valor ${dest.base === 'fob' ? 'FOB' : 'CIF'}` : `on the ${dest.base === 'fob' ? 'FOB' : 'CIF'} value`})</>
+                        ? derecho.usd !== null
+                          ? <>{es ? 'Arancel por unidad' : 'Duty per unit'}: <b>${derecho.usd.toFixed(2)}</b> ({es ? `sobre el valor ${dest.base === 'fob' ? 'FOB' : 'CIF'}` : `on the ${dest.base === 'fob' ? 'FOB' : 'CIF'} value`})</>
+                          : <span className="text-muted-foreground">{es ? `Se aplica sobre el valor ${dest.base === 'fob' ? 'FOB' : 'CIF'}; el valor por unidad lo ves al desbloquear el desglose de costos.` : 'Unlock the cost breakdown to see the amount per unit.'}</span>
                         : es ? 'Mientras no la escribas, el cálculo usa un arancel estimado.' : 'Until you type it, the projection uses an estimated duty.'}
                     </p>
                   </div>

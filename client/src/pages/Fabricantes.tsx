@@ -166,7 +166,7 @@ export default function Fabricantes() {
           <p className="mt-2 max-w-2xl text-muted-foreground">
             {es
               ? 'Sal de primero cuando un exportador investigue un producto que tú fabricas: en el asistente Marco Polo, en la calculadora de rentabilidad y en este directorio. Te llegan sus datos y su mensaje directo a tu correo.'
-              : 'Show up first when an exporter researches a product you make: in the Marco Polo assistant, in the ROI calculator and in this directory. Their details and message go straight to your inbox.'}
+              : 'Show up first when an exporter researches a product you make: in the Marco Polo assistant, in the financial analysis and in this directory. Their details and message go straight to your inbox.'}
           </p>
           <div className="mt-5">
             <Solicitud es={es} />

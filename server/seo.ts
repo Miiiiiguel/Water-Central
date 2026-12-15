@@ -59,7 +59,7 @@ export const PAGE_META: Record<string, { title: string; description: string }> =
       'Sacamos marcas latinoamericanas de su mercado local y las ponemos a vender en Amazon, TikTok Shop y Shopify. Logística puerta a puerta a 220 destinos y Prep Center en Estados Unidos.',
   },
   '/roi': {
-    title: 'Calculadora de ROI para vender en Estados Unidos | Easycomex',
+    title: 'Análisis financiero para vender en otros países | Easycomex',
     description:
       'Calculá gratis cuánto deja tu producto vendiendo afuera: utilidad, margen, cuándo recuperás la inversión y el flujo de caja mes a mes de dos años.',
   },

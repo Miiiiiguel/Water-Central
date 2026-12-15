@@ -227,7 +227,9 @@ export function proyeccion(e: EntradaRoi, desbloqueado: { detalle: boolean; pron
     resumen: { cons1: anio1Libre(p.cons1), opt1: anio1Libre(p.opt1), cons2: anio2Libre(p.cons2), opt2: anio2Libre(p.opt2) },
     // `unidades`: el primer envío, que el cliente ya no escribe.
     inversion: { ...p.investment, unidades: inp.lot },
-    derecho: derecho ? { usd: derechoUsd, calculable: derecho.calculable, falta: derecho.falta } : null,
+    // El arancel en dólares por unidad sólo va con el desglose desbloqueado:
+    // gratis se ve la tarifa (el %), no lo que cuesta. Ni siquiera viaja.
+    derecho: derecho ? { usd: verDesglose ? derechoUsd : null, calculable: derecho.calculable, falta: derecho.falta } : null,
     envioAplica: inp.price >= FREE_SHIP_THRESHOLD,
     ...(sinPromos ? { efectoPromos: { conservador: efecto(p.cons1, sinPromos.cons1), optimista: efecto(p.opt1, sinPromos.opt1) } } : {}),
     desbloqueado: { detalle: verDesglose, pronostico: desbloqueado.pronostico },

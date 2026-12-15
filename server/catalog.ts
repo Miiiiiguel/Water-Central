@@ -18,6 +18,10 @@ export type PlanId =
   | 'analisis_mercado'
   | 'estructuracion_canal'
   | 'plan_completo'
+  | 'plan_apertura'
+  | 'apertura_tiktok'
+  | 'apertura_amazon'
+  | 'apertura_shopify'
   | 'acompanamiento'
   | 'creditos_marco_polo'
   | 'tokens_10'
@@ -86,6 +90,38 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
     copEnv: 'PRICE_PLAN_COMPLETO_COP',
     stripePriceEnv: 'STRIPE_PRICE_PLAN_COMPLETO',
     grants: { tokenPlan: { monthlyTokens: 200, months: 1 } },
+  },
+  plan_apertura: {
+    // El plan 3 completo más abrir un canal de venta y 30 días de acompañamiento.
+    label: 'Todo incluido + apertura de un canal de venta, capacitación y acompañamiento por 30 días (200 tokens)',
+    labelEn: 'All included + opening one sales channel, training and 30 days of support (200 tokens)',
+    usdCents: 199900,
+    copEnv: 'PRICE_PLAN_APERTURA_COP',
+    stripePriceEnv: 'STRIPE_PRICE_PLAN_APERTURA',
+    grants: { tokenPlan: { monthlyTokens: 200, months: 1 } },
+  },
+  // La apertura de un solo canal, sin lo demás: incluye capacitación
+  // personalizada y acompañamiento, 4 sesiones durante un mes.
+  apertura_tiktok: {
+    label: 'Apertura de TikTok Shop con capacitación y acompañamiento (4 sesiones en un mes)',
+    labelEn: 'TikTok Shop opening with training and support (4 sessions in a month)',
+    usdCents: 99900,
+    copEnv: 'PRICE_APERTURA_TIKTOK_COP',
+    stripePriceEnv: 'STRIPE_PRICE_APERTURA_TIKTOK',
+  },
+  apertura_amazon: {
+    label: 'Apertura de Amazon con capacitación y acompañamiento (4 sesiones en un mes)',
+    labelEn: 'Amazon opening with training and support (4 sessions in a month)',
+    usdCents: 99900,
+    copEnv: 'PRICE_APERTURA_AMAZON_COP',
+    stripePriceEnv: 'STRIPE_PRICE_APERTURA_AMAZON',
+  },
+  apertura_shopify: {
+    label: 'Apertura de Shopify con capacitación y acompañamiento (4 sesiones en un mes)',
+    labelEn: 'Shopify opening with training and support (4 sessions in a month)',
+    usdCents: 99900,
+    copEnv: 'PRICE_APERTURA_SHOPIFY_COP',
+    stripePriceEnv: 'STRIPE_PRICE_APERTURA_SHOPIFY',
   },
   acompanamiento: {
     // A medida: nadie puede comprarlo de un botón, y el botón no finge
