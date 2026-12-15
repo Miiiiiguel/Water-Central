@@ -80,19 +80,8 @@ const plans: Plan[] = [
       es: ['Investigación de mercado + estructuración del canal', 'Plan de contenido con 3 videos diarios generados con IA', 'Un mes de acceso a Marco Polo IA (200 tokens)'],
       en: ['Market research + sales-channel setup', 'Content plan with 3 AI-generated videos a day', 'One month of Marco Polo AI (200 tokens)'],
     },
-    checkoutPlan: 'plan_completo',
-  },
-  {
-    id: 'plan_apertura',
-    grupo: 'canales',
-    title: { es: 'Todo incluido + apertura', en: 'All included + opening' },
-    price: { es: 'USD 1.999', en: 'USD 1,999' },
-    features: {
-      es: ['Todo lo del plan Todo incluido', 'Apertura de un canal de venta: TikTok Shop, Amazon o Shopify*', 'Capacitación y acompañamiento por 30 días'],
-      en: ['Everything in the All included plan', 'Opening one sales channel: TikTok Shop, Amazon or Shopify*', 'Training and support for 30 days'],
-    },
     highlighted: true,
-    checkoutPlan: 'plan_apertura',
+    checkoutPlan: 'plan_completo',
   },
 ];
 
@@ -297,7 +286,7 @@ export default function PlansSection() {
               {grupo.id === 'canales' && (
                 <div className="mt-8 rounded-3xl border border-dashed border-accent/40 bg-orange-50/60 p-5 md:p-6">
                   <p className="text-sm font-black text-primary">
-                    {language === 'es' ? '* ¿Sólo quieres abrir un canal?' : '* Only want to open one channel?'}
+                    {language === 'es' ? '¿Sólo quieres abrir un canal de venta?' : 'Only want to open one sales channel?'}
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {language === 'es'

@@ -99,6 +99,9 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
     copEnv: 'PRICE_PLAN_APERTURA_COP',
     stripePriceEnv: 'STRIPE_PRICE_PLAN_APERTURA',
     grants: { tokenPlan: { monthlyTokens: 200, months: 1 } },
+    // Retirado el 15 dic. 2026: quedó sólo el Todo incluido de USD 1.200 y la
+    // apertura de cada canal por separado.
+    retirado: true,
   },
   // La apertura de un solo canal, sin lo demás: incluye capacitación
   // personalizada y acompañamiento, 4 sesiones durante un mes.

@@ -169,17 +169,6 @@ export const PORTAFOLIO: ItemPortafolio[] = [
     ruta: '/#planes',
     respaldo: 'USD 1200',
   },
-  {
-    plan: 'plan_apertura',
-    grupo: 'servicios',
-    nombre: { es: 'Todo incluido + apertura de un canal', en: 'All included + one channel opening' },
-    descripcion: {
-      es: 'Todo el plan de USD 1.200 más la apertura de un canal de venta, capacitación y acompañamiento por 30 días.',
-      en: 'Everything in the USD 1,200 plan plus opening one sales channel, training and 30 days of support.',
-    },
-    ruta: '/#planes',
-    respaldo: 'USD 1999',
-  },
   ...(['tiktok', 'amazon', 'shopify'] as const).map((c) => ({
     plan: `apertura_${c}` as const,
     grupo: 'servicios' as const,

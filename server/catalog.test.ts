@@ -90,7 +90,7 @@ describe('los tokens', () => {
   it('los que se venden hoy: 10, 50 y 100 tokens a USD 19.90, 85 y 150', () => {
     const venta = paquetes.filter(enVenta).map((p) => [CATALOG[p].grants!.researchCredits, CATALOG[p].usdCents]);
     expect(venta.sort((a, b) => a[0]! - b[0]!)).toEqual([[10, 1990], [50, 8500], [100, 15000]]);
-    expect(PLAN_IDS.filter((p) => CATALOG[p].grants?.tokenPlan && enVenta(p))).toEqual(['plan_completo', 'plan_apertura']);
+    expect(PLAN_IDS.filter((p) => CATALOG[p].grants?.tokenPlan && enVenta(p))).toEqual(['plan_completo']);
   });
 
   it('los servicios: diagnóstico USD 69, canales 499 / 499 / 1200', () => {
