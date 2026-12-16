@@ -256,7 +256,7 @@ export default function FreightSection() {
                   ? `Tarifa express puerta a puerta para exportar desde Colombia o importar a Colombia, con ${destinations ? destinations.length : 'más de 200'} países`
                   : `Express door-to-door rates to export from or import into Colombia, with ${destinations ? destinations.length : 'over 200'} countries`,
                 es ? 'Peso real vs. volumétrico, como lo cobra la aerolínea' : 'Real vs. volumetric weight, the way the airline charges it',
-                es ? 'Hasta 38 % menos que la tarifa pública, según qué tanto envías con nosotros' : 'Up to 38% off the public rate, depending on how much you ship with us',
+                es ? 'Hasta 30 % menos que la tarifa pública, según qué tanto envías con nosotros' : 'Up to 30% off the public rate, depending on how much you ship with us',
                 es ? 'En pesos o en dólares, con la TRM del día' : 'In pesos or dollars, at the day’s official rate',
               ].map((item) => (
                 <div key={item} className="flex items-center gap-2">

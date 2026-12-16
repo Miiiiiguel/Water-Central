@@ -28,15 +28,15 @@ describe('enMoneda', () => {
   const trm = { valor: 3269.88, fecha: '2026-11-10', oficial: true };
 
   it('shows an export quote (pesos) in dollars, with a breakdown that adds up', () => {
-    // 10 kg to Miami, VIP: $662,101 − $251,598 = $410,503
+    // 10 kg to Miami, VIP (30 %): $662,101 − $198,630 = $463,471
     const q = quote({ customerType: 'VIP', destination: '197', packages: [{ weight: 10 }] }, new Date('2026-11-10'), []);
     const d = enMoneda(q, 'USD', trm);
     expect(d.currency).toBe('USD');
     expect(d.pricing.list_price).toBe(202.48); // 662,101 / 3,269.88
-    expect(d.pricing.discount_amount).toBe(76.94); // 251,598 / 3,269.88
-    expect(d.pricing.final_price).toBe(125.54);
-    expect(d.pricing.discount_percent).toBe(38);
-    expect(d.cambio).toEqual({ trm: 3269.88, fecha: '2026-11-10', oficial: true, original: { currency: 'COP', final_price: 410503 } });
+    expect(d.pricing.discount_amount).toBe(60.75); // 198,630 / 3,269.88
+    expect(d.pricing.final_price).toBe(141.73);
+    expect(d.pricing.discount_percent).toBe(30);
+    expect(d.cambio).toEqual({ trm: 3269.88, fecha: '2026-11-10', oficial: true, original: { currency: 'COP', final_price: 463471 } });
   });
 
   it('shows an import quote (dollars) in pesos, and leaves a quote alone in its own currency', () => {

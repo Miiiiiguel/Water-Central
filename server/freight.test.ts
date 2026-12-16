@@ -11,8 +11,8 @@ import { CLIENT_TYPES, DISCOUNTS, DISCOUNTS_IMPORT, RATES, RATES_IMPORT, ZONES, 
 describe('the data', () => {
   it('has the two client types, with their export and import discounts', () => {
     expect(CLIENT_TYPES).toEqual(['Normal', 'VIP']);
-    // Export: "Tarifa Descuento" is the list price × 0.85 (public) and × 0.62 (VIP).
-    expect(DISCOUNTS).toEqual({ normal: 15, vip: 38 });
+    // Export: list price × 0.85 (Normal) and × 0.70 (VIP, 30 % desde dic. 2026).
+    expect(DISCOUNTS).toEqual({ normal: 15, vip: 30 });
     expect(DISCOUNTS_IMPORT).toEqual({ normal: 20, vip: 30 });
   });
 
@@ -176,11 +176,11 @@ describe('quote', () => {
     expect(q.currency).toBe('COP');
   });
 
-  it('5 kg to the rest of the US, VIP: list price minus 38% (case-insensitive type)', () => {
+  it('5 kg to the rest of the US, VIP: list price minus 30% (case-insensitive type)', () => {
     const q = quote({ customerType: 'vip', destination: '196', packages: [{ weight: 5 }] }, HOY, []);
     expect(q.zone).toBe('B');
-    // 511,253.72 → 511,254; −38 % = 194,277 → 316,977 ("Tarifa Descuento", VIP: 316,977.31)
-    expect(q.pricing).toEqual({ list_price: 511254, discount_percent: 38, discount_amount: 194277, fuel_percent: null, fuel_amount: 0, final_price: 316977 });
+    // 511,253.72 → 511,254; −30 % = 153,376 → 357,878
+    expect(q.pricing).toEqual({ list_price: 511254, discount_percent: 30, discount_amount: 153376, fuel_percent: null, fuel_amount: 0, final_price: 357878 });
   });
 
   it('adds the 12-month average fuel surcharge on top of the discounted price', () => {
