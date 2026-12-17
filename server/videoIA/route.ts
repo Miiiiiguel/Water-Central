@@ -491,13 +491,15 @@ videoIARouter.get('/video-ia/trabajo', lim, requireUser(), async (req, res) => {
   try {
     const e = await estado(f.req);
     if (e.status === 'failed' || e.status === 'nsfw' || e.status === 'canceled') {
+      // Sin esto no se sabe por qué falló: el registro guarda lo que dijo el servicio.
+      console.error(`[video ia] ${f.etapa} ${e.status}: ${String(e.error ?? 'sin detalle').slice(0, 300)} (req ${f.req})`);
       await devolverUnaVez(`trabajo:${f.req}`, auth.user.id, f.billed);
       return res.json({
         estado: 'fallo',
         motivo:
           e.status === 'nsfw'
             ? 'El servicio rechazó el contenido del video. Te devolvimos los tokens; ajusta el guion o la foto e intenta otra vez.'
-            : 'El video no se pudo generar. Te devolvimos los tokens.',
+            : `El video no se pudo generar. Te devolvimos los tokens.${esCuentaMaestra(auth.user) && e.error ? ` (Detalle para la cuenta maestra: ${String(e.error).slice(0, 200)})` : ''}`,
       });
     }
     if (e.status !== 'completed') return res.json({ estado: 'en_proceso', etapa: f.etapa });
