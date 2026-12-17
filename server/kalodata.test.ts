@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { MARKETS, NAMED_RANGES, baseFrom, buildRequest, creatorsFromVideos, dateRangeFor, endpointFor, envelopeError, languageFor, marketFor, moduleFor, pickRecords, runKalodata, termsToTry, toResult, wasCached } from './kalodata';
+import { MARKETS, NAMED_RANGES, baseFrom, buildRequest, creatorsFromVideos, dateRangeFor, endpointFor, envelopeError, fotoCreador, imagenDe, languageFor, marketFor, moduleFor, pickRecords, runKalodata, termsToTry, toCreatorResult, toResult, wasCached } from './kalodata';
 
 // Kalodata cobra por llamada (1 crédito ≈ 0.1 USD), así que el cuerpo de
 // la petición tiene que salir bien a la primera. Estas pruebas fijan lo
@@ -301,7 +301,7 @@ describe('runKalodata contra un servidor falso', () => {
     expect(r.summary).toContain('Con "shampoo natural sant" no hubo resultados, así que busqué "shampoo"');
     expect(r.summary).toContain('creadores que más venden "shampoo"');
     expect(r.summary).not.toMatch(/kalodata/i);
-    expect(r.rows[0]).toEqual({ label: '@rizos.naturales', value: 'ingresos: 15.0K USD · ventas: 890 · 2 videos' });
+    expect(r.rows[0]).toEqual({ label: '@rizos.naturales', value: 'ingresos: 15.0K USD · ventas: 890 · 2 videos', imagen: fotoCreador('rizos.naturales'), url: 'https://www.tiktok.com/@rizos.naturales' });
     expect(r.rows[1].label).toBe('@glowconmaria');
   });
 
@@ -354,5 +354,28 @@ describe('runKalodata contra un servidor falso', () => {
     expect(r.summary).toMatch(/sin resultados/i);
     expect(r.summary).toContain('"xyz abc"');
     expect(r.rows).toEqual([]);
+  });
+});
+
+describe('fotos de productos y creadores', () => {
+  it('encuentra la foto venga en el campo que venga', () => {
+    expect(imagenDe({ product_name: 'x', cover: 'https://a/c.jpg' })).toBe('https://a/c.jpg');
+    expect(imagenDe({ images: ['https://a/1.jpg', 'https://a/2.jpg'] })).toBe('https://a/1.jpg');
+    expect(imagenDe({ product_img: [{ url_list: ['https://a/u.webp'] }] })).toBe('https://a/u.webp');
+    expect(imagenDe({ avatar: { url: 'https://a/av.png' } })).toBe('https://a/av.png');
+    expect(imagenDe({ cover: 'http://inseguro/x.jpg', title: 'https://no-es-foto' })).toBeNull();
+  });
+
+  it('la foto del producto pasa a la fila', () => {
+    const r = toResult('jeans', 'US', { data: { list: [{ product_name: 'Jeans', revenue: 10, cover_url: 'https://a/j.jpg' }] } }, 'u');
+    expect(r.rows[0].imagen).toBe('https://a/j.jpg');
+  });
+
+  it('los creadores llevan foto de perfil y enlace a su cuenta', () => {
+    const r = toCreatorResult('shampoo', 'US', [{ handle: 'ana.beauty', revenue: 100, sales: 5, videos: 2 }]);
+    expect(r.rows[0].imagen).toBe(fotoCreador('ana.beauty'));
+    expect(r.rows[0].url).toBe('https://www.tiktok.com/@ana.beauty');
+    const rank = toResult('', 'US', { data: { list: [{ creator_handle: 'luis', revenue: 5 }] } }, 'u');
+    expect(rank.rows[0].imagen).toContain('/tiktok/luis');
   });
 });

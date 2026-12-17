@@ -239,6 +239,45 @@ const HEADLINE: { key: string; label: string; money?: boolean }[] = [
 const compact = (n: number) =>
   Math.abs(n) >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
 
+const ES_FOTO = /cover|image|img|avatar|logo|pic|thumb|photo/i;
+const URL_FOTO = (v: unknown): string | null => (typeof v === 'string' && /^https:\/\/\S+$/.test(v.trim()) ? v.trim() : null);
+
+/**
+ * La foto de un registro, venga en el campo que venga: un texto
+ * (`cover`, `image`, `avatar`…), una lista de textos, o una lista de
+ * objetos con `url` / `url_list`. Pura, para probarla.
+ */
+export function imagenDe(record: Record<string, unknown>): string | null {
+  const deValor = (v: unknown, prof = 0): string | null => {
+    const directa = URL_FOTO(v);
+    if (directa) return directa;
+    if (prof > 2 || !v || typeof v !== 'object') return null;
+    if (Array.isArray(v)) {
+      for (const x of v) {
+        const u = deValor(x, prof + 1);
+        if (u) return u;
+      }
+      return null;
+    }
+    const o = v as Record<string, unknown>;
+    for (const k of ['url', 'url_list', 'urls', 'src', 'uri']) {
+      const u = deValor(o[k], prof + 1);
+      if (u) return u;
+    }
+    return null;
+  };
+  for (const [k, v] of Object.entries(record)) {
+    if (!ES_FOTO.test(k)) continue;
+    const u = deValor(v);
+    if (u) return u;
+  }
+  return null;
+}
+
+/** La foto de perfil pública de una cuenta de TikTok (la fuente no la trae). */
+export const fotoCreador = (handle: string) => `https://unavatar.io/tiktok/${encodeURIComponent(handle.replace(/^@/, ''))}`;
+export const perfilCreador = (handle: string) => `https://www.tiktok.com/@${encodeURIComponent(handle.replace(/^@/, ''))}`;
+
 /** Lo interesante de un registro, sin inventar nada que no venga. */
 function describe(record: Record<string, unknown>, currency = ''): ResearchRow {
   const label = String(NAME_KEYS.map((k) => record[k]).find((v) => typeof v === 'string' && v) ?? '—').slice(0, 90);
@@ -261,7 +300,15 @@ function describe(record: Record<string, unknown>, currency = ''): ResearchRow {
       if (facts.length >= 4) break;
     }
   }
-  return { label, value: facts.join(' · ') || '—' };
+  const row: ResearchRow = { label, value: facts.join(' · ') || '—' };
+  const foto = imagenDe(record);
+  // Un creador (ranking de creadores): su foto de perfil y su cuenta.
+  const handle = [record.creator_handle, record.handle, record.unique_id].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
+  const esCreador = handle && !record.product_name && !record.video_title;
+  if (foto) row.imagen = foto;
+  else if (esCreador) row.imagen = fotoCreador(handle);
+  if (esCreador) row.url = perfilCreador(handle);
+  return row;
 }
 
 export function toResult(query: string, market: Market, payload: unknown, sourceUrl: string, currency = ''): ResearchResult {
@@ -367,6 +414,8 @@ export function toCreatorResult(query: string, market: Market, creadores: Creado
     summary: `TikTok Shop ${market}: los creadores que más venden "${query}", según sus videos de los últimos 30 días.`,
     rows: creadores.slice(0, 5).map((c) => ({
       label: `@${c.handle}`,
+      imagen: fotoCreador(c.handle),
+      url: perfilCreador(c.handle),
       value: [
         c.revenue ? `ingresos: ${dinero(c.revenue)}` : '',
         c.sales ? `ventas: ${compact(c.sales)}` : '',
@@ -438,6 +487,8 @@ export async function runKalodata(
   const buscado = records.length ? usado : term;
   const aviso = records.length && usado !== term ? `Con "${term}" no hubo resultados, así que busqué "${usado}". ` : '';
 
+  avisarCampos(module, records);
+
   let result: ResearchResult;
   const creadores = kind === 'creator' && module === 'video' ? creatorsFromVideos(records) : [];
   if (creadores.length) {
@@ -450,5 +501,65 @@ export async function runKalodata(
   }
   result.summary = aviso + result.summary;
   result.sourceUrl = url;
+  if (module === 'product' && !creadores.length) await fotosDeProductos(records.slice(0, 4), result, body, key);
   return result;
+}
+
+// Qué campos trae cada ranking, una vez por arranque: así se ve en el
+// registro si la fuente manda fotos y cómo se llaman (sin datos de nadie).
+const camposVistos = new Set<string>();
+function avisarCampos(module: Module, records: Record<string, unknown>[]) {
+  if (camposVistos.has(module) || !records[0]) return;
+  camposVistos.add(module);
+  console.log(`[tiktok] campos de ${module}/rank: ${Object.keys(records[0]).join(',')}`);
+}
+
+// Si el ranking de productos no trae la foto, se pide el detalle de cada
+// uno de los 5 que se muestran (una llamada por producto, guardada). Si el
+// detalle tampoco la trae o falla, se deja de intentar hasta el próximo
+// arranque: no se gasta en llamadas que no sirven.
+const fotosProducto = new Map<string, string | null>();
+let detalleSirve: boolean | null = null;
+
+async function fotosDeProductos(records: Record<string, unknown>[], result: ResearchResult, body: KalodataRequest, key: string) {
+  if (detalleSirve === false) return;
+  const idDe = (r: Record<string, unknown>) => String(r.product_id ?? r.id ?? '').trim();
+  const uno = async (r: Record<string, unknown>, i: number) => {
+      const fila = result.rows[i];
+      const id = idDe(r);
+      if (!fila || fila.imagen || !/^\d{6,}$/.test(id)) return;
+      if (!fotosProducto.has(id)) {
+        if (detalleSirve === false) return;
+        try {
+          const res = await fetch(endpointFor('product', 'detail'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', [AUTH_HEADER]: key },
+            body: JSON.stringify({ region: body.region, language: body.language, currency: body.currency, date_range: body.date_range, product_id: id }),
+            signal: AbortSignal.timeout(10000),
+          });
+          const payload = res.ok ? await res.json() : null;
+          const falla = !res.ok ? `HTTP ${res.status}` : envelopeError(payload);
+          const reg = payload && !falla ? pickRecords(payload)[0] : undefined;
+          const foto = reg ? imagenDe(reg) : null;
+          if (detalleSirve === null) {
+            detalleSirve = Boolean(foto);
+            console.log(`[tiktok] detalle de producto: ${falla ? `falló (${falla})` : foto ? 'trae foto' : `sin foto; campos: ${reg ? Object.keys(reg).join(',') : 'ninguno'}`}`);
+          }
+          if (falla) return;
+          fotosProducto.set(id, foto);
+          if (fotosProducto.size > 2000) fotosProducto.delete(fotosProducto.keys().next().value as string);
+        } catch (err) {
+          if (detalleSirve === null) {
+            detalleSirve = false;
+            console.log(`[tiktok] detalle de producto falló: ${(err as Error).message.slice(0, 120)}`);
+          }
+          return;
+        }
+      }
+      const foto = fotosProducto.get(id);
+      if (foto) fila.imagen = foto;
+  };
+  // La primera vez se prueba con uno solo: si el detalle no trae foto, no se piden los demás.
+  if (detalleSirve === null && records.length) await uno(records[0], 0);
+  await Promise.all(records.map((r, i) => uno(r, i)));
 }

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ExternalLink, Factory, Package, RefreshCw, Search, ShoppingBag, Ship, Sparkles, Star, Store } from 'lucide-react';
+import { ExternalLink, Factory, Package, RefreshCw, Search, ShoppingBag, Ship, Sparkles, Star, Store, UserRound } from 'lucide-react';
 import { SOURCE_LABEL, type ResearchOk, type ResearchRow, type ResearchSource } from '@/lib/research';
 
 // El resultado de una consulta del escritorio de investigación, como
@@ -57,20 +57,31 @@ function Dato({ texto }: { texto: string }) {
 }
 
 function Producto({ fila, puesto }: { fila: ResearchRow; puesto: number }) {
+  const [sinFoto, setSinFoto] = useState(false);
+  const creador = fila.label.startsWith('@');
   const datos = partes(fila.value);
   // La primera parte suele ser la marca: va como texto, no como etiqueta.
   const marca = datos.length > 1 && !/\d/.test(datos[0]) ? datos.shift() : null;
   const contenido = (
     <>
-      <div className="relative h-14 w-14 flex-none overflow-hidden rounded-xl border border-gray-100 bg-white">
-        {fila.imagen ? (
-          <img src={fila.imagen} alt="" loading="lazy" className="h-full w-full object-contain p-1" />
+      <div className="relative h-14 w-14 flex-none">
+      <div className={`h-full w-full overflow-hidden border border-gray-100 bg-white ${creador ? 'rounded-full' : 'rounded-xl'}`}>
+        {fila.imagen && !sinFoto ? (
+          <img
+            src={fila.imagen}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setSinFoto(true)}
+            className={`h-full w-full ${creador ? 'object-cover' : 'object-contain p-1'}`}
+          />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-gray-300">
-            <Package size={22} />
+            {creador ? <UserRound size={22} /> : <Package size={22} />}
           </div>
         )}
-        <span className="absolute left-0 top-0 rounded-br-lg bg-primary px-1.5 text-[10px] font-black leading-4 text-white">{puesto}</span>
+      </div>
+        <span className={`absolute bg-primary px-1.5 text-[10px] font-black leading-4 text-white ${creador ? '-left-1 -top-1 rounded-full' : 'left-0 top-0 rounded-br-lg rounded-tl-xl'}`}>{puesto}</span>
       </div>
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 text-[12.5px] font-bold leading-snug text-primary">{fila.label}</p>
