@@ -41,14 +41,14 @@
    "nombre": "Cuidado de la piel",
    "nombreEn": "Skin care",
    "nodo": 11060451,
-   "productos": 235
+   "productos": 300
   },
   {
    "id": "cabello",
    "nombre": "Cuidado del cabello",
    "nombreEn": "Hair care",
    "nodo": 11057241,
-   "productos": 100
+   "productos": 190
   },
   {
    "id": "ropa-mujer",
@@ -146,7 +146,7 @@
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 88
+   "productos": 89
   },
   {
    "id": "salud",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 3994,
+ "productos": 4150,
  "actualizado": "2026-12-17",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
