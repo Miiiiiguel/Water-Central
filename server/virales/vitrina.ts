@@ -85,8 +85,14 @@ export function guionPorReglas(v: Pick<VideoViral, 'ventas'>, lado: 'shampoo' | 
 const guiones = new Map<string, GuionBreve>();
 const pendientes = new Set<string>();
 
+// Los guiones con IA del banner se guardan sólo en memoria: cada reinicio
+// del servidor (cada despliegue) los volvía a pedir, 6 por vez, y eso se
+// comía el saldo de Anthropic. Ahora van con reglas, salvo que se active
+// a propósito con VITRINA_GUIONES_IA=1.
+const conIA = () => process.env.VITRINA_GUIONES_IA === '1';
+
 function pedirGuionIA(v: VideoViral, lado: (typeof LADOS)[number]) {
-  if (!hayGuiones() || guiones.has(v.id) || pendientes.has(v.id) || pendientes.size > 4) return;
+  if (!conIA() || !hayGuiones() || guiones.has(v.id) || pendientes.has(v.id) || pendientes.size > 4) return;
   pendientes.add(v.id);
   escribirGuion({ video: v, producto: lado.producto, area: lado.es.toLowerCase(), idioma: 'es', tono: 'natural' })
     .then((g) => {
