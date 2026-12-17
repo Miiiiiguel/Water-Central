@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { elegir, guionPorReglas, limpiarTitulo, vitrina } from './vitrina';
+import { elegir, excluidos, guionPorReglas, limpiarTitulo, vitrina } from './vitrina';
 import { olvidarVirales, type VideoViral } from './videos';
 
 const v = (id: string, ventas: number | null, ingresos: number | null, vistas = 1000): VideoViral => ({
@@ -43,5 +43,15 @@ describe('vitrina de la portada', () => {
     const falla = (async () => new Response('x', { status: 500 })) as unknown as typeof fetch;
     const r2 = await vitrina(falla);
     expect(r2.lados.every((l) => l.videos.length === 0)).toBe(true);
+  });
+});
+
+describe('videos que no van en la portada', () => {
+  const mk = (id: string, creador: string, ingresos: number) => ({ id, creador, ingresos, ventas: null, vistas: 1, titulo: '', factor: null, portada: null, url: null }) as unknown as Parameters<typeof elegir>[0][number];
+
+  it('saca los excluidos por id o por @creador, y el de siempre', () => {
+    const fuera = excluidos({ VITRINA_EXCLUIR: ' 222 , @MalaCuenta ' } as NodeJS.ProcessEnv);
+    const r = elegir([mk('7705062252012899614', 'nickkcarss', 9e9), mk('111', 'buena', 10), mk('222', 'otra', 50), mk('333', 'malacuenta', 90)], 3, fuera);
+    expect(r.map((v) => v.id)).toEqual(['111']);
   });
 });

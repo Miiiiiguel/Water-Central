@@ -109,9 +109,25 @@ function pedirGuionIA(v: VideoViral, lado: (typeof LADOS)[number]) {
     .finally(() => pendientes.delete(v.id));
 }
 
+// Videos que venden mucho pero no sirven de ejemplo en la portada (ganchos
+// de mal gusto, contenido que no tiene que ver con el producto). Se pueden
+// sumar más sin tocar código: VITRINA_EXCLUIR=id1,id2,@creador
+const EXCLUIDOS_SIEMPRE = [
+  '7705062252012899614', // shampoo: gancho de mal gusto en un video de carros
+];
+
+export function excluidos(env: NodeJS.ProcessEnv = process.env): Set<string> {
+  const extra = (env.VITRINA_EXCLUIR ?? '')
+    .split(',')
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
+  return new Set([...EXCLUIDOS_SIEMPRE, ...extra]);
+}
+
 /** Los que de verdad venden: con ventas (ingresos o unidades), por ingresos y después por vistas. */
-export function elegir(videos: VideoViral[], n = POR_LADO): VideoViral[] {
+export function elegir(videos: VideoViral[], n = POR_LADO, fuera: Set<string> = excluidos()): VideoViral[] {
   return videos
+    .filter((v) => !fuera.has(v.id) && !(v.creador && fuera.has(`@${v.creador.toLowerCase()}`)))
     .filter((v) => /^\d+$/.test(v.id) && ((v.ingresos ?? 0) > 0 || (v.ventas ?? 0) > 0))
     .sort((a, b) => (b.ingresos ?? 0) - (a.ingresos ?? 0) || (b.vistas ?? 0) - (a.vistas ?? 0))
     .slice(0, n);

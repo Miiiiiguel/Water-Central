@@ -42,6 +42,29 @@ async function detalle(res: Response): Promise<string> {
 const extension = (tipo: string) =>
   ({ 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/m4a': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'audio/ogg': 'ogg' })[tipo] ?? 'mp3';
 
+/**
+ * ¿La llave de ElevenLabs funciona? Pregunta por la lista de voces (no gasta
+ * créditos). Sirve para que el registro diga al arrancar si "Mi voz" y los
+ * labios van a andar, en vez de enterarse con el primer video de un cliente.
+ */
+export async function revisarVoz(f: Fetch = fetch): Promise<{ conectado: boolean; detalle: string }> {
+  const key = process.env.ELEVENLABS_API_KEY?.trim();
+  if (!key) return { conectado: false, detalle: 'sin llave (ELEVENLABS_API_KEY)' };
+  try {
+    const res = await f(`${BASE}/v2/voices?page_size=1`, { headers: { 'xi-api-key': key }, signal: AbortSignal.timeout(15_000) });
+    if (res.ok) return { conectado: true, detalle: 'la llave responde' };
+    const motivo = await detalle(res);
+    if (res.status === 401) {
+      return /permission/i.test(motivo)
+        ? { conectado: false, detalle: `a la llave le falta un permiso (${motivo.slice(0, 160)})` }
+        : { conectado: false, detalle: 'la llave fue rechazada (401)' };
+    }
+    return { conectado: false, detalle: `ElevenLabs respondió ${res.status}: ${motivo.slice(0, 160)}` };
+  } catch (err) {
+    return { conectado: false, detalle: (err as Error).message.slice(0, 160) };
+  }
+}
+
 /** Crea la voz clonada a partir de una muestra. Devuelve el id de la voz. */
 export async function clonarVoz(nombre: string, muestra: Buffer, tipo: string, f: Fetch = fetch): Promise<string> {
   const key = process.env.ELEVENLABS_API_KEY?.trim();

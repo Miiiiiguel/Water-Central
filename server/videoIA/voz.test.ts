@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { clonarVoz, hablar, pcmAWav, segundosDe, textoDelGuion } from './voz';
+import { clonarVoz, hablar, pcmAWav, revisarVoz, segundosDe, textoDelGuion } from './voz';
 import { duracionConVoz, entradaVideo, promptVideo } from './plan';
 
 describe('mi voz', () => {
@@ -95,5 +95,30 @@ describe('sincronizar los labios', async () => {
     expect(await estadoLabios('sy:gen_123456', respuesta('COMPLETED', 'https://x/out.mp4'))).toEqual({ estado: 'listo', url: 'https://x/out.mp4', motivo: null });
     expect((await estadoLabios('sy:gen_123456', respuesta('FAILED'))).estado).toBe('fallo');
     expect(usdLabios(15)).toBeCloseTo(0.75, 9);
+  });
+});
+
+describe('revisar la llave de voz', () => {
+  const antes = process.env.ELEVENLABS_API_KEY;
+  afterEach(() => {
+    process.env.ELEVENLABS_API_KEY = antes;
+  });
+
+  it('sin llave no llama a nadie', async () => {
+    delete process.env.ELEVENLABS_API_KEY;
+    const f = (() => {
+      throw new Error('no debía llamar');
+    }) as unknown as typeof fetch;
+    expect(await revisarVoz(f)).toEqual({ conectado: false, detalle: 'sin llave (ELEVENLABS_API_KEY)' });
+  });
+
+  it('dice si la llave responde, si la rechazan o si le falta un permiso', async () => {
+    process.env.ELEVENLABS_API_KEY = 'k';
+    const ok = (async () => new Response('{"voices":[]}', { status: 200 })) as unknown as typeof fetch;
+    expect((await revisarVoz(ok)).conectado).toBe(true);
+    const mala = (async () => new Response('{"detail":{"status":"invalid_api_key","message":"Invalid API key"}}', { status: 401 })) as unknown as typeof fetch;
+    expect(await revisarVoz(mala)).toEqual({ conectado: false, detalle: 'la llave fue rechazada (401)' });
+    const permiso = (async () => new Response('{"detail":{"status":"missing_permissions","message":"The API key you used is missing the permission voices_read"}}', { status: 401 })) as unknown as typeof fetch;
+    expect((await revisarVoz(permiso)).detalle).toContain('falta un permiso');
   });
 });
