@@ -197,6 +197,9 @@ services:
       # Videos con IA (Higgsfield): open.higgsfield.ai → API keys → "Copy API key".
       - key: HIGGSFIELD_API_KEY
         sync: false
+      # Labios sincronizados con la voz propia (sync.so).
+      - key: SYNC_API_KEY
+        sync: false
       - key: HIGGSFIELD_KEY_ID
         sync: false
       - key: HIGGSFIELD_KEY_SECRET

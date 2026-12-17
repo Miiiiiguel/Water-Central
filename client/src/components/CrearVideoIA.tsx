@@ -764,7 +764,11 @@ export function EstadoVideo({ v, es, token, onReintentar }: { v: VideoIA; es: bo
       <div className="rounded-2xl bg-white p-5 text-center">
         <Loader2 className="mx-auto animate-spin text-accent" size={30} />
         <p className="mt-3 font-black text-primary">
-          {v.etapa === 'retrato' ? (es ? 'Creando la imagen de tu avatar…' : 'Creating your avatar image…') : es ? 'Grabando tu video con IA…' : 'Rendering your AI video…'}
+          {v.etapa === 'retrato'
+            ? es ? 'Creando la imagen de tu avatar…' : 'Creating your avatar image…'
+            : v.etapa === 'labios'
+              ? es ? 'Sincronizando los labios con tu voz…' : 'Syncing the lips to your voice…'
+              : es ? 'Grabando tu video con IA…' : 'Rendering your AI video…'}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           {es ? 'Tarda entre 2 y 8 minutos. Puedes cerrar esto: el video queda en "Mis videos IA" y sigue avanzando.' : 'Takes 2-8 minutes. You can close this; it stays in "My AI videos".'}
@@ -773,6 +777,7 @@ export function EstadoVideo({ v, es, token, onReintentar }: { v: VideoIA; es: bo
     );
   return (
     <div className="space-y-3">
+      {v.motivo && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">{v.motivo}</p>}
       {v.url && <video src={v.url} controls playsInline className="mx-auto aspect-[9/16] w-full max-w-[300px] rounded-2xl bg-black" />}
       <button
         type="button"

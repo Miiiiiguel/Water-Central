@@ -13,6 +13,7 @@ import { cobrarConsulta, devolverConsulta } from '../research';
 import { firmar, leerFicha } from './fichas';
 import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estimar, hfConfigurado, leerReferencia, subirAudio, subirImagen } from './higgsfield';
 import { ErrorVoz, TIPOS_AUDIO, clonarVoz, hablar, hayVoz, textoDelGuion } from './voz';
+import { estadoLabios, hayLabios, sincronizar, usdLabios } from './labios';
 import {
   AVATARES, ESCENARIOS, IMAGEN_DE_MUESTRA, MODELO_RETRATO, duracionConVoz, tokensVoz, type FondoResuelto, MODELO_VIDEO, aTokens, duracionDe, entradaRetrato, entradaVideo, promptRetrato, promptVideo, tokensAvatar,
 } from './plan';
@@ -63,7 +64,10 @@ interface FichaAvatar extends Record<string, unknown> {
 interface FichaTrabajo extends Record<string, unknown> {
   t: 'trabajo';
   u: string;
-  etapa: 'retrato' | 'video';
+  /** retrato → video → (con voz propia y Sync configurado) labios. */
+  etapa: 'retrato' | 'video' | 'labios';
+  /** En la etapa de labios: el video sin sincronizar, por si Sync falla. */
+  base?: string | null;
   req: string;
   billed: string[];
   /** Lo necesario para lanzar el video cuando el retrato termine. */
@@ -402,7 +406,9 @@ async function preparar(p: Pedido, userId: string): Promise<Armado | { error: st
 async function cotizar(a: Armado): Promise<number> {
   const video = await estimar(a.video.endpoint, a.video.entrada);
   const retrato = a.primero.endpoint === a.video.endpoint ? 0 : await estimar(a.primero.endpoint, a.primero.entrada);
-  return video + retrato;
+  // Con voz propia, la sincronización de labios se paga aparte (por segundo).
+  const labios = a.sig?.audio && hayLabios() ? usdLabios(Number(a.video.entrada.duration) || 0) : 0;
+  return video + retrato + labios;
 }
 
 videoIARouter.post('/video-ia/cotizar', lim, requireUser(), express.json({ limit: '64kb' }), async (req, res) => {
@@ -463,6 +469,24 @@ videoIARouter.get('/video-ia/trabajo', lim, requireUser(), async (req, res) => {
     logSecurityEvent('forbidden', req, { need: 'ficha_trabajo' });
     return res.status(403).json({ error: 'ficha_invalida' });
   }
+  if (f.etapa === 'labios') {
+    try {
+      const l = await estadoLabios(f.req);
+      if (l.estado === 'en_proceso') return res.json({ estado: 'en_proceso', etapa: 'labios' });
+      if (l.estado === 'listo') return res.json({ estado: 'listo', url: l.url, vence: null, audio: f.audio ?? null });
+      // Si Sync no pudo, el video ya existe: se entrega sin sincronizar, con el audio aparte.
+      console.error('[video ia] labios:', l.motivo);
+      return res.json({
+        estado: 'listo',
+        url: f.base ?? null,
+        vence: null,
+        audio: f.audio ?? null,
+        motivo: 'No se pudieron sincronizar los labios con tu voz: te dejamos el video y, aparte, el audio con tu voz.',
+      });
+    } catch (err) {
+      return fallo(res, err, esCuentaMaestra(auth.user), 'No se pudo revisar el video.');
+    }
+  }
   if (!hfConfigurado()) return sinConfigurar(res);
   try {
     const e = await estado(f.req);
@@ -494,6 +518,16 @@ videoIARouter.get('/video-ia/trabajo', lim, requireUser(), async (req, res) => {
       await devolverUnaVez(`trabajo:${f.req}`, auth.user.id, f.billed);
       return res.json({ estado: 'fallo', motivo: 'El video terminó sin archivo. Te devolvimos los tokens.' });
     }
+    // Con voz propia: falta rehacer la boca con esa voz (Sync).
+    if (f.audio && hayLabios()) {
+      try {
+        const id = await sincronizar(url, f.audio, `labios-${f.req}`);
+        const ficha = firmar({ t: 'trabajo', u: f.u, etapa: 'labios', req: id, billed: f.billed, audio: f.audio, base: url } satisfies FichaTrabajo);
+        return res.json({ estado: 'en_proceso', etapa: 'labios', ficha });
+      } catch (err) {
+        console.error('[video ia] no se pudo empezar la sincronización de labios:', (err as Error).message);
+      }
+    }
     res.json({ estado: 'listo', url, vence: e.expires_at ?? null, audio: f.audio ?? null });
   } catch (err) {
     fallo(res, err, esCuentaMaestra(auth.user), 'No se pudo revisar el video.');
@@ -504,11 +538,19 @@ videoIARouter.get('/video-ia/trabajo', lim, requireUser(), async (req, res) => {
 videoIARouter.get('/video-ia/descargar', lim, requireUser(), async (req, res) => {
   const auth = res.locals.auth!;
   const f = leerFicha<FichaTrabajo>(String(req.query.ficha ?? ''));
-  if (!f || f.t !== 'trabajo' || f.u !== auth.user.id || f.etapa !== 'video') return res.status(403).json({ error: 'ficha_invalida' });
+  if (!f || f.t !== 'trabajo' || f.u !== auth.user.id || f.etapa === 'retrato') return res.status(403).json({ error: 'ficha_invalida' });
   try {
-    const e = await estado(f.req);
-    const url = e.video?.url;
-    if (e.status !== 'completed' || !url) return res.status(404).json({ error: 'no_listo' });
+    let url: string | null | undefined;
+    if (f.etapa === 'labios') {
+      const l = await estadoLabios(f.req);
+      if (l.estado === 'en_proceso') return res.status(404).json({ error: 'no_listo' });
+      url = l.url ?? f.base;
+    } else {
+      const e = await estado(f.req);
+      if (e.status !== 'completed') return res.status(404).json({ error: 'no_listo' });
+      url = e.video?.url;
+    }
+    if (!url) return res.status(404).json({ error: 'no_listo' });
     const r = await fetch(url, { signal: AbortSignal.timeout(120_000) });
     if (!r.ok || !r.body) return res.status(502).json({ error: 'descarga_fallo' });
     res.setHeader('Content-Type', r.headers.get('content-type') ?? 'video/mp4');

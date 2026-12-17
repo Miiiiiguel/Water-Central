@@ -61,7 +61,7 @@ export interface VideoIA {
   producto: string;
   gancho: string;
   estado: 'en_proceso' | 'listo' | 'fallo';
-  etapa?: 'retrato' | 'video';
+  etapa?: 'retrato' | 'video' | 'labios';
   url?: string | null;
   vence?: string | null;
   motivo?: string | null;
@@ -156,7 +156,7 @@ export const generar = (token: string | null, p: PedidoVideo, tokens: number) =>
   pedir<{ ficha: string; etapa: 'retrato' | 'video'; tokens: number }>('/api/video-ia/generar', token, json({ ...p, tokens }));
 
 export const trabajo = (token: string | null, ficha: string) =>
-  pedir<{ estado: 'en_proceso' | 'listo' | 'fallo'; etapa?: 'retrato' | 'video'; ficha?: string; url?: string; vence?: string | null; motivo?: string; retrato?: string; audio?: string | null }>(
+  pedir<{ estado: 'en_proceso' | 'listo' | 'fallo'; etapa?: 'retrato' | 'video' | 'labios'; ficha?: string; url?: string; vence?: string | null; motivo?: string; retrato?: string; audio?: string | null }>(
     `/api/video-ia/trabajo?ficha=${encodeURIComponent(ficha)}`,
     token,
   );
