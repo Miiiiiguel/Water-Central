@@ -56,6 +56,23 @@ describe('sincronizar los labios', async () => {
   const { sincronizar, estadoLabios, usdLabios, hayLabios } = await import('./labios');
   afterEach(() => {
     delete process.env.SYNC_API_KEY;
+    delete process.env.ELEVENLABS_API_KEY;
+  });
+  it('usa ElevenLabs cuando está su llave, y lee su estado', async () => {
+    process.env.ELEVENLABS_API_KEY = 'e';
+    process.env.SYNC_API_KEY = 's';
+    let form: FormData | null = null;
+    const crear = (async (_u: string, init: RequestInit) => {
+      form = init.body as FormData;
+      return new Response(JSON.stringify({ lipsync_id: 'lip_abcdef', status: 'preparing' }), { status: 202 });
+    }) as unknown as typeof fetch;
+    expect(await sincronizar('https://x/v.mp4', 'https://x/a.wav', 'k', crear)).toBe('el:lip_abcdef');
+    expect(form!.get('video_url')).toBe('https://x/v.mp4');
+    expect(form!.get('audio_url')).toBe('https://x/a.wav');
+    const listo = (async () => new Response(JSON.stringify({ status: 'completed', outputs: { synced_video: 'https://x/sync.mp4' } }))) as unknown as typeof fetch;
+    expect(await estadoLabios('el:lip_abcdef', listo)).toEqual({ estado: 'listo', url: 'https://x/sync.mp4', motivo: null });
+    const fallo = (async () => new Response(JSON.stringify({ status: 'failed', error: { code: 'no_audio', message: 'sin audio' } }))) as unknown as typeof fetch;
+    expect(await estadoLabios('el:lip_abcdef', fallo)).toMatchObject({ estado: 'fallo', motivo: 'sin audio' });
   });
   it('manda el video y el audio a Sync con la llave del servidor', async () => {
     process.env.SYNC_API_KEY = 's';
@@ -67,16 +84,16 @@ describe('sincronizar los labios', async () => {
       cabeceras = init.headers as Record<string, string>;
       return new Response(JSON.stringify({ id: 'gen_123456', status: 'PENDING' }), { status: 201 });
     }) as unknown as typeof fetch;
-    expect(await sincronizar('https://x/v.mp4', 'https://x/a.wav', 'k1', f)).toBe('gen_123456');
+    expect(await sincronizar('https://x/v.mp4', 'https://x/a.wav', 'k1', f)).toBe('sy:gen_123456');
     expect(cabeceras['x-api-key']).toBe('s');
     expect(cuerpo).toMatchObject({ model: 'lipsync-2', input: [{ type: 'video', url: 'https://x/v.mp4' }, { type: 'audio', url: 'https://x/a.wav' }] });
   });
   it('lee el estado y cobra por segundo', async () => {
     process.env.SYNC_API_KEY = 's';
     const respuesta = (status: string, outputUrl: string | null = null) => (async () => new Response(JSON.stringify({ status, outputUrl }))) as unknown as typeof fetch;
-    expect((await estadoLabios('gen_123456', respuesta('PROCESSING'))).estado).toBe('en_proceso');
-    expect(await estadoLabios('gen_123456', respuesta('COMPLETED', 'https://x/out.mp4'))).toEqual({ estado: 'listo', url: 'https://x/out.mp4', motivo: null });
-    expect((await estadoLabios('gen_123456', respuesta('FAILED'))).estado).toBe('fallo');
+    expect((await estadoLabios('sy:gen_123456', respuesta('PROCESSING'))).estado).toBe('en_proceso');
+    expect(await estadoLabios('sy:gen_123456', respuesta('COMPLETED', 'https://x/out.mp4'))).toEqual({ estado: 'listo', url: 'https://x/out.mp4', motivo: null });
+    expect((await estadoLabios('sy:gen_123456', respuesta('FAILED'))).estado).toBe('fallo');
     expect(usdLabios(15)).toBeCloseTo(0.75, 9);
   });
 });
