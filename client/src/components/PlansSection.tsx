@@ -77,8 +77,8 @@ const plans: Plan[] = [
     title: { es: 'Todo incluido', en: 'All included' },
     price: { es: 'USD 1.200', en: 'USD 1,200' },
     features: {
-      es: ['Investigación de mercado + estructuración del canal', 'Plan de contenido con 3 videos diarios generados con IA', 'Un mes de acceso a Marco Polo IA (200 tokens)'],
-      en: ['Market research + sales-channel setup', 'Content plan with 3 AI-generated videos a day', 'One month of Marco Polo AI (200 tokens)'],
+      es: ['Investigación de mercado + estructuración del canal', 'Plan de contenido: 3 videos diarios generados con IA durante un mes (unos 90 videos)', 'Un mes de acceso a Marco Polo IA (200 tokens)'],
+      en: ['Market research + sales-channel setup', 'Content plan: 3 AI-generated videos a day for one month (about 90 videos)', 'One month of Marco Polo AI (200 tokens)'],
     },
     highlighted: true,
     checkoutPlan: 'plan_completo',

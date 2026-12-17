@@ -163,8 +163,8 @@ export const PORTAFOLIO: ItemPortafolio[] = [
     grupo: 'servicios',
     nombre: { es: 'Nuevos canales de venta: todo incluido', en: 'New sales channels: all included' },
     descripcion: {
-      es: 'Investigación + estructuración, plan de contenido con 3 videos diarios con IA y un mes de Marco Polo IA.',
-      en: 'Research + setup, content plan with 3 AI videos a day and one month of Marco Polo AI.',
+      es: 'Investigación + estructuración, plan de contenido con 3 videos diarios con IA durante un mes y un mes de Marco Polo IA.',
+      en: 'Research + setup, content plan with 3 AI videos a day for one month and one month of Marco Polo AI.',
     },
     ruta: '/#planes',
     respaldo: 'USD 1200',

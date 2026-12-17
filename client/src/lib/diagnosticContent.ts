@@ -220,7 +220,7 @@ export interface DiagnosticOffer {
 export const OFFERS: DiagnosticOffer[] = [
   { t: 'Investigación de mercado', d: 'Analizamos 5 marcas en tendencia o referentes que nos indiques en TikTok Shop y Amazon: sus productos más vendidos, sus videos más exitosos y los creadores que sí impactan.', p: 499, eta: 'Nuevos canales de venta' },
   { t: 'Estructuración del canal comercial', d: 'Estructura de tu canal comercial, retorno de inversión, flujo de caja y las inversiones recomendadas, con números.', p: 499, eta: 'Nuevos canales de venta' },
-  { t: 'Todo incluido', d: 'Investigación de mercado + estructuración del canal, plan de contenido con 3 videos diarios generados con IA y un mes de acceso a Marco Polo IA (200 tokens).', p: 1200, eta: 'Nuevos canales de venta', feat: true },
+  { t: 'Todo incluido', d: 'Investigación de mercado + estructuración del canal, plan de contenido con 3 videos diarios generados con IA durante un mes y un mes de acceso a Marco Polo IA (200 tokens).', p: 1200, eta: 'Nuevos canales de venta', feat: true },
   { t: 'Apertura de un canal de venta', d: 'TikTok Shop, Amazon o Shopify, con capacitación y acompañamiento personalizado: 4 sesiones durante un mes.', p: 999, eta: 'Por cada canal' },
   { t: 'Llamada de 30 minutos', d: 'Conversemos tu caso sin costo y veamos si somos el aliado indicado.', p: 0, eta: 'Sin costo', free: true },
 ];

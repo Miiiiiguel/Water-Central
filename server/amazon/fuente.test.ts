@@ -170,3 +170,13 @@ describe('las búsquedas en vivo se guardan y se reutilizan', () => {
     expect(r.rows[0].label).toBe('Double Hammock with Stand');
   });
 });
+
+describe('el rango de precios', async () => {
+  const { rangoUsd } = await import('./fuente');
+  it('se lee "USD 9 a 49", sin centavos ni coma', () => {
+    expect(rangoUsd(9.49, 48.99)).toBe('USD 9 a 49');
+    expect(rangoUsd(12, 12.4)).toBe('USD 12 a 13');
+    expect(rangoUsd(20, 20)).toBe('USD 20');
+    expect(rangoUsd(5.5, 1299)).toBe('USD 5 a 1.299');
+  });
+});

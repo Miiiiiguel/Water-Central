@@ -108,6 +108,13 @@ export function normalizar(p: Record<string, unknown>, cat = ''): ProductoAmazon
 const usd = (n: number) => `US$${n >= 100 ? Math.round(n).toLocaleString('es-CO') : n.toFixed(2).replace('.', ',')}`;
 const entero = (n: number) => Math.round(n).toLocaleString('es-CO');
 
+/** "USD 9 a 49": el más barato hacia abajo y el más caro hacia arriba, sin centavos. */
+export function rangoUsd(min: number, max: number): string {
+  const a = Math.floor(min);
+  const b = Math.ceil(max);
+  return a === b ? `USD ${entero(a)}` : `USD ${entero(a)} a ${entero(b)}`;
+}
+
 export function fila(p: ProductoAmazon): ResearchRow {
   const datos = [
     p.marca,
@@ -133,7 +140,9 @@ export function resultado(consulta: string, productos: ProductoAmazon[], enVivo:
   const precios = productos.map((p) => p.precio).filter((x): x is number => x !== null).sort((a, b) => a - b);
   const extra: ResearchRow[] = [];
   if (precios.length >= 3) {
-    extra.push({ tipo: 'resumen', label: 'Precios', value: `${usd(precios[0])} – ${usd(precios[precios.length - 1])}` });
+    // El rango en dólares enteros y con "a": "USD 9 a 49". Con centavos y coma
+    // ("US$9,49 – US$48,99") se leía como si 9,49 fuera el rango y no cabía.
+    extra.push({ tipo: 'resumen', label: 'Precios', value: rangoUsd(precios[0], precios[precios.length - 1]) });
     extra.push({ tipo: 'resumen', label: 'Precio típico', value: usd(precios[Math.floor((precios.length - 1) / 2)]) });
   }
   if (conVentas.length) {

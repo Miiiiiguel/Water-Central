@@ -84,8 +84,8 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
   },
   plan_completo: {
     // "Acceso por un mes a Marco Polo IA": un plan de 1 mes con 200 tokens.
-    label: 'Nuevos canales de venta completo: investigación, estructuración, plan de contenido con 3 videos diarios con IA y 1 mes de Marco Polo IA (200 tokens)',
-    labelEn: 'Complete new sales channels: research, setup, content plan with 3 AI videos a day and 1 month of Marco Polo AI (200 tokens)',
+    label: 'Nuevos canales de venta completo: investigación, estructuración, plan de contenido con 3 videos diarios con IA durante un mes y 1 mes de Marco Polo IA (200 tokens)',
+    labelEn: 'Complete new sales channels: research, setup, content plan with 3 AI videos a day for one month and 1 month of Marco Polo AI (200 tokens)',
     usdCents: 120000,
     copEnv: 'PRICE_PLAN_COMPLETO_COP',
     stripePriceEnv: 'STRIPE_PRICE_PLAN_COMPLETO',
