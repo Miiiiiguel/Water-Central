@@ -359,16 +359,18 @@ describe('runKalodata contra un servidor falso', () => {
 
 describe('fotos de productos y creadores', () => {
   it('encuentra la foto venga en el campo que venga', () => {
-    expect(imagenDe({ product_name: 'x', cover: 'https://a/c.jpg' })).toBe('https://a/c.jpg');
-    expect(imagenDe({ images: ['https://a/1.jpg', 'https://a/2.jpg'] })).toBe('https://a/1.jpg');
-    expect(imagenDe({ product_img: [{ url_list: ['https://a/u.webp'] }] })).toBe('https://a/u.webp');
-    expect(imagenDe({ avatar: { url: 'https://a/av.png' } })).toBe('https://a/av.png');
-    expect(imagenDe({ cover: 'http://inseguro/x.jpg', title: 'https://no-es-foto' })).toBeNull();
+    expect(imagenDe({ product_name: 'x', cover: 'https://a.co/c.jpg' })).toBe('https://a.co/c.jpg');
+    expect(imagenDe({ images: ['https://a.co/1.jpg', 'https://a.co/2.jpg'] })).toBe('https://a.co/1.jpg');
+    expect(imagenDe({ product_img: [{ url_list: ['https://a.co/u.webp'] }] })).toBe('https://a.co/u.webp');
+    expect(imagenDe({ avatar: { url: 'https://a.co/av.png' } })).toBe('https://a.co/av.png');
+    expect(imagenDe({ master_image_url: '//p16.cdn.com/img/a.jpeg' })).toBe('https://p16.cdn.com/img/a.jpeg');
+    expect(imagenDe({ cover: 'http://p16.cdn.com/x.jpg' })).toBe('https://p16.cdn.com/x.jpg');
+    expect(imagenDe({ cover: 'tos-maliva/abc', title: 'https://no-es-foto' })).toBeNull();
   });
 
   it('la foto del producto pasa a la fila', () => {
-    const r = toResult('jeans', 'US', { data: { list: [{ product_name: 'Jeans', revenue: 10, cover_url: 'https://a/j.jpg' }] } }, 'u');
-    expect(r.rows[0].imagen).toBe('https://a/j.jpg');
+    const r = toResult('jeans', 'US', { data: { list: [{ product_name: 'Jeans', revenue: 10, cover_url: 'https://a.co/j.jpg' }] } }, 'u');
+    expect(r.rows[0].imagen).toBe('https://a.co/j.jpg');
   });
 
   it('los creadores llevan foto de perfil y enlace a su cuenta', () => {

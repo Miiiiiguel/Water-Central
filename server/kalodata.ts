@@ -240,7 +240,12 @@ const compact = (n: number) =>
   Math.abs(n) >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
 
 const ES_FOTO = /cover|image|img|avatar|logo|pic|thumb|photo/i;
-const URL_FOTO = (v: unknown): string | null => (typeof v === 'string' && /^https:\/\/\S+$/.test(v.trim()) ? v.trim() : null);
+// Llega con https, sin protocolo ("//cdn…") o con http: se deja en https.
+const URL_FOTO = (v: unknown): string | null => {
+  if (typeof v !== 'string') return null;
+  const t = v.trim().replace(/^\/\//, 'https://').replace(/^http:\/\//i, 'https://');
+  return /^https:\/\/[^\s/]+\.[^\s/]+\/\S+$/.test(t) ? t : null;
+};
 
 /**
  * La foto de un registro, venga en el campo que venga: un texto
@@ -512,6 +517,13 @@ function avisarCampos(module: Module, records: Record<string, unknown>[]) {
   if (camposVistos.has(module) || !records[0]) return;
   camposVistos.add(module);
   console.log(`[tiktok] campos de ${module}/rank: ${Object.keys(records[0]).join(',')}`);
+  // Cómo viene la foto (sólo la forma: tipo y comienzo), para saber leerla.
+  const r0 = records[0];
+  const k = Object.keys(r0).find((x) => ES_FOTO.test(x));
+  if (k) {
+    const v = r0[k];
+    console.log(`[tiktok] forma de ${k}: ${Array.isArray(v) ? `lista de ${v.length}` : typeof v} ${JSON.stringify(v)?.slice(0, 70) ?? ''} → ${imagenDe(r0) ? 'se lee' : 'NO se lee'}`);
+  }
 }
 
 // Si el ranking de productos no trae la foto, se pide el detalle de cada
