@@ -62,7 +62,7 @@
    "nombre": "Ropa de hombre",
    "nombreEn": "Men's clothing",
    "nodo": 1040658,
-   "productos": 285
+   "productos": 300
   },
   {
    "id": "deportiva",
@@ -76,7 +76,7 @@
    "nombre": "Calzado de mujer",
    "nombreEn": "Women's shoes",
    "nodo": 679337011,
-   "productos": 100
+   "productos": 280
   },
   {
    "id": "bolsos",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 4654,
+ "productos": 4849,
  "actualizado": "2026-12-18",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
