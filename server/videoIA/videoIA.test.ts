@@ -21,7 +21,7 @@ describe('el plan del video', () => {
     const listo = promptVideo({ guion, presentador: AVATARES[0].prompt, conRetrato: false, conProducto: true, producto: 'café 340 g', idioma: 'es' });
     expect(listo).toContain(AVATARES[0].prompt);
     expect(listo).toContain('reference image 1 (café 340 g)');
-    expect(listo).toContain('neutral Latin American Spanish');
+    expect(listo).toContain('Colombian accent');
     expect(listo).toContain('"Llevaba 10 años tomando café amargo"');
     expect(listo).not.toContain('"café"'); // las comillas del guion no rompen las frases
     const propio = promptVideo({ guion, presentador: '', conRetrato: true, conProducto: true, producto: 'café', idioma: 'en' });

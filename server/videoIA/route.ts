@@ -308,6 +308,7 @@ const pedidoSchema = z.object({
   }),
   producto: z.string().trim().min(2).max(400),
   idioma: z.enum(['es', 'en']).default('es'),
+  acento: z.enum(['colombia', 'mexico', 'neutro', 'eeuu']).default('colombia'),
   avatar: z.discriminatedUnion('tipo', [z.object({ tipo: z.literal('listo'), id: z.string().max(40) }), z.object({ tipo: z.literal('propio'), ficha: z.string().max(4000) })]),
   fotoProducto: urlHf.nullable().default(null),
   fondo: z
@@ -370,7 +371,7 @@ function armar(p: Pedido, userId: string, voz: { url: string; segundos: number }
     if (!f || f.t !== 'avatar' || f.u !== userId) return { error: 'Ese avatar no es tuyo.' };
     retrato = { prompt: promptRetrato(p.guion.formato, fondo), ref: f.ref };
   }
-  const prompt = promptVideo({ guion: p.guion, presentador: '', conRetrato: true, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma, fondo, conVoz: Boolean(voz) });
+  const prompt = promptVideo({ guion: p.guion, presentador: '', conRetrato: true, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma, acento: p.acento, fondo, conVoz: Boolean(voz) });
   return {
     primero: { endpoint: MODELO_RETRATO, entrada: entradaRetrato(retrato.prompt, retrato.ref) },
     // Para cotizar, el video lleva una imagen de muestra en lugar del retrato que todavía no existe.

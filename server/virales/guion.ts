@@ -48,7 +48,7 @@ const ESQUEMA = {
       },
     },
     llamado_a_la_accion: { type: 'string' },
-    duracion_segundos: { type: 'integer' },
+    duracion_segundos: { type: 'integer', description: 'Entre 10 y 30' },
     hashtags: { type: 'array', items: { type: 'string' } },
     consejos_de_grabacion: { type: 'array', items: { type: 'string' }, description: 'Dos o tres consejos prácticos para grabarlo con el celular' },
   },
@@ -56,13 +56,17 @@ const ESQUEMA = {
 
 const INSTRUCCIONES = `Eres guionista de videos cortos para TikTok Shop y Reels, para marcas latinoamericanas que venden en Estados Unidos y en su país.
 Te dan un video que funcionó en el área del cliente (título, creador, vistas, ventas) y el producto del cliente.
-Escribe un guion NUEVO para el producto del cliente que use lo que hizo funcionar ese video: el tipo de gancho, el ritmo, el formato. No copies frases del video ni inventes datos del producto que el cliente no dio; si hace falta un dato (precio, ingrediente, medida), deja un marcador entre corchetes como [precio].
+Escribe un guion NUEVO para el producto del cliente que use lo que hizo funcionar ese video: el tipo de gancho, el ritmo, el formato. No copies frases del video ni inventes datos del producto que el cliente no dio.
+El guion se puede grabar con el celular o convertir en un video con IA de un avatar, así que tiene que servir para las dos cosas.
 Reglas:
 - El gancho tiene que funcionar en los primeros 3 segundos y sin sonido (que se entienda por la imagen o el texto en pantalla).
-- 15 a 45 segundos, de 4 a 8 escenas, frases cortas que se digan natural.
+- De 10 a 30 segundos en total (30 es el máximo del video con IA), de 3 a 6 escenas. Los rangos de "segundos" van seguidos, sin huecos, y el último termina en duracion_segundos.
+- Habla UNA sola persona, a cámara, con el producto, en un mismo lugar. Nada de otros personajes, voces fuera de cuadro, transformaciones mágicas ni efectos especiales.
+- "voz" es SOLO lo que la persona dice en voz alta, palabra por palabra: sin acotaciones, sin paréntesis, sin "(voz en off)", sin nombres de personajes, sin comillas. Frases cortas que se digan natural; unas 2 a 3 palabras por segundo de la escena.
+- Nunca dejes corchetes ni marcadores como [precio] o [beneficio] en "voz", "texto_pantalla", "gancho" ni "llamado_a_la_accion": si te falta un dato, di la frase sin él (p. ej. "está en oferta por tiempo limitado" en vez de un precio) y anota el dato que convendría agregar en consejos_de_grabacion.
 - Un solo llamado a la acción, claro (p. ej. "toca el carrito naranja").
 - Nada de promesas de salud o resultados que no se puedan sostener.
-- Escribe en el idioma que se te indique, con el tono del mercado (español latino neutro si es en español).`;
+- Escribe en el idioma que se te indique, con el tono del mercado (español latino neutro si es en español), con buena ortografía y tildes.`;
 
 let cliente: Anthropic | null = null;
 const anthropic = () => (cliente ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }));
@@ -121,5 +125,36 @@ export async function escribirGuion(opts: { video: Pick<VideoViral, 'titulo' | '
   if (r.stop_reason === 'refusal') throw new Error('No se pudo escribir el guion para ese producto');
   if (r.stop_reason === 'max_tokens') throw new Error('El guion salió cortado');
   const t = r.content.find((b): b is Anthropic.TextBlock => b.type === 'text')?.text ?? '';
-  return JSON.parse(t) as Guion;
+  return pulirGuion(JSON.parse(t) as Guion);
+}
+
+/** Lo que se dice en voz alta, sin acotaciones ni marcadores: tal cual lo leería el avatar. */
+export function soloLoDicho(t: string): string {
+  return t
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/^\s*[A-Za-zÁÉÍÓÚÑáéíóúñ ]{1,20}:\s+/, (m) => (/^\s*(voz|narrador|presentador|persona|creador|creadora)\b/i.test(m) ? '' : m))
+    .replace(/[“”"]/g, '')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Lo que el modelo a veces se salta, arreglado acá: acotaciones o
+ * corchetes en lo que se dice, una duración mayor a la del video con IA,
+ * o un total que no cuadra con la última escena. Pura, para probarla.
+ */
+export function pulirGuion(g: Guion): Guion {
+  const escenas = (g.escenas ?? []).map((e) => ({ ...e, voz: soloLoDicho(e.voz ?? ''), texto_pantalla: (e.texto_pantalla ?? '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim() })).filter((e) => e.voz || e.visual);
+  const fin = Math.max(0, ...escenas.map((e) => Number(String(e.segundos).split('-').pop()) || 0));
+  const duracion = Math.min(30, Math.max(10, Math.round(fin || g.duracion_segundos || 15)));
+  return {
+    ...g,
+    gancho: soloLoDicho(g.gancho ?? ''),
+    ganchos_alternativos: (g.ganchos_alternativos ?? []).map(soloLoDicho).filter(Boolean),
+    escenas,
+    llamado_a_la_accion: soloLoDicho(g.llamado_a_la_accion ?? ''),
+    duracion_segundos: duracion,
+  };
 }

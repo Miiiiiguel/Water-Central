@@ -221,6 +221,7 @@ export default function CrearVideoIA({
   const [voz, setVoz] = useState<string | null>(null);
   const [duracion, setDuracion] = useState(() => Math.min(30, Math.max(5, Math.round(guion.duracion_segundos || 15))));
   const [resolucion, setResolucion] = useState<'720p' | '1080p'>('720p');
+  const [acento, setAcento] = useState<'colombia' | 'mexico' | 'neutro'>('colombia');
   const [precio, setPrecio] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
@@ -283,7 +284,7 @@ export default function CrearVideoIA({
   const fondoListo = modoFondo === 'auto' || fondo().tipo !== 'auto';
 
   const pedido = (): PedidoVideo | null =>
-    avatar ? { guion, producto, idioma, avatar, fotoProducto: fotoProducto?.url ?? null, fondo: fondo(), voz, duracion, resolucion } : null;
+    avatar ? { guion, producto, idioma, avatar, fotoProducto: fotoProducto?.url ?? null, fondo: fondo(), voz, duracion, resolucion, acento: idioma === 'en' ? 'eeuu' : acento } : null;
 
   const vozCreada = (v: VozPropia) => {
     const lista = [v, ...voces];
@@ -662,6 +663,25 @@ export default function CrearVideoIA({
           <input type="range" min={5} max={30} value={duracion} onChange={(e) => setDuracion(Number(e.target.value))} className="mt-2 w-full accent-[#FF5A36]" />
           <span className="mt-1 block text-xs text-muted-foreground">{es ? 'Entre más largo, más cuesta. Los virales de TikTok Shop suelen durar 15 a 30 s.' : 'Longer costs more.'}</span>
         </label>
+        )}
+        {!voz && idioma === 'es' && (
+          <div>
+            <span className="mb-1 block text-sm font-bold text-primary">{es ? 'Acento de la voz' : 'Voice accent'}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {([
+                ['colombia', es ? 'Colombiano' : 'Colombian'],
+                ['mexico', es ? 'Mexicano' : 'Mexican'],
+                ['neutro', es ? 'Latino neutro' : 'Neutral Latin'],
+              ] as const).map(([id, nombre]) => (
+                <button key={id} type="button" aria-pressed={acento === id} onClick={() => setAcento(id)} className={`tap-scale-sm rounded-full px-4 py-2 text-xs font-bold ${acento === id ? 'bg-primary text-white' : 'border border-gray-200 bg-white text-primary'}`}>
+                  {nombre}
+                </button>
+              ))}
+            </div>
+            <span className="mt-1 block text-xs text-muted-foreground">
+              {es ? 'Para que el acento salga exacto siempre, usa "Mi voz": el video habla con tu propia voz.' : 'For an exact accent every time, use "My voice".'}
+            </span>
+          </div>
         )}
         <div>
           <span className="mb-1 block text-sm font-bold text-primary">{es ? 'Calidad' : 'Quality'}</span>

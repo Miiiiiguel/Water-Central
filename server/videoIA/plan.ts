@@ -1,3 +1,4 @@
+import { soloLoDicho } from '../virales/guion';
 // Cómo se arma el video con IA a partir del guion.
 //
 // - Avatar listo: una persona descrita en texto (no hace falta foto).
@@ -72,6 +73,15 @@ export interface GuionVideo {
 
 const limpia = (s: string, max = 400) => s.replace(/\s+/g, ' ').replace(/"/g, "'").trim().slice(0, max);
 
+/** Acentos de la voz que genera el modelo. Sin decirlo, tiende a hablar como en España. */
+export const ACENTOS = {
+  colombia: "Latin American Spanish with a natural Colombian accent (like a creator from Bogotá or Medellín). It must NOT sound like Spain: no Castilian 'th' sound for z/c (use seseo), no 'vosotros', no Spain slang",
+  mexico: "Latin American Spanish with a natural Mexican accent (like a creator from Mexico City). It must NOT sound like Spain: no Castilian 'th' sound for z/c, no 'vosotros', no Spain slang",
+  neutro: "neutral Latin American Spanish, the kind used in Latin American TV ads. It must NOT sound like Spain: no Castilian 'th' sound for z/c, no 'vosotros'",
+  eeuu: 'natural American English, like a creator from the United States',
+} as const;
+export type Acento = keyof typeof ACENTOS;
+
 /** El prompt del video, escena por escena, con las frases que dice la persona. */
 export function promptVideo(opts: {
   guion: GuionVideo;
@@ -83,6 +93,8 @@ export function promptVideo(opts: {
   fondo?: FondoResuelto | null;
   /** Hay audio de referencia con la voz propia de la persona. */
   conVoz?: boolean;
+  /** Acento de la voz que genera el modelo (sin voz propia). */
+  acento?: Acento;
 }): string {
   const { guion: g } = opts;
   const quien = opts.conRetrato ? 'the person shown in reference image 1' : opts.presentador;
@@ -97,22 +109,24 @@ export function promptVideo(opts: {
         ? `Visual style to match (setting, lighting, framing, camera and colors): ${limpia(f.texto, 600)}.`
         : `Setting: ${limpia(f.texto, 300)}. Keep the same background in every scene.`
       : null;
-  const lengua = opts.idioma === 'en' ? 'American English' : 'neutral Latin American Spanish';
+  const lengua = opts.idioma === 'en' ? ACENTOS.eeuu : ACENTOS[opts.acento && opts.acento !== 'eeuu' ? opts.acento : 'colombia'];
   const escenas = g.escenas
     .slice(0, 8)
-    .map((e, i) => `Scene ${i + 1} (${limpia(e.segundos, 12)} s): ${limpia(e.visual, 240)}. The presenter says: "${limpia(e.voz, 260)}"`)
+    .map((e, i) => `Scene ${i + 1} (${limpia(e.segundos, 12)} s): ${limpia(e.visual, 240)}. ${soloLoDicho(e.voz) ? `The presenter says: "${limpia(soloLoDicho(e.voz), 260)}"` : 'No speech in this scene.'}`)
     .join('\n');
   return [
-    `Vertical 9:16 UGC-style TikTok Shop video, shot handheld on a smartphone, natural light, authentic and unpolished.`,
+    `Vertical 9:16 UGC-style TikTok Shop ad, shot handheld on a modern smartphone: authentic like a real creator, but with good production — sharp focus on the face and the product, the face well lit with soft natural light, steady framing, clean audio.`,
+    `Continuity: the same person, outfit, hair and location in every scene unless a scene says otherwise. Every shot shows the presenter or the product; no empty or dark shots.`,
     `Presenter: ${quien}, talking directly to the camera with natural lip sync.`,
-    `Product: ${prod}. Keep the product's shape, colors and label faithful to the reference.`,
+    `Product: ${prod}. Keep the product's shape, colors and label faithful to the reference, with the label facing the camera and readable when it is shown. Do not invent other branded objects or write the product name on other props.`,
     ...(lineaFondo ? [lineaFondo] : []),
     `Format: ${limpia(g.formato, 120)}. Opening hook in the first 3 seconds.`,
     escenas,
-    `Final line said by the presenter: "${limpia(g.llamado_a_la_accion, 200)}"`,
+    `Final line said by the presenter: "${limpia(soloLoDicho(g.llamado_a_la_accion), 200)}"`,
+    `Only the presenter speaks; no other voices or characters.`,
     opts.conVoz
       ? `The presenter's voice is the provided reference audio (their own voice): they say exactly those words, in that order, with precise lip sync. Do not add other speech. No background music over the voice, no captions or subtitles.`
-      : `All speech in ${lengua}, clear voice, no background music over the voice, no captions or subtitles.`,
+      : `All speech in ${lengua}. Clear, natural, conversational delivery, like a real person recommending something to a friend; no background music over the voice, no captions or subtitles.`,
   ].join('\n').slice(0, 3800);
 }
 

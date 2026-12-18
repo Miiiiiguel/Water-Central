@@ -9,6 +9,8 @@
 //
 // La llave vive sólo en el servidor: ELEVENLABS_API_KEY.
 
+import { soloLoDicho } from '../virales/guion';
+
 const BASE = 'https://api.elevenlabs.io';
 const MODELO = () => process.env.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2';
 const HZ = 24_000;
@@ -128,7 +130,7 @@ export async function hablar(vozId: string, texto: string, idioma: 'es' | 'en', 
 /** Lo que dice la persona en el video: las frases del guion y el cierre. */
 export function textoDelGuion(g: { escenas: Array<{ voz: string }>; llamado_a_la_accion: string }): string {
   return [...g.escenas.map((e) => e.voz), g.llamado_a_la_accion]
-    .map((t) => t.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim())
+    .map((t) => soloLoDicho(t))
     .filter(Boolean)
     .join(' ');
 }

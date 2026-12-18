@@ -19,7 +19,7 @@ describe('mi voz', () => {
 
   it('lee las frases del guion y el cierre, sin marcadores', () => {
     const t = textoDelGuion({ escenas: [{ voz: 'Mira esto.' }, { voz: 'Cuesta [precio].' }], llamado_a_la_accion: 'Toca el carrito.' });
-    expect(t).toBe('Mira esto. Cuesta . Toca el carrito.');
+    expect(t).toBe('Mira esto. Cuesta. Toca el carrito.');
   });
 
   it('clona la voz con la llave sólo del servidor', async () => {

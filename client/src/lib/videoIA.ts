@@ -148,6 +148,8 @@ export interface PedidoVideo {
   voz: string | null;
   duracion: number;
   resolucion: '720p' | '1080p';
+  /** Acento de la voz que pone el modelo (cuando no es la voz propia). */
+  acento?: 'colombia' | 'mexico' | 'neutro' | 'eeuu';
 }
 
 export const cotizar = (token: string | null, p: PedidoVideo) => pedir<{ tokens: number; duracion: number; usd?: number }>('/api/video-ia/cotizar', token, json(p));
