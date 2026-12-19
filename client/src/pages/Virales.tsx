@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import {
-  ArrowLeft, BookmarkCheck, Check, ChevronDown, ChevronUp, Clapperboard, Copy, Download, ExternalLink, Eye, Flame, Lightbulb, Loader2, Maximize2, MessageCircle, Pause, Play, RefreshCw, ScrollText, Search, ShoppingCart, Sparkles, Trash2, Video as IconoVideo, X, FileJson,
+  ArrowLeft, BookmarkCheck, Check, ChevronDown, ChevronUp, Clapperboard, Copy, Download, ExternalLink, Eye, Flame, Lightbulb, Loader2, Maximize2, MessageCircle, Pause, Pencil, Play, Plus, RefreshCw, ScrollText, Search, ShoppingCart, Sparkles, Trash2, Video as IconoVideo, X, FileJson,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -337,9 +337,96 @@ function Teleprompter({ g, es, onCerrar }: { g: Guion; es: boolean; onCerrar: ()
   );
 }
 
-function VistaGuion({ g, es, onOtro, onVideoIA }: { g: Guion; es: boolean; onOtro: () => void; onVideoIA?: () => void }) {
+/** Hasta dónde llega el guion, según el final de la última escena ("12-18" → 18). */
+const finDeEscenas = (escenas: Guion['escenas']) => Math.max(0, ...escenas.map((e) => Number(String(e.segundos).split('-').pop()) || 0));
+const conMarcadores = (t: string) => /\[[^\]]*\]/.test(t);
+
+/** Editar el guion a mano: gancho, cada escena y el cierre. Se guarda en "Mis guiones". */
+function EditorGuion({ g, es, onGuardar, onCancelar }: { g: Guion; es: boolean; onGuardar: (g: Guion) => void; onCancelar: () => void }) {
+  const [b, setB] = useState<Guion>(() => ({ ...g, escenas: g.escenas.map((e) => ({ ...e })) }));
+  const escena = (i: number, campo: keyof Guion['escenas'][number], valor: string) =>
+    setB((x) => ({ ...x, escenas: x.escenas.map((e, j) => (j === i ? { ...e, [campo]: valor } : e)) }));
+  const quitar = (i: number) => setB((x) => ({ ...x, escenas: x.escenas.filter((_, j) => j !== i) }));
+  const agregar = () =>
+    setB((x) => {
+      const desde = finDeEscenas(x.escenas);
+      return { ...x, escenas: [...x.escenas, { segundos: `${desde}-${Math.min(30, desde + 4)}`, visual: '', voz: '', texto_pantalla: '' }] };
+    });
+  const pendientes = [b.gancho, b.llamado_a_la_accion, ...b.escenas.flatMap((e) => [e.voz, e.texto_pantalla])].some(conMarcadores);
+  const valido = b.gancho.trim().length > 0 && b.escenas.some((e) => e.voz.trim() || e.visual.trim());
+  const guardar = () => {
+    const escenas = b.escenas
+      .map((e) => ({ segundos: e.segundos.trim(), visual: e.visual.trim(), voz: e.voz.trim(), texto_pantalla: e.texto_pantalla.trim() }))
+      .filter((e) => e.voz || e.visual);
+    const fin = finDeEscenas(escenas);
+    onGuardar({ ...b, gancho: b.gancho.trim(), llamado_a_la_accion: b.llamado_a_la_accion.trim(), escenas, duracion_segundos: fin > 0 ? Math.min(60, fin) : b.duracion_segundos });
+  };
+  const campo = 'w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-primary outline-none focus:border-accent';
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl bg-secondary/60 px-3.5 py-2.5 text-xs text-primary">
+        {es ? 'Cambia lo que quieras. Lo que pongas en "Lo que dice" es exactamente lo que dirá el avatar.' : 'Change anything. "What they say" is exactly what the avatar will say.'}
+      </div>
+      <label className="block">
+        <span className="text-xs font-black uppercase tracking-wider text-accent">{es ? 'Gancho · primeros 3 segundos' : 'Hook · first 3 seconds'}</span>
+        <textarea rows={2} value={b.gancho} onChange={(e) => setB({ ...b, gancho: e.target.value })} className={`mt-1 ${campo}`} />
+      </label>
+      <ol className="space-y-2">
+        {b.escenas.map((e, i) => (
+          <li key={i} className="space-y-2 rounded-2xl border border-gray-100 bg-white p-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-black uppercase tracking-wider text-accent">{es ? `Escena ${i + 1}` : `Scene ${i + 1}`}</span>
+              <input value={e.segundos} onChange={(ev) => escena(i, 'segundos', ev.target.value)} aria-label={es ? 'Segundos' : 'Seconds'} placeholder="0-3" className="w-20 rounded-lg border border-gray-200 px-2 py-1 text-xs text-primary" />
+              <span className="text-xs text-muted-foreground">s</span>
+              {b.escenas.length > 1 && (
+                <button type="button" onClick={() => quitar(i)} aria-label={es ? 'Quitar escena' : 'Remove scene'} className="ml-auto rounded-full p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
+                  <Trash2 size={15} />
+                </button>
+              )}
+            </div>
+            <label className="block">
+              <span className="text-[11px] font-bold text-muted-foreground">🎬 {es ? 'Qué se ve' : 'What we see'}</span>
+              <textarea rows={2} value={e.visual} onChange={(ev) => escena(i, 'visual', ev.target.value)} className={campo} />
+            </label>
+            <label className="block">
+              <span className="text-[11px] font-bold text-muted-foreground">🎙️ {es ? 'Lo que dice' : 'What they say'}</span>
+              <textarea rows={2} value={e.voz} onChange={(ev) => escena(i, 'voz', ev.target.value)} className={`${campo} ${conMarcadores(e.voz) ? 'border-amber-400' : ''}`} />
+            </label>
+            <label className="block">
+              <span className="text-[11px] font-bold text-muted-foreground">{es ? 'Texto en pantalla (opcional)' : 'On-screen text (optional)'}</span>
+              <input value={e.texto_pantalla} onChange={(ev) => escena(i, 'texto_pantalla', ev.target.value)} className={campo} />
+            </label>
+          </li>
+        ))}
+      </ol>
+      <button type="button" onClick={agregar} className="tap-scale-sm inline-flex items-center gap-1.5 rounded-full border border-dashed border-gray-300 bg-white px-4 py-2 text-sm font-bold text-primary">
+        <Plus size={15} /> {es ? 'Agregar escena' : 'Add scene'}
+      </button>
+      <label className="block">
+        <span className="text-xs font-black uppercase tracking-wider text-accent">👉 {es ? 'Cierre' : 'Close'}</span>
+        <textarea rows={2} value={b.llamado_a_la_accion} onChange={(e) => setB({ ...b, llamado_a_la_accion: e.target.value })} className={`mt-1 ${campo}`} />
+      </label>
+      {pendientes && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+          {es ? 'Hay datos entre corchetes, como [precio]. Cámbialos por el dato real: el avatar no los dice.' : 'There are [placeholders]. Replace them with the real data.'}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button type="button" onClick={onCancelar} className="tap-scale-sm rounded-full border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-primary">
+          {es ? 'Cancelar' : 'Cancel'}
+        </button>
+        <button type="button" disabled={!valido} onClick={guardar} className="tap-scale inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-bold text-white disabled:opacity-50">
+          <Check size={17} /> {es ? 'Guardar cambios' : 'Save changes'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function VistaGuion({ g, es, onOtro, onVideoIA, onEditar }: { g: Guion; es: boolean; onOtro: () => void; onVideoIA?: () => void; onEditar?: (g: Guion) => void }) {
   const [copiado, setCopiado] = useState(false);
   const [prompter, setPrompter] = useState(false);
+  const [editando, setEditando] = useState(false);
   const texto = textoGuion(g, es);
   const descargar = () => {
     const url = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
@@ -349,6 +436,19 @@ function VistaGuion({ g, es, onOtro, onVideoIA }: { g: Guion; es: boolean; onOtr
     a.click();
     URL.revokeObjectURL(url);
   };
+  if (editando && onEditar)
+    return (
+      <EditorGuion
+        g={g}
+        es={es}
+        onCancelar={() => setEditando(false)}
+        onGuardar={(nuevo) => {
+          onEditar(nuevo);
+          setEditando(false);
+          setCopiado(false);
+        }}
+      />
+    );
   return (
     <div className="space-y-3">
       <div className="rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 p-4 text-white">
@@ -364,13 +464,17 @@ function VistaGuion({ g, es, onOtro, onVideoIA }: { g: Guion; es: boolean; onOtr
           <li key={i} className="relative rounded-2xl border border-gray-100 bg-white p-3.5">
             <span className="absolute -left-[25px] top-4 h-3 w-3 rounded-full border-2 border-white bg-accent" />
             <p className="text-[11px] font-black uppercase tracking-wider text-accent">{e.segundos} s</p>
-            <p className="mt-1 text-sm text-primary">
-              <span className="font-bold">🎬 </span>
-              {e.visual}
-            </p>
-            <p className="mt-1 text-sm text-primary">
-              <span className="font-bold">🎙️ </span>“{e.voz}”
-            </p>
+            {e.visual && (
+              <p className="mt-1 text-sm text-primary">
+                <span className="font-bold">🎬 </span>
+                {e.visual}
+              </p>
+            )}
+            {e.voz && (
+              <p className="mt-1 text-sm text-primary">
+                <span className="font-bold">🎙️ </span>“{e.voz}”
+              </p>
+            )}
             {e.texto_pantalla && (
               <p className="mt-1.5 inline-block rounded-lg bg-primary px-2 py-1 text-xs font-bold text-white">{e.texto_pantalla}</p>
             )}
@@ -408,6 +512,11 @@ function VistaGuion({ g, es, onOtro, onVideoIA }: { g: Guion; es: boolean; onOtr
         {g.hashtags.length > 0 && <p className="mt-3 text-xs font-semibold text-accent">{g.hashtags.join(' ')}</p>}
       </details>
 
+      {onEditar && (
+        <button type="button" onClick={() => setEditando(true)} className="tap-scale inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-accent bg-white px-5 py-3 font-bold text-accent">
+          <Pencil size={17} /> {es ? 'Editar guion' : 'Edit script'}
+        </button>
+      )}
       <button type="button" onClick={() => setPrompter(true)} className="tap-scale inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-bold text-white">
         <ScrollText size={17} /> {es ? 'Grabar con teleprompter' : 'Record with teleprompter'}
       </button>
@@ -441,12 +550,13 @@ function VistaGuion({ g, es, onOtro, onVideoIA }: { g: Guion; es: boolean; onOtr
 }
 
 function PanelGuion({
-  video, area, es, token, onCerrar, onQuota, inicial = null, onGuardado,
+  video, area, es, token, onCerrar, onQuota, inicial = null, claveInicial = null, productoInicial = null, onGuardado,
 }: {
   video: Video; area: string; es: boolean; token: string | null; onCerrar: () => void; onQuota: (q: ResearchQuota) => void;
-  inicial?: Guion | null; onGuardado?: (g: GuionGuardado) => void;
+  inicial?: Guion | null; claveInicial?: string | null; productoInicial?: string | null; onGuardado?: (g: GuionGuardado) => void;
 }) {
-  const [producto, setProducto] = useState(() => leer('producto'));
+  const [producto, setProducto] = useState(() => productoInicial ?? leer('producto'));
+  const [clave, setClave] = useState<string | null>(claveInicial);
   const [tono, setTono] = useState<Tono>(() => (leer('tono', 'natural') as Tono) || 'natural');
   const [idioma, setIdioma] = useState<'es' | 'en'>(() => (leer('idioma', es ? 'es' : 'en') === 'en' ? 'en' : 'es'));
   const [conIA, setConIA] = useState(false);
@@ -480,8 +590,10 @@ function PanelGuion({
     if (r.ok) {
       setGuion(r.data.guion);
       if (r.data.quota) onQuota(r.data.quota);
+      const nueva = `${Date.now()}`;
+      setClave(nueva);
       onGuardado?.({
-        clave: `${Date.now()}`,
+        clave: nueva,
         fecha: new Date().toISOString(),
         area,
         producto: producto.trim(),
@@ -592,7 +704,25 @@ function PanelGuion({
                 <p className="mb-2 inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-bold text-green-700">
                   <BookmarkCheck size={13} /> {es ? 'Guardado en Mis guiones' : 'Saved to My scripts'}
                 </p>
-                <VistaGuion g={guion} es={es} onOtro={() => setGuion(null)} onVideoIA={() => setConIA(true)} />
+                <VistaGuion
+                  g={guion}
+                  es={es}
+                  onOtro={() => setGuion(null)}
+                  onVideoIA={() => setConIA(true)}
+                  onEditar={(editado) => {
+                    setGuion(editado);
+                    const k = clave ?? `${Date.now()}`;
+                    setClave(k);
+                    onGuardado?.({
+                      clave: k,
+                      fecha: new Date().toISOString(),
+                      area,
+                      producto: producto.trim() || area,
+                      video: { id: video.id, titulo: video.titulo, creador: video.creador, url: video.url },
+                      guion: editado,
+                    });
+                  }}
+                />
                 {conIA && (
                   <CrearVideoIA
                     guion={guion}
@@ -914,7 +1044,8 @@ export default function Virales() {
 
   const guardarGuion = (g: GuionGuardado) => {
     setGuardados((l) => {
-      const nueva = [g, ...l].slice(0, MAX_GUARDADOS);
+      // Un guion editado reemplaza al que ya estaba guardado (misma clave).
+      const nueva = [g, ...l.filter((x) => x.clave !== g.clave)].slice(0, MAX_GUARDADOS);
       escribirGuardados(nueva);
       return nueva;
     });
@@ -1196,6 +1327,8 @@ export default function Virales() {
             es={es}
             token={getAccessToken()}
             inicial={abierto.guion}
+            claveInicial={abierto.clave}
+            productoInicial={abierto.producto}
             onCerrar={() => setAbierto(null)}
             onQuota={setQuota}
             onGuardado={guardarGuion}
