@@ -76,14 +76,14 @@
    "nombre": "Calzado de mujer",
    "nombreEn": "Women's shoes",
    "nodo": 679337011,
-   "productos": 280
+   "productos": 300
   },
   {
    "id": "bolsos",
    "nombre": "Bolsos y billeteras",
    "nombreEn": "Handbags & wallets",
    "nodo": 15743631,
-   "productos": 100
+   "productos": 245
   },
   {
    "id": "joyeria",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 4849,
- "actualizado": "2026-12-18",
+ "productos": 5014,
+ "actualizado": "2026-12-19",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
