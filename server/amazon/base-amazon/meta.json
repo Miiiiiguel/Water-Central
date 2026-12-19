@@ -83,14 +83,14 @@
    "nombre": "Bolsos y billeteras",
    "nombreEn": "Handbags & wallets",
    "nodo": 15743631,
-   "productos": 245
+   "productos": 300
   },
   {
    "id": "joyeria",
    "nombre": "Joyería",
    "nombreEn": "Jewelry",
    "nodo": 7192394011,
-   "productos": 100
+   "productos": 220
   },
   {
    "id": "decoracion",
@@ -146,7 +146,7 @@
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 98
+   "productos": 99
   },
   {
    "id": "salud",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 5014,
+ "productos": 5190,
  "actualizado": "2026-12-19",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
