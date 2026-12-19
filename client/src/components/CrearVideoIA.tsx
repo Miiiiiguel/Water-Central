@@ -384,7 +384,13 @@ export default function CrearVideoIA({
   else if (!ops.disponible)
     cuerpo = (
       <p className="rounded-2xl bg-secondary/60 p-4 text-sm text-primary">
-        {es ? 'Los videos con IA todavía no están activos en la app. Escríbenos y los activamos para tu cuenta.' : 'AI videos are not active yet.'}
+        {ops.sinCreditos
+          ? es
+            ? 'En este momento no hay créditos para crear videos ni avatares con IA. Vuelve a intentarlo más tarde.'
+            : 'There are no credits right now to create AI videos or avatars. Please try again later.'
+          : es
+            ? 'Los videos con IA todavía no están activos en la app. Escríbenos y los activamos para tu cuenta.'
+            : 'AI videos are not active yet.'}
       </p>
     );
   else if (paso === 1)

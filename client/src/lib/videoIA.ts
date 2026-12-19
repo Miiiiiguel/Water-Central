@@ -19,6 +19,8 @@ export interface Escenario {
 
 export interface Opciones {
   disponible: boolean;
+  /** Apagado a propósito: al cliente se le dice que no hay créditos. */
+  sinCreditos?: boolean;
   avatares: AvatarListo[];
   tokensAvatar: number;
   escenarios?: Escenario[];

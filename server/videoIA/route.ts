@@ -102,7 +102,7 @@ async function devolverUnaVez(clave: string, userId: string, billed: string[]) {
 const sinConfigurar = (res: express.Response) =>
   res.status(503).json({
     error: 'video_ia_no_disponible',
-    message: enPausa() ? 'Los videos con IA están en pausa por un momento. Vuelve a intentarlo más tarde.' : 'Los videos con IA todavía no están activos. Escríbenos y los activamos.',
+    message: enPausa() ? 'En este momento no hay créditos para crear videos ni avatares con IA. Vuelve a intentarlo más tarde.' : 'Los videos con IA todavía no están activos. Escríbenos y los activamos.',
   });
 
 function fallo(res: express.Response, err: unknown, maestra: boolean, mensaje: string) {
@@ -131,6 +131,7 @@ async function sinTokens(res: express.Response, userId: string, maestra: boolean
 videoIARouter.get('/video-ia/opciones', lim, requireUser(), (_req, res) => {
   res.json({
     disponible: hfConfigurado(),
+    sinCreditos: enPausa(),
     avatares: AVATARES.map(({ id, nombre, emoji, descripcion }) => ({ id, nombre, emoji, descripcion })),
     escenarios: ESCENARIOS.map(({ id, es, en, emoji }) => ({ id, es, en, emoji })),
     voz: hayVoz(),
