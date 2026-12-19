@@ -11,7 +11,7 @@ import { cobrarTokens, devolverTodo } from './cobro';
 import { analizarEstilo, hayAnalisis } from './estilo';
 import { cobrarConsulta, devolverConsulta } from '../research';
 import { firmar, leerFicha } from './fichas';
-import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estimar, hfConfigurado, leerReferencia, subirAudio, subirImagen } from './higgsfield';
+import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estimar, enPausa, hfConfigurado, leerReferencia, subirAudio, subirImagen } from './higgsfield';
 import { ErrorVoz, TIPOS_AUDIO, clonarVoz, hablar, hayVoz, textoDelGuion } from './voz';
 import { estadoLabios, hayLabios, sincronizar, usdLabios } from './labios';
 import {
@@ -34,7 +34,7 @@ const limSubida = makeLimiter('video_ia_subida', 60);
 // guarda 10 minutos y se deja en el registro al arrancar.
 let conexion: { hasta: number; conectado: boolean; detalle: string } | null = null;
 export async function revisarConexion(forzar = false): Promise<{ conectado: boolean; detalle: string }> {
-  if (!hfConfigurado()) return { conectado: false, detalle: 'sin llave (HIGGSFIELD_API_KEY)' };
+  if (!hfConfigurado()) return { conectado: false, detalle: enPausa() ? 'en pausa (VIDEO_IA_PAUSADO=1)' : 'sin llave (HIGGSFIELD_API_KEY)' };
   if (!forzar && conexion && conexion.hasta > Date.now()) return conexion;
   try {
     const retrato = await estimar(MODELO_RETRATO, entradaRetrato(promptRetrato(AVATARES[0].prompt)));
@@ -100,7 +100,10 @@ async function devolverUnaVez(clave: string, userId: string, billed: string[]) {
 }
 
 const sinConfigurar = (res: express.Response) =>
-  res.status(503).json({ error: 'video_ia_no_disponible', message: 'Los videos con IA todavía no están activos. Escríbenos y los activamos.' });
+  res.status(503).json({
+    error: 'video_ia_no_disponible',
+    message: enPausa() ? 'Los videos con IA están en pausa por un momento. Vuelve a intentarlo más tarde.' : 'Los videos con IA todavía no están activos. Escríbenos y los activamos.',
+  });
 
 function fallo(res: express.Response, err: unknown, maestra: boolean, mensaje: string) {
   console.error('[video ia]', (err as Error).message);

@@ -15,12 +15,17 @@ const BASE = () => process.env.HIGGSFIELD_API_URL?.trim().replace(/\/$/, '') || 
 
 /** La credencial para "Authorization: Key …", o null si no hay. */
 export function credencial(env: NodeJS.ProcessEnv = process.env): string | null {
+  // Interruptor para apagar los videos con IA sin borrar la llave.
+  if (enPausa(env)) return null;
   const una = env.HIGGSFIELD_API_KEY?.trim().replace(/^Key\s+/i, '');
   if (una) return una;
   const id = env.HIGGSFIELD_KEY_ID?.trim();
   const secreto = env.HIGGSFIELD_KEY_SECRET?.trim();
   return id && secreto ? `${id}:${secreto}` : null;
 }
+
+/** VIDEO_IA_PAUSADO=1 en Render apaga los videos y avatares con IA (la llave queda guardada). */
+export const enPausa = (env: NodeJS.ProcessEnv = process.env) => /^(1|true|si|sí)$/i.test(env.VIDEO_IA_PAUSADO?.trim() ?? '');
 
 export function hfConfigurado(): boolean {
   return credencial() !== null;

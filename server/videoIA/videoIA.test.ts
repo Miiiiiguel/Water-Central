@@ -154,3 +154,11 @@ describe('el fondo del video', async () => {
     expect(promptRetrato('a woman')).toContain('casual setting');
   });
 });
+
+describe('pausa de los videos con IA', () => {
+  it('VIDEO_IA_PAUSADO=1 apaga la llave sin borrarla', async () => {
+    const { credencial } = await import('./higgsfield');
+    expect(credencial({ HIGGSFIELD_API_KEY: 'k' } as NodeJS.ProcessEnv)).toBe('k');
+    expect(credencial({ HIGGSFIELD_API_KEY: 'k', VIDEO_IA_PAUSADO: '1' } as NodeJS.ProcessEnv)).toBeNull();
+  });
+});
