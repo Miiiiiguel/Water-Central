@@ -104,14 +104,14 @@
    "nombre": "Cocina y comedor",
    "nombreEn": "Kitchen & dining",
    "nodo": 284507,
-   "productos": 275
+   "productos": 300
   },
   {
    "id": "mascotas",
    "nombre": "Mascotas",
    "nombreEn": "Pet supplies",
    "nodo": 2619533011,
-   "productos": 100
+   "productos": 220
   },
   {
    "id": "bebe",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 5656,
+ "productos": 5801,
  "actualizado": "2026-12-20",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
