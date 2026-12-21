@@ -51,7 +51,20 @@ if (!isNative && "serviceWorker" in navigator && import.meta.env.PROD) {
   });
 
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker
+      .register("/sw.js", { scope: "/" })
+      .then((reg) => {
+        // En el iPhone la app instalada vuelve del fondo sin recargar: sin
+        // esto se queda con la versión vieja hasta que la cierren del todo.
+        // Al volver a la app (y cada 30 min) se busca la versión nueva; si
+        // hay, el service worker nuevo toma el control y la página se recarga.
+        const buscar = () => void reg.update().catch(() => {});
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") buscar();
+        });
+        setInterval(buscar, 30 * 60_000);
+      })
+      .catch(() => {});
   });
 }
 
