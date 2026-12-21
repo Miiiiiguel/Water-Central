@@ -125,7 +125,7 @@
    "nombre": "Juguetes",
    "nombreEn": "Toys & games",
    "nodo": 165793011,
-   "productos": 115
+   "productos": 285
   },
   {
    "id": "plantas",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 6096,
+ "productos": 6266,
  "actualizado": "2026-12-21",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
