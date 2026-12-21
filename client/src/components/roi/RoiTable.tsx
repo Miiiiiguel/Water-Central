@@ -23,7 +23,19 @@ function cellText(v: number, fmt: CellFormat) {
  * A month-by-month table. The first column is sticky so the row label
  * stays put while the twelve months scroll sideways on a phone.
  */
-export default function RoiTable({ months, rows }: { months: string[]; rows: RoiRow[] }) {
+/** El número de relleno de una celda tapada: con forma de dato, pero no el real. */
+function relleno(fmt: CellFormat, i: number) {
+  if (fmt === 'pct') return 0.1 + i * 0.02;
+  if (fmt === 'int') return 100 * (i + 1);
+  return 1000 + i * 731;
+}
+
+/**
+ * `abiertos`: cuántos meses se ven (los primeros). Los demás salen
+ * desenfocados y con números de relleno: el dato real no llega a la página.
+ */
+export default function RoiTable({ months, rows, abiertos }: { months: string[]; rows: RoiRow[]; abiertos?: number }) {
+  const tapado = (i: number) => abiertos !== undefined && i >= abiertos;
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[56rem] border-collapse text-sm tabular-nums">
@@ -47,17 +59,21 @@ export default function RoiTable({ months, rows }: { months: string[]; rows: Roi
               >
                 {row.label}
               </td>
-              {row.values.map((v, i) => (
+              {row.values.map((real, i) => {
+                const v = tapado(i) ? relleno(row.fmt, i) : real;
+                return (
                 <td
                   key={i}
-                  className={`whitespace-nowrap px-3 py-2.5 text-right ${row.bold ? 'font-bold' : ''} ${
+                  aria-hidden={tapado(i) || undefined}
+                  className={`whitespace-nowrap px-3 py-2.5 text-right ${tapado(i) ? 'select-none blur-[5px]' : ''} ${row.bold ? 'font-bold' : ''} ${
                     // El color de una fila coloreada no lo pisa el de texto normal.
                     row.colorize && v < 0 ? 'font-bold text-accent' : row.colorize && v > 0 ? 'font-bold text-green-700' : 'text-foreground'
                   }`}
                 >
                   {cellText(v, row.fmt)}
                 </td>
-              ))}
+                );
+              })}
             </tr>
           ))}
         </tbody>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { scrollToAnchor } from '@/lib/scrollToAnchor';
 import { Link } from 'wouter';
-import { ArrowLeft, Check, Info, MessageCircle, Phone, Sparkles, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowLeft, Check, Info, Lock, MessageCircle, Phone, Sparkles, TrendingUp, Wallet } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { whatsappUrl } from '@/lib/contact';
@@ -1235,8 +1235,8 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
             kicker={es ? 'Detalle mensual · Gratis' : 'Monthly detail · Free'}
             title={es ? 'Mes a mes, unidad por unidad' : 'Month by month, unit by unit'}
             body={es
-              ? 'Cuántas unidades tienes que vender, cuánto te cuesta y te deja cada una, y la utilidad del mes — los 12 meses del Año 1. La última fila es la línea de la gráfica de arriba.'
-              : 'How many units you need to sell, what each one costs and leaves you, and the month’s profit — all 12 months of year 1. The last row is the chart line above.'}
+              ? 'Cuántas unidades tienes que vender, cuánto te cuesta y te deja cada una, y la utilidad del mes. Los 2 primeros meses son gratis; del 3 al 12 se abren con el reporte. La última fila es la línea de la gráfica de arriba.'
+              : 'How many units you need to sell, what each one costs and leaves you, and the month’s profit. The first 2 months are free; months 3 to 12 open with the report. The last row is the chart line above.'}
           />
 
           <div className="mb-6 flex justify-center">
@@ -1253,8 +1253,16 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
               </span>
             </div>
             <div className="px-2 pb-2">
-              <RoiTable months={months} rows={freeRows(detail1)} />
+              <RoiTable months={months} rows={freeRows(detail1)} abiertos={proy.desbloqueado.detalle || proy.desbloqueado.pronostico ? undefined : 2} />
             </div>
+            {!(proy.desbloqueado.detalle || proy.desbloqueado.pronostico) && (
+              <p className="flex items-center gap-2 border-t border-gray-100 px-5 py-3 text-sm text-muted-foreground">
+                <Lock size={14} className="shrink-0 text-accent" />
+                {es
+                  ? 'Del mes 3 al 12 los ves completos con el desglose de costos o el pronóstico a 2 años.'
+                  : 'Months 3 to 12 unlock with the cost breakdown or the 2-year forecast.'}
+              </p>
+            )}
           </div>
         </section>
 
