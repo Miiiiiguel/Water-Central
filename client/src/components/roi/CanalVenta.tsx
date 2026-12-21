@@ -112,6 +112,11 @@ export default function CanalVenta({
           {es
             ? 'Cada canal de ventas requiere una inversión diferente en pauta y ADS.'
             : 'Each sales channel needs a different investment in paid media and ADS.'}
+          <span className="mt-0.5 block text-xs">
+            {es
+              ? '(De acuerdo a tu proyección depende la inversión en pauta y ADS.)'
+              : '(Your paid media and ADS investment depends on your projection.)'}
+          </span>
         </span>
       </p>
 
