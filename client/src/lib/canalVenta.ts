@@ -52,27 +52,28 @@ const BASE: EstadoCanal = {
   tipo: 'ecommerce',
   amazon: { activa: false, ...TARIFAS.amazon, parte: 0 },
   tiktok: { activa: false, ...TARIFAS.tiktok, parte: 0 },
-  tienda: { activa: true, cual: 'shopify', ...TARIFAS.shopify, parte: 1 },
+  tienda: { activa: false, cual: 'shopify', ...TARIFAS.shopify, parte: 0 },
   descuentoDistribuidor: 0.3,
 };
 
 /**
  * El canal de partida según el país de destino (siempre e-commerce):
- * - Con TikTok Shop: TikTok Shop 90 % y la página propia 10 %.
- * - Sin TikTok Shop: la página propia 100 %.
- * - Amazon es opcional: queda sin marcar y, si se marca, arranca en 0 %.
- * Guarda las comisiones y la tienda que el cliente ya haya cambiado.
+ * - Con TikTok Shop: TikTok Shop con el 100 %. La página propia y Amazon
+ *   son opcionales: quedan sin marcar y, si se marcan, arrancan en 0 %.
+ * - Sin TikTok Shop: la página propia con el 100 % (Amazon, opcional).
+ * Guarda las comisiones que el cliente ya haya cambiado, y los canales
+ * opcionales que ya haya marcado (en 0 %).
  */
 export function canalDelPais(iso: string, e: EstadoCanal = BASE): EstadoCanal {
   const d = disponibles(iso);
-  const conTienda = e.tienda.cual !== 'ninguna';
-  const tiktok = d.tiktok ? (conTienda ? 0.9 : 1) : 0;
+  const cual = e.tienda.cual === 'ninguna' ? 'shopify' : e.tienda.cual;
+  const tarifaTienda = e.tienda.cual === 'ninguna' ? TARIFAS.shopify : {};
   return {
     ...e,
     tipo: 'ecommerce',
-    tiktok: { ...e.tiktok, activa: d.tiktok, parte: tiktok },
-    amazon: { ...e.amazon, activa: d.amazon && e.amazon.activa, parte: !d.tiktok && !conTienda && d.amazon && e.amazon.activa ? 1 : 0 },
-    tienda: { ...e.tienda, activa: conTienda, parte: conTienda ? Math.round((1 - tiktok) * 100) / 100 : 0 },
+    tiktok: { ...e.tiktok, activa: d.tiktok, parte: d.tiktok ? 1 : 0 },
+    amazon: { ...e.amazon, activa: d.amazon && e.amazon.activa, parte: 0 },
+    tienda: { ...e.tienda, ...tarifaTienda, cual, activa: !d.tiktok || e.tienda.activa, parte: d.tiktok ? 0 : 1 },
   };
 }
 
@@ -120,7 +121,7 @@ export function canalListo(e: EstadoCanal): boolean {
 /**
  * Prender o apagar un canal sin desarmar lo que ya suma 100 %: el que se
  * prende arranca en 0 % (o 100 % si es el único); el que se apaga le pasa
- * su parte a la página propia, o si no hay, a TikTok Shop o a Amazon.
+ * su parte a TikTok Shop, o si no está, a la página propia o a Amazon.
  */
 export function prender(e: EstadoCanal, id: IdPlataforma, on: boolean, cambio: Partial<EstadoCanal['tienda']> = {}): EstadoCanal {
   const antes = partesEscritas(e);
@@ -130,7 +131,7 @@ export function prender(e: EstadoCanal, id: IdPlataforma, on: boolean, cambio: P
   const nuevas: Record<IdPlataforma, number> = { amazon: 0, tiktok: 0, tienda: 0 };
   for (const x of ids) nuevas[x] = antesIds.includes(x) ? antes[x] : 0;
   if (antesIds.includes(id) && !ids.includes(id)) {
-    const heredero = (['tienda', 'tiktok', 'amazon'] as IdPlataforma[]).find((x) => ids.includes(x));
+    const heredero = (['tiktok', 'tienda', 'amazon'] as IdPlataforma[]).find((x) => ids.includes(x));
     if (heredero) nuevas[heredero] += antes[id];
   }
   if (ids.length === 1) nuevas[ids[0]] = 1;

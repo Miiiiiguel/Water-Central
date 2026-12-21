@@ -7,9 +7,9 @@ import {
 } from '@/lib/canalVenta';
 
 // El canal de ventas (e-commerce): los canales que existen en el país de
-// destino, con sus comisiones. TikTok Shop arranca con el 90 % de las ventas
-// y la página propia con el 10 % (o el 100 % donde no hay TikTok Shop);
-// Amazon es opcional y arranca en 0 %.
+// destino, con sus comisiones. TikTok Shop arranca con el 100 % de las
+// ventas (donde no hay TikTok Shop, la página propia); la página propia y
+// Amazon son opcionales y, al marcarlos, arrancan en 0 %.
 
 const redondo = (v: number) => Math.round(v * 100) / 100;
 
@@ -66,8 +66,7 @@ export default function CanalVenta({
   const cambiarParte = (id: IdPlataforma, v: number) => onChange(ponerParte(estado, id, v));
 
   const tienda = (cual: TipoTienda) => {
-    const t = cual === 'ninguna' ? {} : TARIFAS[cual];
-    onChange(prender(estado, 'tienda', cual !== 'ninguna', { ...t, cual }));
+    if (cual !== 'ninguna') onChange({ ...estado, tienda: { ...estado.tienda, ...TARIFAS[cual], cual } });
   };
 
   const tarjeta = (id: IdPlataforma, titulo: string, nota: React.ReactNode, extra?: React.ReactNode) => {
@@ -85,17 +84,13 @@ export default function CanalVenta({
     return (
       <div className={`rounded-2xl border p-3.5 ${on ? 'border-accent/40 bg-white' : 'border-gray-100 bg-secondary/30'}`}>
         <div className="flex items-center justify-between gap-2">
-          {id === 'tienda' ? (
-            <span className="font-black text-primary">{titulo}</span>
-          ) : (
-            <label className="flex cursor-pointer items-center gap-2 font-black text-primary">
-              <input type="checkbox" checked={pl.activa} onChange={(e) => cambiar(id, { activa: e.target.checked })} className="h-4 w-4 accent-[#FF5A36]" />
-              {titulo}
-            </label>
-          )}
+          <label className="flex cursor-pointer items-center gap-2 font-black text-primary">
+            <input type="checkbox" checked={on} onChange={(e) => cambiar(id, { activa: e.target.checked })} className="h-4 w-4 accent-[#FF5A36]" />
+            {titulo}
+          </label>
           {on && <span className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-accent">{fmtMoney2(costoPorVenta(pl, precio))} {es ? 'por venta' : 'per sale'}</span>}
         </div>
-        {extra}
+        {on && extra}
         {on && (
           <div className={`mt-3 grid gap-3 ${varias ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'}`}>
             <Casilla id={`${id}_pct`} label={es ? 'Comisión' : 'Commission'} suffix="%" step={0.1} value={pl.pct * 100} onChange={(v) => cambiar(id, { pct: v / 100 })} />
@@ -122,7 +117,7 @@ export default function CanalVenta({
 
       <div className="space-y-2.5">
           <p className="text-sm font-bold text-primary">
-            {es ? 'Tus canales de e-commerce en ' + pais.nombre + '. Ajusta el % de ventas de cada uno.' : `Your e-commerce channels in ${pais.nombre}. Adjust each one’s share of sales.`}
+            {es ? `Tus canales de e-commerce en ${pais.nombre}: marca los opcionales y ajusta el % de ventas de cada uno.` : `Your e-commerce channels in ${pais.nombre}: tick the optional ones and adjust each one’s share of sales.`}
           </p>
           {!disp.amazon && !disp.tiktok && (
             <p className="rounded-xl bg-orange-50 px-3.5 py-2.5 text-sm text-primary">
@@ -150,7 +145,7 @@ export default function CanalVenta({
           )}
           {tarjeta(
             'tienda',
-            es ? 'Tu tienda en línea' : 'Your online store',
+            disp.tiktok ? (es ? 'Tu página propia (opcional)' : 'Your own store (optional)') : es ? 'Tu página propia' : 'Your own store',
             estado.tienda.cual === 'shopify'
               ? es
                 ? 'Shopify Payments: 2,9 % + US$ 0,30 por pedido. Plan Basic: US$ 39 al mes (29 si pagas el año).'
@@ -163,7 +158,6 @@ export default function CanalVenta({
                 [
                   ['shopify', 'Shopify'],
                   ['otra', es ? 'Otra página' : 'Other site'],
-                  ['ninguna', es ? 'No tengo' : 'I don’t have one'],
                 ] as Array<[TipoTienda, string]>
               ).map(([cual, nombre]) => (
                 <button

@@ -5,13 +5,12 @@ import { ESTADO_INICIAL, aServidor, activas, adsRecomendado, ajustarAlPais, cana
 const SOLO_TIENDA = canalDelPais('CO');
 
 describe('canal de ventas (navegador)', () => {
-  it('arranca en e-commerce: TikTok Shop 90 % y la página propia 10 %, Amazon sin marcar', () => {
+  it('arranca en e-commerce con TikTok Shop al 100 %; la página y Amazon sin marcar', () => {
     expect(ESTADO_INICIAL.tipo).toBe('ecommerce');
-    expect(activas(ESTADO_INICIAL)).toEqual(['tiktok', 'tienda']);
-    expect(partes(ESTADO_INICIAL).tiktok).toBeCloseTo(0.9, 9);
-    expect(partes(ESTADO_INICIAL).tienda).toBeCloseTo(0.1, 9);
+    expect(activas(ESTADO_INICIAL)).toEqual(['tiktok']);
+    expect(partes(ESTADO_INICIAL).tiktok).toBe(1);
     expect(canalListo(ESTADO_INICIAL)).toBe(true);
-    expect(aServidor(ESTADO_INICIAL).canal!.platformPct).toBeCloseTo(0.9 * 0.06 + 0.1 * 0.029, 9);
+    expect(aServidor(ESTADO_INICIAL).canal!.platformPct).toBeCloseTo(0.06, 9);
   });
 
   it('sin TikTok Shop en el país, la página propia queda con el 100 %', () => {
@@ -20,25 +19,24 @@ describe('canal de ventas (navegador)', () => {
     expect(activas(canalDelPais('CA'))).toEqual(['tienda']); // Amazon existe, pero es opcional
   });
 
-  it('prender Amazon lo suma en 0 % sin tocar lo demás; apagarlo devuelve su parte a la página', () => {
-    const con = prender(ESTADO_INICIAL, 'amazon', true);
+  it('marcar la página o Amazon los suma en 0 %; desmarcarlos devuelve su parte a TikTok Shop', () => {
+    const con = prender(prender(ESTADO_INICIAL, 'tienda', true), 'amazon', true);
     expect(activas(con)).toEqual(['tiktok', 'amazon', 'tienda']);
     expect(con.amazon.parte).toBe(0);
-    expect(con.tiktok.parte).toBeCloseTo(0.9, 9);
+    expect(con.tienda.parte).toBe(0);
+    expect(con.tiktok.parte).toBe(1);
     expect(canalListo(con)).toBe(true);
-    const r = prender(ponerParte(ponerParte(con, 'amazon', 20), 'tiktok', 70), 'amazon', false);
-    expect(r.tiktok.parte).toBeCloseTo(0.7, 9);
-    expect(r.tienda.parte).toBeCloseTo(0.3, 9);
+    const r = prender(ponerParte(ponerParte(ponerParte(con, 'amazon', 20), 'tiktok', 70), 'tienda', 10), 'amazon', false);
+    expect(r.tiktok.parte).toBeCloseTo(0.9, 9);
+    expect(r.tienda.parte).toBeCloseTo(0.1, 9);
     expect(canalListo(r)).toBe(true);
   });
 
-  it('sin página propia, su parte pasa a TikTok Shop; cambiar de Shopify a otra no mueve las partes', () => {
-    const sin = prender(ESTADO_INICIAL, 'tienda', false, { cual: 'ninguna' });
-    expect(activas(sin)).toEqual(['tiktok']);
-    expect(sin.tiktok.parte).toBe(1);
-    const otra = prender(ESTADO_INICIAL, 'tienda', true, { cual: 'otra' });
-    expect(otra.tienda.parte).toBeCloseTo(0.1, 9);
-    expect(otra.tiktok.parte).toBeCloseTo(0.9, 9);
+  it('cambiar de TikTok a otro país sin TikTok deja la página al 100 %', () => {
+    const co = canalDelPais('CO', prender(ESTADO_INICIAL, 'tienda', true, { cual: 'otra' }));
+    expect(activas(co)).toEqual(['tienda']);
+    expect(co.tienda.cual).toBe('otra');
+    expect(canalListo(co)).toBe(true);
   });
 
   it('distribuidores manda su descuento como comisión de la red y nada de plataforma', () => {
@@ -48,7 +46,7 @@ describe('canal de ventas (navegador)', () => {
   });
 
   it('e-commerce con Amazon, TikTok y Shopify a partes iguales promedia comisiones y suma mensualidades', () => {
-    const r = aServidor({ ...ESTADO_INICIAL, amazon: { ...ESTADO_INICIAL.amazon, activa: true, parte: null }, tiktok: { ...ESTADO_INICIAL.tiktok, parte: null }, tienda: { ...ESTADO_INICIAL.tienda, parte: null } });
+    const r = aServidor({ ...ESTADO_INICIAL, amazon: { ...ESTADO_INICIAL.amazon, activa: true, parte: null }, tiktok: { ...ESTADO_INICIAL.tiktok, parte: null }, tienda: { ...ESTADO_INICIAL.tienda, activa: true, parte: null } });
     expect(r.canal!.platformPct).toBeCloseTo((0.15 + 0.06 + 0.029) / 3, 9);
     expect(r.canal!.platformFijo).toBeCloseTo(0.3 / 3, 9);
     expect(r.canal!.platformMensual).toBeCloseTo(39.99 + 39, 9);
@@ -69,15 +67,15 @@ describe('canal de ventas (navegador)', () => {
   });
 
   it('con dos canales, escribir la parte de uno le deja el resto al otro', () => {
-    const r = ponerParte(ESTADO_INICIAL, 'tiktok', 70);
+    const r = ponerParte(prender(ESTADO_INICIAL, 'tienda', true), 'tiktok', 70);
     expect(r.tiktok.parte).toBeCloseTo(0.7, 9);
     expect(r.tienda.parte).toBeCloseTo(0.3, 9);
     expect(canalListo(r)).toBe(true);
   });
 
   it('con tres canales las partes tienen que sumar 100 %', () => {
-    const e = prender(ESTADO_INICIAL, 'amazon', true);
-    expect(canalListo(e)).toBe(true); // 90 + 10 + 0
+    const e = prender(prender(ESTADO_INICIAL, 'amazon', true), 'tienda', true);
+    expect(canalListo(e)).toBe(true); // 100 + 0 + 0
     const mal = ponerParte(e, 'amazon', 50);
     expect(sumaPartes(mal)).toBeCloseTo(1.5, 9);
     expect(canalListo(mal)).toBe(false);
@@ -99,7 +97,7 @@ describe('canal de ventas (navegador)', () => {
     expect(activas(ca)).toEqual(['amazon', 'tienda']);
     expect(ca.tienda.parte).toBe(1);
     expect(canalListo(ca)).toBe(true);
-    expect(ajustarAlPais(e, 'ES').tiktok.parte).toBeCloseTo(0.9, 9);
+    expect(ajustarAlPais(e, 'ES').tiktok.parte).toBe(1);
   });
 
   it('recomienda la publicidad según la meta y los canales', () => {
