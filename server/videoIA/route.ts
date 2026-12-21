@@ -342,6 +342,20 @@ videoIARouter.post('/video-ia/mios', lim, requireUser(), express.json({ limit: J
   }
 });
 
+// El proveedor no deja listar los personajes (405): si falla, se usan los
+// ids anotados en AVATARES_RECUPERAR (separados por coma, sacados de los
+// registros del servidor) y se lee cada uno.
+async function refsParaRecuperar(): Promise<Array<Referencia & { created_at?: string }>> {
+  try {
+    return await listarReferencias();
+  } catch (err) {
+    const ids = (process.env.AVATARES_RECUPERAR || '').split(',').map((x) => x.trim()).filter((x) => /^[\w-]{8,80}$/.test(x)).slice(0, 30);
+    if (!ids.length) throw err;
+    const leidas = await Promise.all(ids.map((id) => leerReferencia(id).catch(() => null)));
+    return leidas.filter((r): r is Referencia & { created_at?: string } => r !== null);
+  }
+}
+
 // Recuperar un avatar que se perdió del celular (sólo el equipo): la
 // lista de personajes entrenados en el proveedor que todavía no están en
 // ninguna lista del equipo, y agregar el elegido a la cuenta.
@@ -350,7 +364,7 @@ videoIARouter.get('/video-ia/recuperar', lim, requireUser(), async (_req, res) =
   if (!esCuentaMaestra(auth.user)) return res.status(403).json({ error: 'solo_equipo' });
   if (!hfConfigurado()) return sinConfigurar(res);
   try {
-    const [refs, conocidas] = await Promise.all([listarReferencias(), refsConocidas(auth.user)]);
+    const [refs, conocidas] = await Promise.all([refsParaRecuperar(), refsConocidas(auth.user)]);
     res.json({
       avatares: refs
         .filter((r) => !conocidas.has(r.id))
