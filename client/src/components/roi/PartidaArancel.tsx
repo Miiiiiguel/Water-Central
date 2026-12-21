@@ -26,12 +26,50 @@ interface Props {
   soloSubpartida?: boolean;
   /** Fuera de EE. UU., de dónde sale el arancel: la línea en vivo, la tarifa escrita, o no hay (mismo mercado). */
   fuenteDestino?: 'linea' | 'escrita' | 'ninguna';
+  /** El país de origen ya se eligió en otro lado: no lo repite aquí. */
+  sinPais?: boolean;
+}
+
+/** El país donde se fabrica el producto (los frecuentes primero). */
+export function SelectorOrigen({ es, pais, onPais, grande }: { es: boolean; pais: string; onPais: (iso: string) => void; grande?: boolean }) {
+  const select = (
+    <select
+      value={pais}
+      onChange={(e) => onPais(e.target.value)}
+      className={
+        grande
+          ? 'w-full rounded-xl border-[1.5px] border-gray-200 bg-secondary/60 px-3 py-2.5 font-bold text-primary outline-none focus:border-accent focus:bg-white'
+          : 'w-48 max-w-full rounded-lg border-[1.5px] border-gray-200 bg-white px-2 py-1.5 text-sm font-bold text-primary outline-none focus:border-accent'
+      }
+    >
+      <optgroup label={es ? 'Frecuentes' : 'Most used'}>
+        {PAISES_DE_ORIGEN.filter((p) => ORIGENES_FRECUENTES.includes(p.iso)).map((p) => (
+          <option key={p.iso} value={p.iso}>{es ? p.nombre : p.nombreEn ?? p.nombre}</option>
+        ))}
+      </optgroup>
+      <optgroup label={es ? 'Todos los países' : 'All countries'}>
+        {PAISES_DE_ORIGEN.filter((p) => !ORIGENES_FRECUENTES.includes(p.iso))
+          .map((p) => ({ iso: p.iso, nombre: es ? p.nombre : p.nombreEn ?? p.nombre }))
+          .sort((a, b) => a.nombre.localeCompare(b.nombre, es ? 'es' : 'en'))
+          .map((p) => (
+            <option key={p.iso} value={p.iso}>{p.nombre}</option>
+          ))}
+      </optgroup>
+    </select>
+  );
+  if (grande) return select;
+  return (
+    <label className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+      <span className="whitespace-nowrap">{es ? 'País de origen' : 'Country of origin'}</span>
+      {select}
+    </label>
+  );
 }
 
 
 const fmt = (n: number) => (n === 0 ? '$0' : `$${n.toFixed(n < 1 ? 3 : 2)}`);
 
-export default function PartidaArancel({ es, detalle, onDetalle, pais, onPais, cumple, derecho, soloSubpartida = false, fuenteDestino = 'linea' }: Props) {
+export default function PartidaArancel({ es, detalle, onDetalle, pais, onPais, cumple, derecho, soloSubpartida = false, fuenteDestino = 'linea', sinPais = false }: Props) {
   const [modo, setModo] = useState<'buscar' | 'explorar'>('buscar');
   const [q, setQ] = useState('');
   const [resultados, setResultados] = useState<ItemPartida[] | null>(null);
@@ -84,28 +122,7 @@ export default function PartidaArancel({ es, detalle, onDetalle, pais, onPais, c
         <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
           {soloSubpartida ? (es ? 'Tu producto (búscalo aquí)' : 'Your product (find it here)') : es ? 'Partida arancelaria (HTS de EE. UU.)' : 'Tariff code (US HTS)'}
         </p>
-        <label className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-          <span className="whitespace-nowrap">{es ? 'País de origen' : 'Country of origin'}</span>
-          <select
-            value={pais}
-            onChange={(e) => onPais(e.target.value)}
-            className="w-48 max-w-full rounded-lg border-[1.5px] border-gray-200 bg-white px-2 py-1.5 text-sm font-bold text-primary outline-none focus:border-accent"
-          >
-            <optgroup label={es ? 'Frecuentes' : 'Most used'}>
-              {PAISES_DE_ORIGEN.filter((p) => ORIGENES_FRECUENTES.includes(p.iso)).map((p) => (
-                <option key={p.iso} value={p.iso}>{es ? p.nombre : p.nombreEn ?? p.nombre}</option>
-              ))}
-            </optgroup>
-            <optgroup label={es ? 'Todos los países' : 'All countries'}>
-              {PAISES_DE_ORIGEN.filter((p) => !ORIGENES_FRECUENTES.includes(p.iso))
-                .map((p) => ({ iso: p.iso, nombre: es ? p.nombre : p.nombreEn ?? p.nombre }))
-                .sort((a, b) => a.nombre.localeCompare(b.nombre, es ? 'es' : 'en'))
-                .map((p) => (
-                  <option key={p.iso} value={p.iso}>{p.nombre}</option>
-                ))}
-            </optgroup>
-          </select>
-        </label>
+        {!sinPais && <SelectorOrigen es={es} pais={pais} onPais={onPais} />}
       </div>
 
       {detalle ? (

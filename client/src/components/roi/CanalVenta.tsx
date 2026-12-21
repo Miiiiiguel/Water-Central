@@ -1,15 +1,15 @@
-import { Check, ShoppingBag, Store, Truck } from 'lucide-react';
+import { Check, Megaphone, Store } from 'lucide-react';
 import { openExternal } from '@/lib/native';
 import { fmtMoney2 } from '@/lib/roiFormat';
 import {
-  TARIFAS, activas, costoPorVenta, disponibles, partes, partesEscritas, partesIguales, ponerParte, sumaPartes,
-  type EstadoCanal, type IdPlataforma, type Plataforma, type TipoCanal, type TipoTienda,
+  TARIFAS, activas, costoPorVenta, disponibles, partes, partesEscritas, ponerParte, prender, sumaPartes,
+  type EstadoCanal, type IdPlataforma, type Plataforma, type TipoTienda,
 } from '@/lib/canalVenta';
 
-// La pregunta del canal de ventas: e-commerce o distribuidores.
-// E-commerce muestra Amazon y TikTok Shop con sus comisiones, y la tienda
-// propia (Shopify u otra página) con la suya. Distribuidores pide el
-// descuento que se le da al distribuidor.
+// El canal de ventas (e-commerce): los canales que existen en el país de
+// destino, con sus comisiones. TikTok Shop arranca con el 90 % de las ventas
+// y la página propia con el 10 % (o el 100 % donde no hay TikTok Shop);
+// Amazon es opcional y arranca en 0 %.
 
 const redondo = (v: number) => Math.round(v * 100) / 100;
 
@@ -43,23 +43,6 @@ function Casilla({
   );
 }
 
-function Opcion({ activo, onClick, icono, titulo, texto }: { activo: boolean; onClick: () => void; icono: React.ReactNode; titulo: string; texto: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={activo}
-      onClick={onClick}
-      className={`tap-scale-sm flex w-full items-start gap-3 rounded-2xl border-2 p-3.5 text-left transition-colors ${activo ? 'border-accent bg-orange-50' : 'border-gray-200 bg-white hover:border-gray-300'}`}
-    >
-      <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${activo ? 'bg-accent text-white' : 'bg-secondary text-primary'}`}>{icono}</span>
-      <span>
-        <span className="block font-black text-primary">{titulo}</span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">{texto}</span>
-      </span>
-    </button>
-  );
-}
-
 export default function CanalVenta({
   es, estado, onChange, precio, pais,
 }: {
@@ -68,12 +51,9 @@ export default function CanalVenta({
   pais: { iso: string; nombre: string };
 }) {
   const disp = disponibles(pais.iso);
-  const elegir = (tipo: TipoCanal) => onChange({ ...estado, tipo });
-  const cambiar = (id: IdPlataforma, cambio: Partial<Plataforma>) => {
-    const nuevo = { ...estado, [id]: { ...estado[id], ...cambio } };
-    // Prender o apagar un canal reparte las ventas de nuevo en partes iguales.
-    onChange('activa' in cambio ? partesIguales(nuevo) : nuevo);
-  };
+  const cambiar = (id: IdPlataforma, cambio: Partial<Plataforma>) =>
+    // Prender un canal lo suma en 0 %; apagarlo le pasa su parte a la página propia.
+    onChange('activa' in cambio ? prender(estado, id, !!cambio.activa) : { ...estado, [id]: { ...estado[id], ...cambio } });
   const ids = activas(estado);
   const p = partes(estado);
   const varias = ids.length > 1;
@@ -87,7 +67,7 @@ export default function CanalVenta({
 
   const tienda = (cual: TipoTienda) => {
     const t = cual === 'ninguna' ? {} : TARIFAS[cual];
-    onChange(partesIguales({ ...estado, tienda: { ...estado.tienda, ...t, cual, activa: cual !== 'ninguna' } }));
+    onChange(prender(estado, 'tienda', cual !== 'ninguna', { ...t, cual }));
   };
 
   const tarjeta = (id: IdPlataforma, titulo: string, nota: React.ReactNode, extra?: React.ReactNode) => {
@@ -131,48 +111,18 @@ export default function CanalVenta({
 
   return (
     <div>
-      <p className="mb-2.5 text-sm font-bold text-primary">{es ? '¿Qué canal de ventas vas a utilizar?' : 'Which sales channel will you use?'}</p>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <Opcion
-          activo={estado.tipo === 'ecommerce'}
-          onClick={() => elegir('ecommerce')}
-          icono={<ShoppingBag size={17} />}
-          titulo="E-commerce"
-          texto={es ? 'Vendes directo al consumidor: Amazon, TikTok Shop o tu propia tienda en línea.' : 'You sell direct to consumers: Amazon, TikTok Shop or your own online store.'}
-        />
-        <Opcion
-          activo={estado.tipo === 'distribuidores'}
-          onClick={() => elegir('distribuidores')}
-          icono={<Truck size={17} />}
-          titulo={es ? 'Distribuidores' : 'Distributors'}
-          texto={es ? 'Le vendes a un distribuidor o importador, que revende a tiendas.' : 'You sell to a distributor or importer who resells to stores.'}
-        />
-      </div>
+      <p className="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
+        <Megaphone size={16} className="mt-0.5 shrink-0" />
+        <span>
+          {es
+            ? 'Cada canal de ventas requiere una inversión diferente en pauta y ADS.'
+            : 'Each sales channel needs a different investment in paid media and ADS.'}
+        </span>
+      </p>
 
-      {estado.tipo === 'distribuidores' && (
-        <div className="mt-3.5 rounded-2xl border border-gray-100 bg-secondary/30 p-3.5">
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
-            <Casilla
-              id="dist_descuento"
-              label={es ? 'Descuento al distribuidor' : 'Distributor discount'}
-              suffix="%"
-              value={estado.descuentoDistribuidor * 100}
-              onChange={(v) => onChange({ ...estado, descuentoDistribuidor: Math.min(v, 90) / 100 })}
-              ayuda={es ? 'Lo que le descuentas sobre tu precio de venta al público. Suele estar entre 25 % y 40 %.' : 'What you discount off your retail price. Usually between 25% and 40%.'}
-            />
-            <p className="rounded-xl bg-white px-3 py-2.5 text-sm">
-              <span className="text-muted-foreground">{es ? 'El distribuidor te paga' : 'The distributor pays you'} </span>
-              <b className="tabular-nums text-primary">{fmtMoney2(precio * (1 - estado.descuentoDistribuidor))}</b>
-              <span className="text-muted-foreground"> {es ? 'por unidad' : 'per unit'}</span>
-            </p>
-          </div>
-        </div>
-      )}
-
-      {estado.tipo === 'ecommerce' && (
-        <div className="mt-3.5 space-y-2.5">
+      <div className="space-y-2.5">
           <p className="text-sm font-bold text-primary">
-            {es ? '¿En cuáles vas a vender? Marca los tuyos.' : 'Where will you sell? Tick yours.'}
+            {es ? 'Tus canales de e-commerce en ' + pais.nombre + '. Ajusta el % de ventas de cada uno.' : `Your e-commerce channels in ${pais.nombre}. Adjust each one’s share of sales.`}
           </p>
           {!disp.amazon && !disp.tiktok && (
             <p className="rounded-xl bg-orange-50 px-3.5 py-2.5 text-sm text-primary">
@@ -190,7 +140,7 @@ export default function CanalVenta({
           )}
           {tarjeta(
             'amazon',
-            'Amazon',
+            es ? 'Amazon (opcional)' : 'Amazon (optional)',
             <>
               {es ? 'Comisión por referencia: 15 % en la mayoría de categorías (entre 8 % y 15 % según la categoría). Plan Profesional: US$ 39,99 al mes.' : 'Referral fee: 15% in most categories (8%–15% by category). Professional plan: US$39.99 a month.'}{' '}
               <button type="button" onClick={() => openExternal(es ? 'https://sell.amazon.com/es/pricing' : 'https://sell.amazon.com/pricing')} className="cursor-pointer border-0 bg-transparent p-0 font-bold text-accent hover:underline">
@@ -259,8 +209,7 @@ export default function CanalVenta({
           ) : (
             <p className="rounded-xl bg-red-50 px-3.5 py-2 text-sm font-semibold text-red-700">{es ? 'Elige al menos un canal: Amazon, TikTok Shop o tu tienda.' : 'Pick at least one channel: Amazon, TikTok Shop or your store.'}</p>
           )}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

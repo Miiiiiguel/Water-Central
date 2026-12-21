@@ -12,7 +12,7 @@ import {
 } from '@/lib/roi';
 import { MONTH_LABELS, MONTH_LABELS_EN, fmtInt, fmtMoney, fmtMoney2, pctOf, setRoiLocale, xOf } from '@/lib/roiFormat';
 import RoiTable, { type RoiRow } from '@/components/roi/RoiTable';
-import PartidaArancel from '@/components/roi/PartidaArancel';
+import PartidaArancel, { SelectorOrigen } from '@/components/roi/PartidaArancel';
 import LineaDestino from '@/components/roi/LineaDestino';
 import FechasEspeciales, { aPromociones, estadoInicial as fechasIniciales } from '@/components/roi/FechasEspeciales';
 import { DESTINOS, DESTINOS_ROI, destino as destinoDe, mismoMercado, type ArancelDestino } from '@/lib/destinos';
@@ -258,14 +258,14 @@ function ResultadoVivo({
       </div>
 
       {aviso && (
-        // En el celular el resultado queda lejos del paso 2: el aviso lleva hasta allá.
+        // En el celular el resultado queda lejos del paso 3: el aviso lleva hasta allá.
         <button
           type="button"
-          onClick={() => document.getElementById('roi-paso-2')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          onClick={() => document.getElementById('roi-paso-3')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           className="mt-4 block w-full cursor-pointer rounded-2xl border-0 bg-amber-300 px-3.5 py-2.5 text-left text-sm font-bold text-amber-950 hover:bg-amber-200"
         >
           ⚠ {aviso}
-          <span className="mt-1.5 block underline underline-offset-2">{es ? 'Ir al paso 2 ↑' : 'Go to step 2 ↑'}</span>
+          <span className="mt-1.5 block underline underline-offset-2">{es ? 'Ir al paso 3 ↑' : 'Go to step 3 ↑'}</span>
         </button>
       )}
 
@@ -546,22 +546,22 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
   const pideLitros = Boolean(aplicada?.tasa.necesita.includes('volumen'));
 
   // Lo que le falta al arancel y cambia el resultado: se dice arriba, en
-  // la tarjeta del resultado, no sólo en el paso 2.
+  // la tarjeta del resultado, no sólo en el paso 3.
   const nombreDest = es ? dest.nombre : dest.nombreEn;
   const avisoArancel = mismo
     ? null
     : !esUS && !partida
       ? es
-        ? `Falta el arancel de ${nombreDest}: el resultado usa un 8 % estimado. Elige tu producto en el paso 2.`
-        : `${nombreDest}'s duty is missing: the result uses an estimated 8%. Pick your product in step 2.`
+        ? `Falta el arancel de ${nombreDest}: el resultado usa un 8 % estimado. Elige tu producto en el paso 3.`
+        : `${nombreDest}'s duty is missing: the result uses an estimated 8%. Pick your product in step 3.`
       : manual && partida && tarifaManual === null
         ? es
-          ? `Falta el arancel de ${nombreDest}: el resultado usa un 8 % estimado. Escríbelo en el paso 2.`
-          : `${nombreDest}'s duty is missing: the result uses an estimated 8%. Type it in step 2.`
+          ? `Falta el arancel de ${nombreDest}: el resultado usa un 8 % estimado. Escríbelo en el paso 3.`
+          : `${nombreDest}'s duty is missing: the result uses an estimated 8%. Type it in step 3.`
         : enVivo && !manual && partida && !arancelDestino
           ? es
-            ? `Elige la línea arancelaria de ${nombreDest} en el paso 2: mientras tanto el resultado usa un 8 % estimado.`
-            : `Pick ${nombreDest}'s tariff line in step 2: meanwhile the result uses an estimated 8%.`
+            ? `Elige la línea arancelaria de ${nombreDest} en el paso 3: mientras tanto el resultado usa un 8 % estimado.`
+            : `Pick ${nombreDest}'s tariff line in step 3: meanwhile the result uses an estimated 8%.`
           : derecho && !derecho.calculable
             ? es
               ? 'La tarifa de tu partida no se puede calcular sola: el resultado usa un 8 % estimado hasta que la confirmes.'
@@ -713,8 +713,43 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
               </span>
             </div>
 
-            <Paso n={1} listo={!sugerido('price') && !sugerido('cost')} title={es ? 'Tu producto' : 'Your product'} help={es ? 'Lo que vendes, lo que cuesta hacerlo, cuántas unidades proyectas vender mínimo al mes dentro de un año y cuál es tu porcentaje de devoluciones.' : 'What you sell, what it costs to make, how many units you expect to sell at least per month within a year, and your return rate.'}>
+            <Paso n={1} listo={true} title={es ? 'Origen y destino' : 'Origin and destination'} help={es ? 'Dónde se fabrica tu producto y a qué país lo vas a vender.' : 'Where your product is made and which country you will sell it in.'}>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-semibold text-muted-foreground">{es ? 'País de origen (donde se fabrica)' : 'Country of origin (where it is made)'}</span>
+                  <SelectorOrigen es={es} pais={pais} onPais={setPais} grande />
+                </label>
+                {/* Los mercados con arancel oficial cargado: EE. UU., México,
+                    Canadá, Latinoamérica y la Unión Europea. */}
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-semibold text-muted-foreground">{es ? 'País de destino' : 'Destination country'}</span>
+                  <select
+                    value={destinoIso}
+                    onChange={(e) => cambiarDestino(e.target.value)}
+                    className="w-full rounded-xl border-[1.5px] border-gray-200 bg-secondary/60 px-3 py-2.5 font-bold text-primary outline-none focus:border-accent focus:bg-white"
+                  >
+                    {DESTINOS_ROI.map((g) => (
+                      <optgroup key={g.grupo} label={es ? g.grupo : g.grupoEn}>
+                        {g.isos
+                          .map((iso) => destinoDe(iso))
+                          .filter((d): d is NonNullable<typeof d> => d !== null)
+                          .sort((a, b) => (g.grupoEn === 'European Union' ? (es ? a.nombre : a.nombreEn).localeCompare(es ? b.nombre : b.nombreEn, es ? 'es' : 'en') : 0))
+                          .map((d) => (
+                            <option key={d.iso} value={d.iso}>{es ? d.nombre : d.nombreEn}</option>
+                          ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </Paso>
+
+            <Paso n={2} listo={canalListo(canal)} title={es ? 'Tu canal de ventas' : 'Your sales channel'} help={es ? 'Los canales de e-commerce que existen en tu país de destino: cada uno se queda con una parte distinta de cada venta.' : 'The e-commerce channels available in your destination country: each keeps a different share of every sale.'}>
+              <CanalVenta es={es} estado={canal} onChange={setCanal} precio={inputs.price} pais={{ iso: dest.iso, nombre: es ? enPais : inCountry }} />
+            </Paso>
+
+            <Paso n={3} listo={!sugerido('price') && !sugerido('cost') && Boolean(partida && aplicada)} title={es ? 'Tu producto y su arancel' : 'Your product and its duty'} help={es ? 'Lo que vendes, lo que cuesta hacerlo, cuántas unidades proyectas vender mínimo al mes dentro de un año, tus devoluciones y la partida arancelaria: el arancel sale de la tarifa oficial del país de destino.' : 'What you sell, what it costs to make, how many units you expect to sell at least per month within a year, your returns and the tariff code: the duty comes from the destination country’s official tariff.'}>
+              <div className="mb-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <NumberField {...campo('price')} label={es ? `Precio de venta en ${enPais}` : `Selling price in ${inCountry}`} prefix="$" step={0.1} />
                 <NumberField {...campo('cost')} label={es ? 'Costo de producirlo en tu país' : 'Production cost in your country'} prefix="$" step={0.1} />
                 <NumberField {...campo('weightG')} label={es ? 'Peso por unidad con empaque' : 'Packed weight per unit'} suffix="g" step={10} min={1} />
@@ -754,31 +789,6 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                   </div>
                 </div>
               </div>
-            </Paso>
-
-            <Paso n={2} listo={Boolean(partida && aplicada)} title={es ? 'Dónde vendes y su arancel' : 'Where you sell and its duty'} help={es ? 'Elige el país y busca tu producto: el arancel sale de la tarifa oficial de ese país.' : 'Pick the country and find your product: the duty comes from that country’s official tariff.'}>
-              {/* Los mercados con arancel oficial cargado: EE. UU., México,
-                  Canadá, Latinoamérica y la Unión Europea. */}
-              <label className="mb-4 block">
-                <span className="mb-1.5 block text-sm font-semibold text-muted-foreground">{es ? 'País de destino' : 'Destination country'}</span>
-                <select
-                  value={destinoIso}
-                  onChange={(e) => cambiarDestino(e.target.value)}
-                  className="w-full rounded-xl border-[1.5px] border-gray-200 bg-secondary/60 px-3 py-2.5 font-bold text-primary outline-none focus:border-accent focus:bg-white sm:w-72"
-                >
-                  {DESTINOS_ROI.map((g) => (
-                    <optgroup key={g.grupo} label={es ? g.grupo : g.grupoEn}>
-                      {g.isos
-                        .map((iso) => destinoDe(iso))
-                        .filter((d): d is NonNullable<typeof d> => d !== null)
-                        .sort((a, b) => (g.grupoEn === 'European Union' ? (es ? a.nombre : a.nombreEn).localeCompare(es ? b.nombre : b.nombreEn, es ? 'es' : 'en') : 0))
-                        .map((d) => (
-                          <option key={d.iso} value={d.iso}>{es ? d.nombre : d.nombreEn}</option>
-                        ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </label>
 
               <PartidaArancel
                 soloSubpartida={!esUS}
@@ -788,6 +798,7 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                 onDetalle={setPartida}
                 pais={pais}
                 onPais={setPais}
+                sinPais
                 cumple={cumple}
                 derecho={esUS ? derecho : null}
               />
@@ -938,11 +949,6 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                   />
                 )}
               </div>
-            </Paso>
-
-
-            <Paso n={3} listo={canalListo(canal)} title={es ? 'Tu canal de ventas' : 'Your sales channel'} help={es ? 'Por dónde le vas a vender al cliente final: cada canal se queda con una parte distinta de cada venta.' : 'How you will reach the end customer: each channel keeps a different share of every sale.'}>
-              <CanalVenta es={es} estado={canal} onChange={setCanal} precio={inputs.price} pais={{ iso: dest.iso, nombre: es ? enPais : inCountry }} />
             </Paso>
 
             <Paso n={4} listo={!sugerido('adsBudget') || !sugerido('contentBudget') || !sugerido('channelBudget') || !sugerido('ugcPct')} title={es ? 'Tu mercadeo del mes' : 'Your monthly marketing'} help={es ? 'Lo que vas a invertir cada mes para vender y la comisión de quien te ayuda a vender.' : 'What you will invest every month to sell, and the commission of whoever helps you sell.'}>

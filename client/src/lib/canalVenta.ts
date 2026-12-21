@@ -48,14 +48,33 @@ export const TARIFAS = {
   otra: { pct: 0.029, fijo: 0.3, mensual: 25 },
 } as const;
 
-export const ESTADO_INICIAL: EstadoCanal = {
-  tipo: null,
-  // Los marketplaces empiezan sin marcar: el cliente elige los suyos.
-  amazon: { activa: false, ...TARIFAS.amazon, parte: null },
-  tiktok: { activa: false, ...TARIFAS.tiktok, parte: null },
-  tienda: { activa: true, cual: 'shopify', ...TARIFAS.shopify, parte: null },
+const BASE: EstadoCanal = {
+  tipo: 'ecommerce',
+  amazon: { activa: false, ...TARIFAS.amazon, parte: 0 },
+  tiktok: { activa: false, ...TARIFAS.tiktok, parte: 0 },
+  tienda: { activa: true, cual: 'shopify', ...TARIFAS.shopify, parte: 1 },
   descuentoDistribuidor: 0.3,
 };
+
+/**
+ * El canal de partida según el país de destino (siempre e-commerce):
+ * - Con TikTok Shop: TikTok Shop 90 % y la página propia 10 %.
+ * - Sin TikTok Shop: la página propia 100 %.
+ * - Amazon es opcional: queda sin marcar y, si se marca, arranca en 0 %.
+ * Guarda las comisiones y la tienda que el cliente ya haya cambiado.
+ */
+export function canalDelPais(iso: string, e: EstadoCanal = BASE): EstadoCanal {
+  const d = disponibles(iso);
+  const conTienda = e.tienda.cual !== 'ninguna';
+  const tiktok = d.tiktok ? (conTienda ? 0.9 : 1) : 0;
+  return {
+    ...e,
+    tipo: 'ecommerce',
+    tiktok: { ...e.tiktok, activa: d.tiktok, parte: tiktok },
+    amazon: { ...e.amazon, activa: d.amazon && e.amazon.activa, parte: !d.tiktok && !conTienda && d.amazon && e.amazon.activa ? 1 : 0 },
+    tienda: { ...e.tienda, activa: conTienda, parte: conTienda ? Math.round((1 - tiktok) * 100) / 100 : 0 },
+  };
+}
 
 export type IdPlataforma = 'amazon' | 'tiktok' | 'tienda';
 /** En el orden en que se muestran: TikTok Shop, Amazon y la tienda propia. */
@@ -96,6 +115,27 @@ export function canalListo(e: EstadoCanal): boolean {
   if (e.tipo === 'distribuidores') return true;
   if (e.tipo !== 'ecommerce' || !activas(e).length) return false;
   return Math.abs(sumaPartes(e) - 1) < 0.005;
+}
+
+/**
+ * Prender o apagar un canal sin desarmar lo que ya suma 100 %: el que se
+ * prende arranca en 0 % (o 100 % si es el único); el que se apaga le pasa
+ * su parte a la página propia, o si no hay, a TikTok Shop o a Amazon.
+ */
+export function prender(e: EstadoCanal, id: IdPlataforma, on: boolean, cambio: Partial<EstadoCanal['tienda']> = {}): EstadoCanal {
+  const antes = partesEscritas(e);
+  const antesIds = activas(e);
+  const r: EstadoCanal = { ...e, [id]: { ...e[id], ...cambio, activa: on } };
+  const ids = activas(r);
+  const nuevas: Record<IdPlataforma, number> = { amazon: 0, tiktok: 0, tienda: 0 };
+  for (const x of ids) nuevas[x] = antesIds.includes(x) ? antes[x] : 0;
+  if (antesIds.includes(id) && !ids.includes(id)) {
+    const heredero = (['tienda', 'tiktok', 'amazon'] as IdPlataforma[]).find((x) => ids.includes(x));
+    if (heredero) nuevas[heredero] += antes[id];
+  }
+  if (ids.length === 1) nuevas[ids[0]] = 1;
+  for (const x of PLATAFORMAS) (r[x] as Plataforma) = { ...r[x], parte: ids.includes(x) ? nuevas[x] : 0 };
+  return r;
 }
 
 /** Vuelve a partes iguales (al prender o apagar un canal). */
@@ -175,20 +215,17 @@ export function disponibles(iso: string): { amazon: boolean; tiktok: boolean } {
   return { amazon: PAISES_AMAZON.has(i), tiktok: PAISES_TIKTOK.has(i) };
 }
 
+/** El canal con que arranca la calculadora (destino: Estados Unidos). */
+export const ESTADO_INICIAL: EstadoCanal = canalDelPais('US');
+
 /**
  * El canal ajustado al país: apaga Amazon o TikTok Shop donde no existen
  * (y reparte las ventas de nuevo). Si no cambia nada, devuelve el mismo objeto.
  */
 export function ajustarAlPais(e: EstadoCanal, iso: string): EstadoCanal {
-  const d = disponibles(iso);
-  const apagarAmazon = e.amazon.activa && !d.amazon;
-  const apagarTiktok = e.tiktok.activa && !d.tiktok;
-  if (!apagarAmazon && !apagarTiktok) return e;
-  return partesIguales({
-    ...e,
-    amazon: apagarAmazon ? { ...e.amazon, activa: false } : e.amazon,
-    tiktok: apagarTiktok ? { ...e.tiktok, activa: false } : e.tiktok,
-  });
+  const n = canalDelPais(iso, e);
+  const igual = PLATAFORMAS.every((id) => n[id].activa === e[id].activa && n[id].parte === e[id].parte) && n.tipo === e.tipo;
+  return igual ? e : n;
 }
 
 // ---- La publicidad recomendada para la meta -------------------------------
