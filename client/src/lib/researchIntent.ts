@@ -125,6 +125,9 @@ const VACIAS = new Set([
   'busca', 'buscame', 'buscar', 'busque', 'muestra', 'muestrame', 'mostrar', 'dame', 'damelo', 'ver', 'veamos',
   'analiza', 'analizar', 'analisis', 'consulta', 'consultar', 'investiga', 'investigar', 'revisa', 'revisame',
   'averigua', 'averiguame', 'mira', 'mirame',
+  // Cómo se vende en un marketplace (no qué producto): sin término, no se cobra.
+  'cuesta', 'cuestan', 'cobra', 'cobran', 'comision', 'comisiones', 'abrir', 'abro', 'cuenta', 'requisitos',
+  'registrar', 'registro', 'funciona', 'vendo', 'puedo', 'necesito', 'hago', 'hacer', 'empiezo',
   // Qué se pregunta (creadores, tiendas, videos), no de qué producto.
   'creador', 'creadores', 'creadora', 'creadoras', 'contenido', 'influencer', 'influencers', 'afiliado', 'afiliados',
   'tienda', 'tiendas', 'vendedor', 'vendedores', 'video', 'videos', 'vivo', 'vivos', 'live', 'lives', 'transmision',
@@ -230,11 +233,14 @@ export function detectResearch(text: string): ResearchIntent | null {
   // Suma de señales, con dos puntos como umbral. Una sola señal débil
   // —sólo "amazon", sólo "productos"— no alcanza: sería cobrar una
   // consulta por nombrar un marketplace de pasada.
-  if ((datos ? 2 : 0) + (verbo ? 2 : 0) + (contexto ? 1 : 0) < 2) return null;
+  // Amazon con un producto concreto ("amazon suplementos", "precios de
+  // miel en amazon") ya es pedir datos de ese producto en Amazon.
+  const amazon = hit(SENAL_AMAZON, q);
+  const productoEnAmazon = amazon && !/\btik ?tok\b/.test(q) && extractTerm(text, { sinMercado: true }).length > 0;
+  if ((datos ? 2 : 0) + (verbo ? 2 : 0) + (contexto ? 1 : 0) + (productoEnAmazon ? 1 : 0) < 2) return null;
 
   const aduanas = hit(SENAL_ADUANAS, q);
   const tiktok = hit(SENAL_TIKTOK, q);
-  const amazon = hit(SENAL_AMAZON, q);
 
   // Amazon, cuando la pregunta lo nombra y no nombra TikTok: "¿cuánto
   // venden las marcas de café en Amazon?".

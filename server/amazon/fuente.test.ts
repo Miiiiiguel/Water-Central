@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { armar, buscarEnBase, usarBase, type ProductoAmazon } from './base';
+import { armar, buscarEnBase, masVendidosEnBase, usarBase, type ProductoAmazon } from './base';
 import { fechaDe, normalizar, resultado, runAmazonDatos } from './fuente';
 import { claveDe, olvidarGuardadas } from './guardadas';
 
@@ -51,6 +51,18 @@ describe('la base de Amazon', () => {
     usarBase(armar(BASE, META));
     expect(buscarEnBase('bolsos').map((p) => p.asin)).toEqual(['B3']);
     expect(buscarEnBase('tractores')).toEqual([]);
+  });
+
+  it('palabras de catálogo, no de aduana: "bolso de cuero" encuentra "leather bag"; "completos" exige todas', () => {
+    usarBase(armar(BASE, META));
+    expect(buscarEnBase('bolso de cuero', 10, true).map((p) => p.asin)).toEqual(['B3']);
+    expect(buscarEnBase('café de cuero', 10, true)).toEqual([]);
+    expect(buscarEnBase('café de cuero').length).toBe(3);
+  });
+
+  it('sin producto: lo más comprado de la base', () => {
+    usarBase(armar(BASE, META));
+    expect(masVendidosEnBase(2).map((p) => p.asin)).toEqual(['B2', 'B1']);
   });
 });
 

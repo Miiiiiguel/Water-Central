@@ -98,6 +98,26 @@ export function armar(productos: ProductoAmazon[], meta: MetaBase): Base {
   return { meta, productos, texto };
 }
 
+/**
+ * Lo más vendido de toda la base (para "¿qué se vende más en Amazon?",
+ * sin producto): por compras al mes, máximo dos por categoría para que
+ * no salgan diez cafés.
+ */
+export function masVendidosEnBase(max = 10): ProductoAmazon[] {
+  const base = cargarBase();
+  if (!base) return [];
+  const porCategoria = new Map<string, number>();
+  const r: ProductoAmazon[] = [];
+  for (const p of [...base.productos].filter((x) => x.ventasMes !== null).sort((a, b) => (b.ventasMes ?? 0) - (a.ventasMes ?? 0))) {
+    const n = porCategoria.get(p.cat) ?? 0;
+    if (n >= 2) continue;
+    porCategoria.set(p.cat, n + 1);
+    r.push(p);
+    if (r.length >= max) break;
+  }
+  return r;
+}
+
 /** Sólo para las pruebas. */
 export function usarBase(b: Base | null): void {
   cache = b;
@@ -108,30 +128,60 @@ export function usarBase(b: Base | null): void {
  * más vendidos primero. "café" encuentra "coffee"; "ropa de mujer", la
  * categoría entera. Sin coincidencias, lista vacía.
  */
-export function buscarEnBase(consulta: string, max = 10): ProductoAmazon[] {
+// Cómo se llaman las cosas en los títulos de Amazon. El glosario de
+// aranceles traduce al inglés de aduana ("zapatos" → "footwear",
+// "maquillaje" → "make-up"), que casi nunca sale en un título.
+const EN_AMAZON: Record<string, string[]> = {
+  zapato: ['shoes'], zapatos: ['shoes'], tenis: ['sneakers', 'shoes'], sandalias: ['sandals'], botas: ['boots'],
+  maquillaje: ['makeup'], labial: ['lipstick'], labiales: ['lipstick'], pestanina: ['mascara'],
+  colageno: ['collagen'], proteina: ['protein'], proteinas: ['protein'], vitamina: ['vitamin'], vitaminas: ['vitamins'],
+  suplemento: ['supplement'], suplementos: ['supplements'], creatina: ['creatine'], magnesio: ['magnesium'],
+  gafas: ['sunglasses', 'glasses'], lentes: ['sunglasses', 'glasses'], camiseta: ['shirt', 'tee'], camisetas: ['shirt', 'tee'],
+  camisa: ['shirt'], vestido: ['dress'], vestidos: ['dress'], sombrero: ['hat'], gorra: ['cap', 'hat'], pijama: ['pajama'],
+  leggins: ['leggings'], licra: ['leggings'], brasier: ['bra'], sosten: ['bra'], ropa: ['clothing'], interior: ['underwear'],
+  champu: ['shampoo'], shampoo: ['shampoo'], acondicionador: ['conditioner'], crema: ['cream'], cremas: ['cream'],
+  serum: ['serum'], suero: ['serum'], bloqueador: ['sunscreen'], protector: ['sunscreen'], jabon: ['soap'],
+  desodorante: ['deodorant'], perfume: ['perfume', 'fragrance'], unas: ['nail'], esmalte: ['nail polish'],
+  cafe: ['coffee'], te: ['tea'], miel: ['honey'], chocolate: ['chocolate'], panela: ['panela', 'cane sugar'],
+  arepa: ['arepa'], bocadillo: ['guava paste'], salsa: ['sauce'], picante: ['hot'], aceite: ['oil'], coco: ['coconut'],
+  galletas: ['cookies'], dulces: ['candy'], frutos: ['nuts'], nueces: ['nuts'], harina: ['flour'],
+  bolso: ['bag', 'handbag'], bolsos: ['bag', 'handbag'], cartera: ['wallet', 'purse'], billetera: ['wallet'], mochila: ['backpack'],
+  maleta: ['luggage', 'suitcase'], aretes: ['earrings'], collar: ['necklace', 'collar'], correa: ['leash'], pulsera: ['bracelet'], anillo: ['ring'],
+  perro: ['dog'], perros: ['dog'], gato: ['cat'], gatos: ['cat'], mascota: ['pet'], mascotas: ['pet'],
+  bebe: ['baby'], bebes: ['baby'], juguete: ['toy'], juguetes: ['toy'], vela: ['candle'], velas: ['candle'],
+  cocina: ['kitchen'], olla: ['pot'], sarten: ['pan'], cuchillo: ['knife'], vaso: ['tumbler', 'cup'], termo: ['tumbler', 'bottle'],
+  planta: ['plant'], plantas: ['plant'], semillas: ['seeds'], herramienta: ['tool'], herramientas: ['tool'],
+  mujer: ['women'], mujeres: ['women'], hombre: ['men'], hombres: ['men'], nino: ['kids'], ninos: ['kids'], cuero: ['leather'],
+};
+
+const RELLENO = new Set(['para', 'con', 'sin', 'del', 'las', 'los', 'una', 'uno', 'unos', 'unas', 'que', 'por', 'mas', 'muy', 'the', 'and', 'for', 'with']);
+
+/** `completos`: sólo los que coinciden con todas las palabras de la consulta. */
+export function buscarEnBase(consulta: string, max = 10, completos = false): ProductoAmazon[] {
   const base = cargarBase();
   if (!base) return [];
-  const { terminos } = aIngles(consulta);
-  // aIngles devuelve lo traducido y, además, las palabras que no tradujo tal como venían.
-  const originales = new Set(normalizar(consulta).split(' ').filter((w) => w.length > 2));
-  const ingles = Array.from(new Set(terminos.flatMap((t) => normalizar(t).split(' ')))).filter((w) => w.length > 2 && !originales.has(w));
-  const propias = Array.from(originales);
-  if (!ingles.length && !propias.length) return [];
   const escapar = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const busca = [
-    // En inglés, palabra entera con o sin plural: "coffee" no encuentra "coffeemaker", "bag" sí encuentra "bags".
-    ...ingles.map((w) => new RegExp(`\\b${escapar(w)}s?\\b`)),
-    // Lo que no se tradujo, por la raíz: "colombiano" encuentra "colombian".
-    ...propias.map((w) => new RegExp(`\\b${escapar(w.length > 5 ? w.slice(0, -2) : w)}\\w*`)),
-  ];
+  // Un grupo por palabra de la consulta: la palabra cuenta una vez si
+  // coincide cualquiera de sus traducciones ("collar" → necklace, collar,
+  // jewelry) o su raíz en español ("colombiano" encuentra "colombian").
+  const grupos = Array.from(new Set(normalizar(consulta).split(' ').filter((w) => (w.length > 2 || EN_AMAZON[w]) && !RELLENO.has(w))))
+    .map((w) => {
+      const ingles = Array.from(new Set([...aIngles(w).terminos, ...(EN_AMAZON[w] ?? [])].flatMap((t) => normalizar(t).split(' '))))
+        .filter((x) => x.length > 2 && x !== w);
+      return [
+        // En inglés, palabra entera con o sin plural: "coffee" no encuentra "coffeemaker", "bag" sí encuentra "bags".
+        ...ingles.map((x) => new RegExp(`\\b${escapar(x)}s?\\b`)),
+        new RegExp(`\\b${escapar(w.length > 6 ? w.slice(0, -2) : w)}\\w*`),
+      ];
+    });
+  if (!grupos.length) return [];
   const conPuntaje = base.productos
-    .map((p, i) => ({ p, puntos: busca.reduce((n, rx) => n + (rx.test(base.texto[i]) ? 1 : 0), 0) }))
-    .filter((x) => x.puntos > 0);
-  const mejor = Math.max(0, ...conPuntaje.map((x) => x.puntos));
+    .map((p, i) => ({ p, puntos: grupos.reduce((n, g) => n + (g.some((rx) => rx.test(base.texto[i])) ? 1 : 0), 0) }))
+    .filter((x) => x.puntos > 0 && (!completos || x.puntos === grupos.length));
   return conPuntaje
     // Los que coinciden con más palabras; entre ellos, el que más vende.
-    .filter((x) => x.puntos === mejor)
-    .sort((a, b) => (a.p.rank ?? Infinity) - (b.p.rank ?? Infinity))
+    // Si los mejores son pocos, se completa con los que siguen.
+    .sort((a, b) => b.puntos - a.puntos || (a.p.rank ?? Infinity) - (b.p.rank ?? Infinity))
     .slice(0, max)
     .map((x) => x.p);
 }

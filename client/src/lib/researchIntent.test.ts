@@ -166,6 +166,14 @@ describe('Amazon', () => {
     expect(detectResearch('¿qué marcas de café venden más en Amazon México?')?.country).toBe('MX');
   });
 
+  it('Amazon con un producto concreto ya es una consulta; cómo vender en Amazon no', () => {
+    expect(detectResearch('amazon suplementos')).toMatchObject({ source: 'amazon', term: 'suplementos' });
+    expect(detectResearch('qué marcas de shampoo venden en amazon')).toMatchObject({ source: 'amazon', term: 'shampoo' });
+    expect(detectResearch('precios de miel en amazon')).toMatchObject({ source: 'amazon', term: 'miel' });
+    expect(detectResearch('cuánto cuesta vender en amazon')).toBeNull();
+    expect(detectResearch('cómo abro una cuenta en amazon')).toBeNull();
+  });
+
   it('si nombra TikTok, manda TikTok', () => {
     expect(detectResearch('¿qué se vende más en TikTok Shop que en Amazon?')?.source).toBe('tiktok');
   });

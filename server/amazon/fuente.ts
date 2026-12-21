@@ -1,5 +1,5 @@
 import type { ResearchResult, ResearchRow } from '../connectors';
-import { buscarEnBase, cargarBase, type ProductoAmazon } from './base';
+import { buscarEnBase, cargarBase, masVendidosEnBase, type ProductoAmazon } from './base';
 import { palabraClave } from '../junglescout';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from '../supabaseAdmin';
@@ -156,6 +156,12 @@ export function resultado(consulta: string, productos: ProductoAmazon[], enVivo:
   };
 }
 
+function resultadoGeneral(productos: ProductoAmazon[], actualizado: string | null): ResearchResult {
+  if (!productos.length) return resultado('lo más vendido', productos, false, actualizado);
+  const r = resultado('lo más vendido', productos, false, actualizado);
+  return { ...r, summary: `Lo más comprado en Amazon EE. UU. entre las categorías que seguimos · datos ${actualizado ? `del ${actualizado.split('-').reverse().join('/')}` : 'guardados'}. Pregúntame por un producto (por ejemplo "café en Amazon") para ver su categoría.` };
+}
+
 /** Une lo de la base con lo de otra fuente, sin repetir, el que más vende primero. */
 function unir(a: ProductoAmazon[], b: ProductoAmazon[]): ProductoAmazon[] {
   const vistos = new Set(a.map((p) => p.asin));
@@ -182,14 +188,19 @@ export async function runAmazonDatos(
     return { summary: `Por ahora la inteligencia de Amazon cubre Amazon EE. UU. Busca "${consulta}" con Estados Unidos como mercado.`, rows: [] };
   }
   const fechaBase = cargarBase()?.meta.actualizado || null;
-  const guardados = buscarEnBase(consulta, 10);
-  if (guardados.length >= 5 || !isConfigured(env)) return resultado(consulta, guardados, false, fechaBase);
+  // Sin producto ("¿qué se vende más en Amazon?"): lo más vendido de la base.
+  if (!consulta.trim()) return resultadoGeneral(masVendidosEnBase(10), fechaBase);
+  // Los que coinciden con todo lo buscado; si son pocos, se busca en vivo
+  // y, si no se puede, se completa con los que coinciden en parte.
+  const completos = buscarEnBase(consulta, 10, true);
+  const guardados = completos.length >= 5 ? completos : buscarEnBase(consulta, 10);
+  if (completos.length >= 5 || !isConfigured(env)) return resultado(consulta, guardados, false, fechaBase);
 
   const clave = palabraClave(consulta, true);
   const yaBuscada = await leerGuardada(clave, db);
   if (yaBuscada !== null) {
     const fecha = yaBuscada.map((p) => p.actualizado).sort()[0] ?? fechaBase;
-    return resultado(consulta, unir(guardados, yaBuscada), false, fecha);
+    return resultado(consulta, unir(yaBuscada.length ? completos : guardados, yaBuscada), false, fecha);
   }
 
   // En vivo, si alcanzan los tokens. Si no, lo guardado.
@@ -199,7 +210,7 @@ export async function runAmazonDatos(
     const r = await pedir('search', { domain: 1, type: 'product', term: clave, stats: 90, page: 0 }, hacer, env);
     const vivos = ((r.products as Array<Record<string, unknown>> | undefined) ?? []).map((p) => normalizar(p)).filter((p) => p.asin);
     await guardar(clave, vivos, db);
-    return resultado(consulta, unir(guardados, vivos), vivos.length > 0, fechaBase);
+    return resultado(consulta, unir(vivos.length ? completos : guardados, vivos), vivos.length > 0, fechaBase);
   } catch (err) {
     if (guardados.length) return resultado(consulta, guardados, false, fechaBase);
     throw err;
