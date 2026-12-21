@@ -183,6 +183,19 @@ export function crearReferencia(nombre: string, fotos: string[], f?: Fetch): Pro
   );
 }
 
+/**
+ * El estado del entrenamiento en tres: listo, falló o sigue. La API no
+ * publica la lista de estados del personaje propio: se aceptan los nombres
+ * usuales de "terminado" (y una miniatura ya hecha cuenta como listo).
+ */
+export function estadoReferencia(r: Partial<Referencia> & Record<string, unknown>): 'completed' | 'failed' | 'en_curso' {
+  const st = String(r.status ?? r.state ?? '').toLowerCase();
+  if (/^(failed|failure|error|errored|nsfw|canceled|cancelled|rejected)$/.test(st)) return 'failed';
+  if (/^(completed|complete|ready|succeeded|success|done|finished|trained|active)$/.test(st)) return 'completed';
+  if (r.thumbnail_url && !/^(queued|in_progress|not_ready|pending|processing|training)$/.test(st)) return 'completed';
+  return 'en_curso';
+}
+
 export function leerReferencia(id: string, f?: Fetch): Promise<Referencia> {
   if (!/^[\w-]{8,80}$/.test(id)) throw new ErrorHiggsfield('id de personaje inválido');
   return hf<Referencia>(`/v1/custom-references/${id}`, { method: 'GET' }, f);

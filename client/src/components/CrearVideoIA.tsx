@@ -244,7 +244,7 @@ export default function CrearVideoIA({
   useEffect(() => {
     const pendientes = propios.filter((a) => a.estado !== 'completed' && a.estado !== 'failed');
     if (!pendientes.length) return;
-    const id = setInterval(async () => {
+    const revisar = async () => {
       const nuevos = [...propios];
       for (const a of pendientes) {
         const r = await estadoAvatar(token, a.ficha);
@@ -253,10 +253,18 @@ export default function CrearVideoIA({
           nuevos[i] = { ...a, estado: r.data.estado, miniatura: r.data.miniatura ?? a.miniatura };
         }
       }
-      setPropios(nuevos);
-      guardarAvatares(nuevos);
-    }, 15_000);
-    return () => clearInterval(id);
+      if (nuevos.some((x, i) => x.estado !== propios[i].estado || x.miniatura !== propios[i].miniatura)) {
+        setPropios(nuevos);
+        guardarAvatares(nuevos);
+      }
+    };
+    // La primera revisión va de una vez (al abrir), luego cada 15 s.
+    const primera = setTimeout(revisar, 500);
+    const id = setInterval(revisar, 15_000);
+    return () => {
+      clearTimeout(primera);
+      clearInterval(id);
+    };
   }, [propios, token]);
 
   // El video en curso se revisa cada 10 segundos.
@@ -428,22 +436,45 @@ export default function CrearVideoIA({
                 {propios.map((a) => {
                   const v = { tipo: 'propio' as const, ficha: a.ficha };
                   const listo = a.estado === 'completed';
+                  // Más de una hora entrenando ya no es normal (tarda 5-15 min).
+                  const atascado = !listo && a.estado !== 'failed' && Date.now() - Date.parse(a.creado) > 60 * 60_000;
+                  const quitar = () => {
+                    const lista = propios.filter((x) => x.ficha !== a.ficha);
+                    setPropios(lista);
+                    guardarAvatares(lista);
+                    if (elegido(v)) setAvatar(null);
+                  };
                   return (
+                    <div key={a.ficha} className="relative">
                     <button
-                      key={a.ficha}
                       type="button"
                       disabled={!listo}
                       onClick={() => setAvatar(v)}
-                      className={`tap-scale-sm flex items-center gap-2 rounded-2xl border-2 p-2.5 text-left disabled:opacity-70 ${elegido(v) ? 'border-accent bg-orange-50' : 'border-gray-100 bg-white'}`}
+                      className={`tap-scale-sm flex w-full items-center gap-2 rounded-2xl border-2 p-2.5 pr-7 text-left disabled:opacity-70 ${elegido(v) ? 'border-accent bg-orange-50' : 'border-gray-100 bg-white'}`}
                     >
                       {a.miniatura ? <img src={a.miniatura} alt="" className="h-11 w-11 rounded-full object-cover" /> : <span className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary"><UserRound size={18} /></span>}
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-black text-primary">{a.nombre}</span>
                         <span className="block text-[11px] text-muted-foreground">
-                          {listo ? (es ? 'Listo' : 'Ready') : a.estado === 'failed' ? (es ? 'Falló (tokens devueltos)' : 'Failed') : es ? 'Entrenando… (5-15 min)' : 'Training…'}
+                          {listo
+                            ? es ? 'Listo' : 'Ready'
+                            : a.estado === 'failed'
+                              ? es ? 'Falló (tokens devueltos)' : 'Failed'
+                              : atascado
+                                ? es ? 'Tarda más de lo normal: lo estamos revisando' : 'Taking longer than usual'
+                                : es ? 'Entrenando… (5-15 min)' : 'Training…'}
                         </span>
                       </span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={quitar}
+                      aria-label={es ? `Quitar ${a.nombre}` : `Remove ${a.nombre}`}
+                      className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
+                    >
+                      <X size={13} />
+                    </button>
+                    </div>
                   );
                 })}
               </div>

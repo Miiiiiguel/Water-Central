@@ -11,7 +11,7 @@ import { cobrarTokens, devolverTodo } from './cobro';
 import { analizarEstilo, hayAnalisis } from './estilo';
 import { cobrarConsulta, devolverConsulta } from '../research';
 import { firmar, leerFicha } from './fichas';
-import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estimar, enPausa, hfConfigurado, leerReferencia, subirAudio, subirImagen } from './higgsfield';
+import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estadoReferencia, estimar, enPausa, hfConfigurado, leerReferencia, subirAudio, subirImagen, type Referencia } from './higgsfield';
 import { ErrorVoz, TIPOS_AUDIO, clonarVoz, hablar, hayVoz, textoDelGuion } from './voz';
 import { estadoLabios, hayLabios, sincronizar, usdLabios } from './labios';
 import {
@@ -274,12 +274,23 @@ videoIARouter.post('/video-ia/avatar', lim, requireUser(), express.json({ limit:
   try {
     const r = await crearReferencia(p.data.nombre, p.data.fotos);
     const ficha = firmar({ t: 'avatar', u: auth.user.id, ref: r.id, nombre: p.data.nombre, billed: cobro.billed } satisfies FichaAvatar);
-    res.json({ ficha, nombre: p.data.nombre, estado: r.status, tokens: n, quota: await getQuota(auth.user.id, maestra) });
+    res.json({ ficha, nombre: p.data.nombre, estado: estadoReferencia(r as Referencia & Record<string, unknown>), tokens: n, quota: await getQuota(auth.user.id, maestra) });
   } catch (err) {
     await devolverTodo(auth.user.id, cobro.billed);
     fallo(res, err, maestra, 'No se pudo crear tu avatar.');
   }
 });
+
+// Lo que responde la API del entrenamiento, una vez por cada estado nuevo
+// (sin la miniatura ni las fotos): sirve para ver un avatar que no termina.
+const estadosVistos = new Map<string, string>();
+function avisarEstadoAvatar(ref: string, r: Referencia) {
+  const crudo = JSON.stringify({ status: r.status, fail_reason: r.fail_reason ?? null, miniatura: Boolean(r.thumbnail_url), campos: Object.keys(r).slice(0, 20) });
+  if (estadosVistos.get(ref) === crudo) return;
+  estadosVistos.set(ref, crudo);
+  if (estadosVistos.size > 500) estadosVistos.delete(estadosVistos.keys().next().value!);
+  console.log(`[video ia] avatar ${ref.slice(0, 8)}: ${crudo}`);
+}
 
 videoIARouter.get('/video-ia/avatar', lim, requireUser(), async (req, res) => {
   const auth = res.locals.auth!;
@@ -291,8 +302,14 @@ videoIARouter.get('/video-ia/avatar', lim, requireUser(), async (req, res) => {
   if (!hfConfigurado()) return sinConfigurar(res);
   try {
     const r = await leerReferencia(f.ref);
-    if (r.status === 'failed') await devolverUnaVez(`avatar:${f.ref}`, auth.user.id, f.billed);
-    res.json({ estado: r.status, miniatura: r.thumbnail_url ?? null, motivo: r.status === 'failed' ? 'No se pudo entrenar con esas fotos. Te devolvimos los tokens; prueba con fotos más claras de la cara.' : null });
+    const est = estadoReferencia(r as Referencia & Record<string, unknown>);
+    avisarEstadoAvatar(f.ref, r);
+    if (est === 'failed') await devolverUnaVez(`avatar:${f.ref}`, auth.user.id, f.billed);
+    res.json({
+      estado: est,
+      miniatura: r.thumbnail_url ?? null,
+      motivo: est === 'failed' ? 'No se pudo entrenar con esas fotos. Te devolvimos los tokens; prueba con fotos más claras de la cara.' : null,
+    });
   } catch (err) {
     fallo(res, err, esCuentaMaestra(auth.user), 'No se pudo revisar tu avatar.');
   }

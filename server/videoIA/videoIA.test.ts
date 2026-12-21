@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { firmar, leerFicha } from './fichas';
-import { crearReferencia, enviar, estimar, subirImagen } from './higgsfield';
+import { crearReferencia, enviar, estadoReferencia, estimar, subirImagen } from './higgsfield';
 import { AVATARES, aTokens, duracionDe, entradaVideo, promptVideo, tokensAvatar } from './plan';
 
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'prueba-service-role';
@@ -160,5 +160,18 @@ describe('pausa de los videos con IA', () => {
     const { credencial } = await import('./higgsfield');
     expect(credencial({ HIGGSFIELD_API_KEY: 'k' } as NodeJS.ProcessEnv)).toBe('k');
     expect(credencial({ HIGGSFIELD_API_KEY: 'k', VIDEO_IA_PAUSADO: '1' } as NodeJS.ProcessEnv)).toBeNull();
+  });
+});
+
+describe('estado del avatar propio', () => {
+  it('reconoce terminado, fallido y en curso aunque la API use otros nombres', () => {
+    expect(estadoReferencia({ status: 'completed' })).toBe('completed');
+    expect(estadoReferencia({ status: 'READY' })).toBe('completed');
+    expect(estadoReferencia({ state: 'succeeded' })).toBe('completed');
+    expect(estadoReferencia({ status: 'nsfw' })).toBe('failed');
+    expect(estadoReferencia({ status: 'in_progress' })).toBe('en_curso');
+    expect(estadoReferencia({ status: 'queued', thumbnail_url: 'https://x/y.jpg' })).toBe('en_curso');
+    expect(estadoReferencia({ thumbnail_url: 'https://x/y.jpg' })).toBe('completed');
+    expect(estadoReferencia({})).toBe('en_curso');
   });
 });
