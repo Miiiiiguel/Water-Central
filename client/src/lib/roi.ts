@@ -94,6 +94,8 @@ export interface Proyeccion {
   /** `usd` es null hasta desbloquear el desglose: gratis sólo se ve la tarifa. */
   derecho: { usd: number | null; calculable: boolean; falta?: string } | null;
   envioAplica: boolean;
+  /** Unidades al mes desde las que cada unidad deja al menos 1 %; null si no se llega. */
+  equilibrio?: Record<Scenario, number | null>;
   /** Con descuentos en fechas especiales: lo que cambia el año 1 frente a no hacerlos. */
   efectoPromos?: Record<Scenario, { unidades: number; ventas: number; utilidad: number }>;
   desbloqueado: { detalle: boolean; pronostico: boolean };

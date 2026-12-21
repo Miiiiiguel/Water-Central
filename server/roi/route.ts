@@ -13,6 +13,8 @@ import {
   firstShipment,
   project,
   totalFreightFor,
+  unidadesEquilibrio,
+  WAREHOUSING,
   type CostBreakdown,
   type RoiInputs,
   type YearOne,
@@ -231,6 +233,11 @@ export function proyeccion(e: EntradaRoi, desbloqueado: { detalle: boolean; pron
     // gratis se ve la tarifa (el %), no lo que cuesta. Ni siquiera viaja.
     derecho: derecho ? { usd: verDesglose ? derechoUsd : null, calculable: derecho.calculable, falta: derecho.falta } : null,
     envioAplica: inp.price >= FREE_SHIP_THRESHOLD,
+    // Desde cuántas unidades al mes cada una deja al menos 1 % (por escenario: cambia el almacenaje).
+    equilibrio: {
+      conservador: unidadesEquilibrio(inp, WAREHOUSING.conservador, p.totalFreight),
+      optimista: unidadesEquilibrio(inp, WAREHOUSING.optimista, p.totalFreight),
+    },
     ...(sinPromos ? { efectoPromos: { conservador: efecto(p.cons1, sinPromos.cons1), optimista: efecto(p.opt1, sinPromos.opt1) } } : {}),
     desbloqueado: { detalle: verDesglose, pronostico: desbloqueado.pronostico },
     ...(verDesglose ? { desglose: { cons: desgloseDe(p.cons1.breakdown), opt: desgloseDe(p.opt1.breakdown) } } : {}),

@@ -27,7 +27,7 @@ import {
 import RoiPaywall from '@/components/roi/RoiPaywall';
 import CashChart from '@/components/roi/CashChart';
 import CanalVenta from '@/components/roi/CanalVenta';
-import { ESTADO_INICIAL as CANAL_INICIAL, adsRecomendado, ajustarAlPais, aServidor as canalAServidor, canalListo, type EstadoCanal } from '@/lib/canalVenta';
+import { ESTADO_INICIAL as CANAL_INICIAL, activas, adsRecomendado, ajustarAlPais, aServidor as canalAServidor, canalListo, type EstadoCanal } from '@/lib/canalVenta';
 
 // The ROI calculator: the client types their own numbers and sees the
 // same month-by-month model the team uses in a real engagement.
@@ -512,7 +512,7 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
     destino: destinoIso,
     origen: pais,
     hts,
-    promociones: aPromociones(fechas),
+    promociones: aPromociones(fechas, activas(canal).includes('amazon')),
     canal: delCanal.canal,
   });
   useEffect(() => {
@@ -975,7 +975,12 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                       <button
                         type="button"
                         disabled={igual}
-                        onClick={() => fijar('adsBudget', rec.usd)}
+                        onClick={() => {
+                          fijar('adsBudget', rec.usd);
+                          // Con la publicidad que pide la meta, el escenario que se lee es el optimista.
+                          setHeroScenario('optimista');
+                          setDetailScenario('optimista');
+                        }}
                         className="tap-scale-sm rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-white disabled:bg-green-600 disabled:opacity-100"
                       >
                         {igual ? (es ? '✓ Usando la recomendada' : '✓ Using it') : es ? 'Usar este valor' : 'Use this value'}
@@ -1061,7 +1066,7 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                   </p>
                 </div>
                 )}
-              <FechasEspeciales es={es} pais={es ? enPais : inCountry} estado={fechas} onChange={setFechas} efecto={proy?.efectoPromos?.[heroScenario] ?? null} />
+              <FechasEspeciales es={es} pais={es ? enPais : inCountry} estado={fechas} onChange={setFechas} conAmazon={activas(canal).includes('amazon')} efecto={proy?.efectoPromos?.[heroScenario] ?? null} />
             </Paso>
           </section>
 
@@ -1252,6 +1257,29 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
                 {es ? 'Gratis' : 'Free'}
               </span>
             </div>
+            {proy?.equilibrio && (() => {
+              const eq = proy.equilibrio[detailScenario];
+              const mes = eq === null ? -1 : detail1.unidades.findIndex((u) => u >= eq);
+              return (
+                <div className={`mx-5 mb-3 rounded-2xl border px-4 py-3 text-sm ${eq === null ? 'border-red-200 bg-red-50 text-red-900' : 'border-green-200 bg-green-50 text-green-900'}`}>
+                  {eq === null ? (
+                    es
+                      ? <><b>Sin punto de equilibrio:</b> con este precio y estos costos ninguna cantidad deja ganancia por unidad. Sube el precio o baja los costos.</>
+                      : <><b>No break-even:</b> at this price and these costs no volume leaves a profit per unit. Raise the price or lower costs.</>
+                  ) : es ? (
+                    <>
+                      <b>Punto de equilibrio: {fmtInt(eq)} unidades al mes.</b> Desde ahí cada unidad te deja al menos el 1 %.{' '}
+                      {mes >= 0 ? `En tu escala lo pasas en el mes ${mes + 1}.` : 'En tu escala del año 1 todavía no llegas.'}
+                    </>
+                  ) : (
+                    <>
+                      <b>Break-even: {fmtInt(eq)} units a month.</b> From there each unit leaves you at least 1%.{' '}
+                      {mes >= 0 ? `Your ramp passes it in month ${mes + 1}.` : 'Your year-1 ramp does not reach it yet.'}
+                    </>
+                  )}
+                </div>
+              );
+            })()}
             <div className="px-2 pb-2">
               <RoiTable months={months} rows={freeRows(detail1)} abiertos={proy.desbloqueado.detalle || proy.desbloqueado.pronostico ? undefined : 2} />
             </div>

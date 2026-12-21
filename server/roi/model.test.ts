@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  unidadesEquilibrio,
+  costPerUnit as costoUnidad,
   CONS_UNITS_Y1,
   DEFAULT_INPUTS,
   computeInvestment,
@@ -256,5 +258,26 @@ describe('special-date promotions', () => {
 
   it('without promotions nothing changes', () => {
     expect(project({ ...DEFAULT_INPUTS, promos: { inicioMes: 1, fechas: [] } }).cons1.saldo).toEqual(project(DEFAULT_INPUTS).cons1.saldo);
+  });
+});
+
+describe('punto de equilibrio', () => {
+  const inp: RoiInputs = { ...DEFAULT_INPUTS, price: 54.9, cost: 8, unitsMonth: 1000 };
+  const flete = totalFreightFor(inp);
+  const ret = (n: number) => {
+    const c = costPerUnitEq(n);
+    return (inp.price - c) / c;
+  };
+  const costPerUnitEq = (n: number) => costoUnidad(n, inp, 3.5, flete);
+
+  it('es la menor cantidad al mes con retorno de al menos 1 %', () => {
+    const u = unidadesEquilibrio(inp, 3.5, flete)!;
+    expect(u).toBeGreaterThan(1);
+    expect(ret(u)).toBeGreaterThanOrEqual(0.01);
+    expect(ret(u - 1)).toBeLessThan(0.01);
+  });
+
+  it('sin margen posible no hay punto de equilibrio', () => {
+    expect(unidadesEquilibrio({ ...inp, price: 5 }, 3.5, flete)).toBeNull();
   });
 });

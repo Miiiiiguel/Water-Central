@@ -244,6 +244,30 @@ export function costPerUnit(units: number, inp: RoiInputs, warehousing: number, 
   return costBreakdown(units, inp, warehousing, totalFreight).total;
 }
 
+/**
+ * El punto de equilibrio: las unidades al mes desde las que cada unidad
+ * deja al menos `retornoMin` (1 %) sobre lo que cuesta, con el precio
+ * normal (sin fechas especiales). Los presupuestos fijos del mes (ADS,
+ * contenido, manejo del canal, plan de la plataforma) se reparten entre
+ * las unidades: por eso el costo baja con el volumen. Null si ni con
+ * infinitas unidades se llega (el costo variable ya pasa el precio).
+ */
+export function unidadesEquilibrio(inp: RoiInputs, warehousing: number, totalFreight: number, retornoMin = 0.01): number | null {
+  const fijo = inp.platformMonthly + inp.channelBudget + inp.adsBudget + inp.contentBudget;
+  const variable = costPerUnit(1, inp, warehousing, totalFreight) - fijo;
+  const margen = inp.price / (1 + retornoMin) - variable;
+  if (margen <= 0) return null;
+  const retorno = (n: number) => {
+    const c = costPerUnit(n, inp, warehousing, totalFreight);
+    return c > 0 ? (inp.price - c) / c : Infinity;
+  };
+  let u = Math.max(1, Math.ceil(fijo / margen));
+  // Ajuste por redondeo: el menor entero que cumple.
+  while (u > 1 && retorno(u - 1) >= retornoMin) u--;
+  while (retorno(u) < retornoMin) u++;
+  return u;
+}
+
 // ---------------------------------------------------------------------
 // Year 1 / Year 2
 // ---------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { FECHAS_ESPECIALES, MESES, MESES_EN, type Promociones } from '@/lib/temporadas';
+import { FECHAS_ESPECIALES, MESES, MESES_EN, fechasDelCanal, type Promociones } from '@/lib/temporadas';
 import { fmtInt, fmtMoney } from '@/lib/roiFormat';
 
 // La casilla de descuentos en fechas especiales (Black Friday, Prime
@@ -23,9 +23,9 @@ export function estadoInicial(hoy = new Date()): EstadoFechas {
 }
 
 /** Lo que va al servidor; null si la casilla está apagada o no hay fechas. */
-export function aPromociones(e: EstadoFechas): Promociones | null {
+export function aPromociones(e: EstadoFechas, conAmazon = true): Promociones | null {
   if (!e.activo) return null;
-  const fechas = FECHAS_ESPECIALES.filter((f) => e.fechas[f.id]?.on).map((f) => ({ mes: f.mes, descuento: e.fechas[f.id].descuento, alza: f.alza }));
+  const fechas = fechasDelCanal(conAmazon).filter((f) => e.fechas[f.id]?.on).map((f) => ({ mes: f.mes, descuento: e.fechas[f.id].descuento, alza: f.alza }));
   return fechas.length ? { inicioMes: e.inicioMes, fechas } : null;
 }
 
@@ -35,6 +35,7 @@ export default function FechasEspeciales({
   estado,
   onChange,
   efecto,
+  conAmazon = true,
 }: {
   es: boolean;
   /** El país de destino, para el título ("en EE. UU.", "en México"). */
@@ -43,6 +44,8 @@ export default function FechasEspeciales({
   onChange: (e: EstadoFechas) => void;
   /** Lo que cambian las fechas en el año 1 (escenario del resultado), frente a no hacerlas. */
   efecto?: { unidades: number; ventas: number; utilidad: number } | null;
+  /** Con Amazon marcado en el canal aparecen Prime Day y Prime Big Deal Days. */
+  conAmazon?: boolean;
 }) {
   const meses = es ? MESES : MESES_EN;
   const cambiarFecha = (id: string, cambio: Partial<{ on: boolean; descuento: number }>) =>
@@ -63,8 +66,8 @@ export default function FechasEspeciales({
           </span>
           <span className="block text-sm text-muted-foreground">
             {es
-              ? 'Black Friday, Prime Day, Navidad… Ese mes baja el precio y se vende más: la proyección lo cuenta en el mes que cae.'
-              : 'Black Friday, Prime Day, the holidays… That month the price drops and more units sell: the projection counts it in the month it falls.'}
+              ? `Black Friday${conAmazon ? ', Prime Day' : ''}, Navidad… Ese mes baja el precio y se vende más: la proyección lo cuenta en el mes que cae.`
+              : `Black Friday${conAmazon ? ', Prime Day' : ''}, the holidays… That month the price drops and more units sell: the projection counts it in the month it falls.`}
           </span>
         </span>
       </label>
@@ -90,7 +93,7 @@ export default function FechasEspeciales({
             {es ? `Fechas recomendadas para vender en ${pais}` : `Recommended dates for selling in ${pais}`}
           </p>
           <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white">
-            {FECHAS_ESPECIALES.map((f) => {
+            {fechasDelCanal(conAmazon).map((f) => {
               const v = estado.fechas[f.id];
               return (
                 <li key={f.id} className="flex flex-col gap-1.5 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3">
