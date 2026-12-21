@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Eye, FileText, Play, ShoppingCart, TrendingUp, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Coins, Eye, FileText, Play, ShoppingCart, TrendingUp, X } from 'lucide-react';
 
 // La vitrina del banner: los videos de TikTok Shop que más venden en dos
 // áreas de ejemplo (shampoo y fajas), con sus resultados de venta y el
@@ -158,6 +158,13 @@ export function ColumnaVitrina({ lado, moneda, es, compacta = false }: { lado: L
               </ol>
               <p className="mt-2 rounded-lg bg-white/10 px-2 py-1.5 text-[11px] font-semibold leading-snug text-white">{v.guion.cierre}</p>
               {v.guion.porQue && <p className="mt-2 text-[10px] leading-snug text-white/55">{v.guion.porQue}</p>}
+              <a
+                href="/tokens"
+                className="tap-scale-sm mt-3 flex items-center justify-center gap-1.5 rounded-full bg-orange-500 px-3 py-2 text-[11px] font-black text-white shadow-lg hover:bg-orange-600"
+              >
+                <Coins size={12} />
+                {es ? 'Recarga tokens y crea el tuyo' : 'Top up tokens and make yours'}
+              </a>
             </motion.div>
           )}
         </AnimatePresence>
@@ -214,6 +221,13 @@ export function ColumnaVitrina({ lado, moneda, es, compacta = false }: { lado: L
         <FileText size={13} />
         {guion ? (es ? 'Ver el video' : 'See the video') : es ? 'Ver el guion' : 'See the script'}
       </button>
+      <a
+        href="/tokens"
+        className={`mx-auto mt-1.5 flex w-full items-center justify-center gap-1 text-[11px] font-bold text-orange-300 underline-offset-2 hover:underline ${compacta ? 'max-w-[11rem]' : 'max-w-[14.5rem]'}`}
+      >
+        <Coins size={11} />
+        {es ? '¿Quieres uno así para tu producto? Recarga tokens' : 'Want one like this for your product? Top up tokens'}
+      </a>
     </div>
   );
 }
