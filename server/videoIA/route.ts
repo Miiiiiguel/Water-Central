@@ -521,7 +521,9 @@ videoIARouter.get('/video-ia/trabajo', lim, requireUser(), async (req, res) => {
         motivo:
           e.status === 'nsfw'
             ? 'El servicio rechazó el contenido del video. Te devolvimos los tokens; ajusta el guion o la foto e intenta otra vez.'
-            : `El video no se pudo generar. Te devolvimos los tokens.${esCuentaMaestra(auth.user) && e.error ? ` (Detalle para la cuenta maestra: ${String(e.error).slice(0, 200)})` : ''}`,
+            : /credit|balance|top up|saldo/i.test(String(e.error ?? ''))
+              ? `En este momento no hay créditos para crear videos con IA. Te devolvimos los tokens; vuelve a intentarlo más tarde.${esCuentaMaestra(auth.user) ? ' (Cuenta maestra: recarga el saldo de la API de video.)' : ''}`
+              : `El video no se pudo generar. Te devolvimos los tokens.${esCuentaMaestra(auth.user) && e.error ? ` (Detalle para la cuenta maestra: ${String(e.error).slice(0, 200)})` : ''}`,
       });
     }
     if (e.status !== 'completed') return res.json({ estado: 'en_proceso', etapa: f.etapa });
