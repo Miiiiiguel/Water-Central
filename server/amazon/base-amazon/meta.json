@@ -111,14 +111,14 @@
    "nombre": "Mascotas",
    "nombreEn": "Pet supplies",
    "nodo": 2619533011,
-   "productos": 220
+   "productos": 300
   },
   {
    "id": "bebe",
    "nombre": "Bebé",
    "nombreEn": "Baby",
    "nodo": 165796011,
-   "productos": 100
+   "productos": 170
   },
   {
    "id": "juguetes",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 5801,
- "actualizado": "2026-12-20",
+ "productos": 5951,
+ "actualizado": "2026-12-21",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
