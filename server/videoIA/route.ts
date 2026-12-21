@@ -11,8 +11,8 @@ import { cobrarTokens, devolverTodo } from './cobro';
 import { analizarEstilo, hayAnalisis } from './estilo';
 import { cobrarConsulta, devolverConsulta } from '../research';
 import { firmar, leerFicha } from './fichas';
-import { agregar, duenosPermitidos, sincronizar as sincronizarMios } from './mios';
-import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estadoReferencia, estimar, enPausa, hfConfigurado, leerReferencia, subirAudio, subirImagen, type Referencia } from './higgsfield';
+import { agregar, duenosPermitidos, refsConocidas, sincronizar as sincronizarMios } from './mios';
+import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estadoReferencia, estimar, enPausa, hfConfigurado, leerReferencia, listarReferencias, subirAudio, subirImagen, type Referencia } from './higgsfield';
 import { ErrorVoz, TIPOS_AUDIO, clonarVoz, hablar, hayVoz, textoDelGuion } from './voz';
 import { estadoLabios, hayLabios, sincronizar, usdLabios } from './labios';
 import {
@@ -131,6 +131,7 @@ async function sinTokens(res: express.Response, userId: string, maestra: boolean
 
 videoIARouter.get('/video-ia/opciones', lim, requireUser(), (_req, res) => {
   res.json({
+    equipo: esCuentaMaestra(res.locals.auth!.user),
     disponible: hfConfigurado(),
     sinCreditos: enPausa(),
     avatares: AVATARES.map(({ id, nombre, emoji, descripcion }) => ({ id, nombre, emoji, descripcion })),
@@ -338,6 +339,43 @@ videoIARouter.post('/video-ia/mios', lim, requireUser(), express.json({ limit: J
   } catch (err) {
     console.error('[video ia] mis avatares:', (err as Error).message);
     res.status(503).json({ error: 'sin_sincronizar', message: 'No se pudo traer tus avatares guardados.' });
+  }
+});
+
+// Recuperar un avatar que se perdió del celular (sólo el equipo): la
+// lista de personajes entrenados en el proveedor que todavía no están en
+// ninguna lista del equipo, y agregar el elegido a la cuenta.
+videoIARouter.get('/video-ia/recuperar', lim, requireUser(), async (_req, res) => {
+  const auth = res.locals.auth!;
+  if (!esCuentaMaestra(auth.user)) return res.status(403).json({ error: 'solo_equipo' });
+  if (!hfConfigurado()) return sinConfigurar(res);
+  try {
+    const [refs, conocidas] = await Promise.all([listarReferencias(), refsConocidas(auth.user)]);
+    res.json({
+      avatares: refs
+        .filter((r) => !conocidas.has(r.id))
+        .map((r) => ({ ref: r.id, nombre: r.name, estado: estadoReferencia(r as Referencia & Record<string, unknown>), miniatura: r.thumbnail_url ?? null, creado: r.created_at ?? null })),
+    });
+  } catch (err) {
+    fallo(res, err, true, 'No se pudo traer la lista de avatares.');
+  }
+});
+
+videoIARouter.post('/video-ia/recuperar', lim, requireUser(), express.json({ limit: '8kb' }), async (req, res) => {
+  const auth = res.locals.auth!;
+  if (!esCuentaMaestra(auth.user)) return res.status(403).json({ error: 'solo_equipo' });
+  const p = z.object({ ref: z.string().regex(/^[\w-]{8,80}$/) }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'datos_invalidos' });
+  if (!hfConfigurado()) return sinConfigurar(res);
+  try {
+    const r = await leerReferencia(p.data.ref);
+    const nombre = (r.name || 'Avatar').slice(0, 60);
+    const ficha = firmar({ t: 'avatar', u: auth.user.id, ref: r.id, nombre, billed: [] } satisfies FichaAvatar);
+    const est = estadoReferencia(r as Referencia & Record<string, unknown>);
+    await agregar(auth.user.id, 'avatares', { ficha, nombre, creado: new Date().toISOString(), estado: est, ...(r.thumbnail_url ? { miniatura: r.thumbnail_url } : {}) });
+    res.json({ ok: true });
+  } catch (err) {
+    fallo(res, err, true, 'No se pudo recuperar ese avatar.');
   }
 });
 

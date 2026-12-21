@@ -196,6 +196,16 @@ export function estadoReferencia(r: Partial<Referencia> & Record<string, unknown
   return 'en_curso';
 }
 
+/** Los personajes propios entrenados en la cuenta del proveedor (para recuperar los que se perdieron del celular). */
+export async function listarReferencias(f?: Fetch): Promise<Array<Referencia & { created_at?: string }>> {
+  const r = await hf<unknown>('/v1/custom-references?page=1&page_size=100', { method: 'GET' }, f);
+  const o = (r ?? {}) as Record<string, unknown>;
+  const lista = Array.isArray(r) ? r : [o.items, o.data, o.references, o.results, o.custom_references].find(Array.isArray) ?? [];
+  return (lista as Array<Record<string, unknown>>)
+    .filter((x) => x && typeof x.id === 'string')
+    .map((x) => ({ ...(x as unknown as Referencia), name: typeof x.name === 'string' ? x.name : 'Avatar' }));
+}
+
 export function leerReferencia(id: string, f?: Fetch): Promise<Referencia> {
   if (!/^[\w-]{8,80}$/.test(id)) throw new ErrorHiggsfield('id de personaje inválido');
   return hf<Referencia>(`/v1/custom-references/${id}`, { method: 'GET' }, f);

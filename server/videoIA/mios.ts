@@ -170,3 +170,19 @@ export async function sincronizar(
   }
   return salida;
 }
+
+/** Los ids de personaje (ref) que ya tiene guardados el equipo o esta cuenta. */
+export async function refsConocidas(user: Pick<User, 'id' | 'email' | 'email_confirmed_at'>): Promise<Set<string>> {
+  const admin = getSupabaseAdmin();
+  const refs = new Set<string>();
+  if (!admin) return refs;
+  const ids = await duenosPermitidos(user);
+  for (const id of Array.from(ids)) {
+    const a = await leer(admin, id);
+    for (const g of a.avatares) {
+      const f = leerFicha<{ ref?: string }>(g.ficha);
+      if (f?.ref) refs.add(f.ref);
+    }
+  }
+  return refs;
+}

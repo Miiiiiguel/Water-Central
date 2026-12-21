@@ -3,7 +3,7 @@ import { Link } from 'wouter';
 import { Camera, Check, Copy, Download, ExternalLink, ImagePlus, Loader2, MapPin, Mic, RefreshCw, Sparkles, Square, Upload, UserRound, Users, Video, Wand2, X } from 'lucide-react';
 import { openExternal } from '@/lib/native';
 import {
-  analizarEstilo, cotizar, crearAvatar, crearVoz, guardarVoces, misVoces, descargarVideo, estadoAvatar, generar, guardarAvatares, guardarVideos, misAvatares, misVideos, opciones, sincronizarMios, subirFoto, trabajo,
+  analizarEstilo, avataresPerdidos, cotizar, crearAvatar, recuperarAvatar, crearVoz, guardarVoces, misVoces, descargarVideo, estadoAvatar, generar, guardarAvatares, guardarVideos, misAvatares, misVideos, opciones, sincronizarMios, subirFoto, trabajo,
   type AvatarPropio, type VozPropia, type EstiloAnalizado, type FondoVideo, type GuionParaVideo, type Opciones, type PedidoVideo, type VideoIA,
 } from '@/lib/videoIA';
 
@@ -226,6 +226,7 @@ export default function CrearVideoIA({
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
   const [video, setVideo] = useState<VideoIA | null>(null);
+  const [perdidos, setPerdidos] = useState<Array<{ ref: string; nombre: string; estado: string; miniatura: string | null; creado: string | null }> | null>(null);
 
   useEffect(() => {
     void opciones(token).then((r) => (r.ok ? setOps(r.data) : setError(r)));
@@ -500,6 +501,64 @@ export default function CrearVideoIA({
                     </div>
                   );
                 })}
+              </div>
+            )}
+            {ops.equipo && (
+              <div className="rounded-2xl border border-dashed border-gray-200 bg-white p-3">
+                {perdidos === null ? (
+                  <button
+                    type="button"
+                    disabled={Boolean(ocupado)}
+                    onClick={async () => {
+                      setError(null);
+                      setOcupado(es ? 'Buscando avatares guardados…' : 'Looking for saved avatars…');
+                      const r = await avataresPerdidos(token);
+                      setOcupado(null);
+                      if (!r.ok) return setError(r);
+                      setPerdidos(r.data.avatares);
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 text-xs font-bold text-accent"
+                  >
+                    <RefreshCw size={13} /> {es ? 'Recuperar un avatar que ya entrenamos' : 'Recover an avatar we already trained'}
+                  </button>
+                ) : perdidos.length === 0 ? (
+                  <p className="text-center text-xs text-muted-foreground">{es ? 'No hay más avatares guardados para recuperar: ya están todos en la lista.' : 'Nothing else to recover.'}</p>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-primary">{es ? 'Avatares entrenados que no están en la lista:' : 'Trained avatars not in the list:'}</p>
+                    {perdidos.map((p) => (
+                      <div key={p.ref} className="flex items-center gap-2">
+                        {p.miniatura ? <img src={p.miniatura} alt="" className="h-9 w-9 rounded-full object-cover" /> : <span className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary"><UserRound size={15} /></span>}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold text-primary">{p.nombre}</span>
+                          <span className="block text-[11px] text-muted-foreground">
+                            {p.estado === 'completed' ? (es ? 'Listo' : 'Ready') : p.estado === 'failed' ? (es ? 'Falló' : 'Failed') : es ? 'Entrenando' : 'Training'}
+                            {p.creado ? ` · ${new Date(p.creado).toLocaleDateString(es ? 'es-CO' : 'en-US', { day: 'numeric', month: 'short' })}` : ''}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={Boolean(ocupado) || p.estado === 'failed'}
+                          onClick={async () => {
+                            setError(null);
+                            setOcupado(es ? 'Recuperando el avatar…' : 'Recovering the avatar…');
+                            const r = await recuperarAvatar(token, p.ref);
+                            if (!r.ok) {
+                              setOcupado(null);
+                              return setError(r);
+                            }
+                            await traerMios();
+                            setOcupado(null);
+                            setPerdidos((l) => (l ?? []).filter((x) => x.ref !== p.ref));
+                          }}
+                          className="tap-scale-sm shrink-0 cursor-pointer rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                        >
+                          {es ? 'Agregar' : 'Add'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             <div className="rounded-2xl border border-gray-100 bg-white p-3.5">

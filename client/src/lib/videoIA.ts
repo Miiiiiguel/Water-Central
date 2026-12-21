@@ -27,6 +27,8 @@ export interface Opciones {
   analisisEstilo?: boolean;
   voz?: boolean;
   tokensVoz?: number;
+  /** Cuenta del equipo: puede recuperar avatares perdidos. */
+  equipo?: boolean;
 }
 
 /** Una voz clonada de la persona, guardada en este navegador. */
@@ -147,6 +149,12 @@ export const sincronizarMios = (token: string | null, avatares: AvatarPropio[], 
     token,
     json({ avatares: avatares.filter((a) => !a.compartido), voces: voces.filter((v) => !v.compartido), quitar }),
   );
+
+/** Equipo: los avatares entrenados que no están en ninguna lista (perdidos de un celular). */
+export const avataresPerdidos = (token: string | null) =>
+  pedir<{ avatares: Array<{ ref: string; nombre: string; estado: string; miniatura: string | null; creado: string | null }> }>('/api/video-ia/recuperar', token);
+
+export const recuperarAvatar = (token: string | null, ref: string) => pedir<{ ok: boolean }>('/api/video-ia/recuperar', token, json({ ref }));
 
 export const estadoAvatar = (token: string | null, ficha: string) =>
   pedir<{ estado: string; miniatura: string | null; motivo: string | null }>(`/api/video-ia/avatar?ficha=${encodeURIComponent(ficha)}`, token);
