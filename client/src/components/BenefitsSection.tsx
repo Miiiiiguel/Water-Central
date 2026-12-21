@@ -74,9 +74,9 @@ const PAISES = [
   ['jp', 'Japón', 'Japan'],
 ] as const;
 
-function Banderas({ es }: { es: boolean }) {
+export function Banderas({ es, grande = false }: { es: boolean; grande?: boolean }) {
   return (
-    <div className="grid grid-cols-5 gap-2">
+    <div className={`grid grid-cols-5 ${grande ? 'gap-x-3 gap-y-5' : 'gap-2'}`}>
       {PAISES.map(([iso, nEs, nEn]) => (
         <div key={iso} className="flex flex-col items-center gap-1" title={es ? nEs : nEn}>
           <img
@@ -86,9 +86,9 @@ function Banderas({ es }: { es: boolean }) {
             width={40}
             height={28}
             loading="lazy"
-            className="h-7 w-10 rounded-md object-cover shadow-sm ring-1 ring-black/5"
+            className={`${grande ? 'h-9 w-12 sm:h-11 sm:w-16' : 'h-7 w-10'} rounded-md object-cover shadow-sm ring-1 ring-black/5`}
           />
-          <span className="text-[9px] font-semibold text-muted-foreground">{es ? nEs : nEn}</span>
+          <span className={`${grande ? 'text-[11px] sm:text-xs' : 'text-[9px]'} font-semibold text-muted-foreground`}>{es ? nEs : nEn}</span>
         </div>
       ))}
     </div>

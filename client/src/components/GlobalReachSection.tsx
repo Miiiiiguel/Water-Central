@@ -1,27 +1,10 @@
-import { Suspense, lazy, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Plane, Ship, Truck } from 'lucide-react';
+import { Plane, Rocket, Ship, Truck } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import GlobeFallback from './GlobeFallback';
-
-// three.js + WebGL only ships to devices that can afford it. Phones and
-// low-core machines get the CSS globe: same look, no jank, ~600 KB less JS.
-const Globe3D = lazy(() => import('./Globe3D'));
-
-function useLightweightGlobe(): boolean {
-  return useMemo(() => {
-    if (typeof window === 'undefined') return true;
-    const small = window.matchMedia('(max-width: 640px)').matches;
-    const cores = navigator.hardwareConcurrency ?? 4;
-    const memory = (navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 4;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return small || cores <= 2 || memory <= 2 || reduced;
-  }, []);
-}
+import { Banderas } from './BenefitsSection';
 
 export default function GlobalReachSection() {
   const { language } = useLanguage();
-  const lightweight = useLightweightGlobe();
 
   const modes = [
     { icon: Plane, label: language === 'es' ? 'Aéreo' : 'Air' },
@@ -71,15 +54,24 @@ export default function GlobalReachSection() {
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.8 }}
-          className="order-1 lg:order-2 h-72 sm:h-96 lg:h-[26rem]"
+          className="order-1 lg:order-2"
         >
-          {lightweight ? (
-            <GlobeFallback />
-          ) : (
-            <Suspense fallback={<GlobeFallback />}>
-              <Globe3D className="w-full h-full" />
-            </Suspense>
-          )}
+          <div className="mx-auto w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
+            <div className="mb-6 flex items-start gap-4">
+              <span className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-accent text-white">
+                <Rocket size={22} />
+              </span>
+              <div>
+                <h3 className="text-lg font-black text-primary sm:text-xl">{language === 'es' ? 'Crece fuera de tu país' : 'Grow outside your country'}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {language === 'es'
+                    ? 'Deja de pelear por el mismo mercado local. El mismo producto vale más afuera: USA, Europa, México, Medio Oriente.'
+                    : 'Stop fighting for the same local market. The same product is worth more abroad: US, Europe, Mexico, Middle East.'}
+                </p>
+              </div>
+            </div>
+            <Banderas es={language === 'es'} grande />
+          </div>
         </motion.div>
       </div>
     </section>
