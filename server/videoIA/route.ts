@@ -11,6 +11,7 @@ import { cobrarTokens, devolverTodo } from './cobro';
 import { analizarEstilo, hayAnalisis } from './estilo';
 import { cobrarConsulta, devolverConsulta } from '../research';
 import { firmar, leerFicha } from './fichas';
+import { agregar, duenosPermitidos, sincronizar as sincronizarMios } from './mios';
 import { ErrorHiggsfield, TIPOS_IMAGEN, crearReferencia, enviar, estado, estadoReferencia, estimar, enPausa, hfConfigurado, leerReferencia, subirAudio, subirImagen, type Referencia } from './higgsfield';
 import { ErrorVoz, TIPOS_AUDIO, clonarVoz, hablar, hayVoz, textoDelGuion } from './voz';
 import { estadoLabios, hayLabios, sincronizar, usdLabios } from './labios';
@@ -238,6 +239,7 @@ videoIARouter.post(
     try {
       const id = await clonarVoz(nombre, req.body, tipo);
       const ficha = firmar({ t: 'voz', u: auth.user.id, id, nombre, billed: cobro.billed } satisfies FichaVoz);
+      await agregar(auth.user.id, 'voces', { ficha, nombre, creado: new Date().toISOString() }).catch((e) => console.error('[video ia] guardar voz:', (e as Error).message));
       res.json({ ficha, nombre, tokens: n, quota: await getQuota(auth.user.id, maestra) });
     } catch (err) {
       await devolverTodo(auth.user.id, cobro.billed);
@@ -274,7 +276,9 @@ videoIARouter.post('/video-ia/avatar', lim, requireUser(), express.json({ limit:
   try {
     const r = await crearReferencia(p.data.nombre, p.data.fotos);
     const ficha = firmar({ t: 'avatar', u: auth.user.id, ref: r.id, nombre: p.data.nombre, billed: cobro.billed } satisfies FichaAvatar);
-    res.json({ ficha, nombre: p.data.nombre, estado: estadoReferencia(r as Referencia & Record<string, unknown>), tokens: n, quota: await getQuota(auth.user.id, maestra) });
+    const est = estadoReferencia(r as Referencia & Record<string, unknown>);
+    await agregar(auth.user.id, 'avatares', { ficha, nombre: p.data.nombre, creado: new Date().toISOString(), estado: est }).catch((e) => console.error('[video ia] guardar avatar:', (e as Error).message));
+    res.json({ ficha, nombre: p.data.nombre, estado: est, tokens: n, quota: await getQuota(auth.user.id, maestra) });
   } catch (err) {
     await devolverTodo(auth.user.id, cobro.billed);
     fallo(res, err, maestra, 'No se pudo crear tu avatar.');
@@ -295,7 +299,7 @@ function avisarEstadoAvatar(ref: string, r: Referencia) {
 videoIARouter.get('/video-ia/avatar', lim, requireUser(), async (req, res) => {
   const auth = res.locals.auth!;
   const f = leerFicha<FichaAvatar>(String(req.query.ficha ?? ''));
-  if (!f || f.t !== 'avatar' || f.u !== auth.user.id) {
+  if (!f || f.t !== 'avatar' || !(await duenosPermitidos(auth.user)).has(f.u)) {
     logSecurityEvent('forbidden', req, { need: 'ficha_avatar' });
     return res.status(403).json({ error: 'ficha_invalida' });
   }
@@ -304,7 +308,7 @@ videoIARouter.get('/video-ia/avatar', lim, requireUser(), async (req, res) => {
     const r = await leerReferencia(f.ref);
     const est = estadoReferencia(r as Referencia & Record<string, unknown>);
     avisarEstadoAvatar(f.ref, r);
-    if (est === 'failed') await devolverUnaVez(`avatar:${f.ref}`, auth.user.id, f.billed);
+    if (est === 'failed' && f.u === auth.user.id) await devolverUnaVez(`avatar:${f.ref}`, auth.user.id, f.billed);
     res.json({
       estado: est,
       miniatura: r.thumbnail_url ?? null,
@@ -312,6 +316,28 @@ videoIARouter.get('/video-ia/avatar', lim, requireUser(), async (req, res) => {
     });
   } catch (err) {
     fallo(res, err, esCuentaMaestra(auth.user), 'No se pudo revisar tu avatar.');
+  }
+});
+
+// Los avatares y voces de la cuenta, en cualquier dispositivo: el navegador
+// manda lo que tiene guardado (y lo que quiere quitar) y recibe la lista
+// completa de la cuenta.
+const guardadoSchema = z.object({
+  ficha: z.string().max(4000),
+  nombre: z.string().max(80),
+  creado: z.string().max(40).optional(),
+  estado: z.string().max(20).optional(),
+  miniatura: z.string().max(2083).nullable().optional(),
+});
+videoIARouter.post('/video-ia/mios', lim, requireUser(), express.json({ limit: JSON_BODY_LIMIT }), async (req, res) => {
+  const auth = res.locals.auth!;
+  const p = z.object({ avatares: z.array(guardadoSchema).max(60).default([]), voces: z.array(guardadoSchema).max(60).default([]), quitar: z.array(z.string().max(4000)).max(20).default([]) }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'datos_invalidos' });
+  try {
+    res.json(await sincronizarMios(auth.user, { avatares: p.data.avatares, voces: p.data.voces }, p.data.quitar));
+  } catch (err) {
+    console.error('[video ia] mis avatares:', (err as Error).message);
+    res.status(503).json({ error: 'sin_sincronizar', message: 'No se pudo traer tus avatares guardados.' });
   }
 });
 
@@ -370,7 +396,7 @@ function resolverFondo(p: Pedido, userId: string): FondoResuelto | { error: stri
   return { texto: null, lugar: null, estilo: false };
 }
 
-function armar(p: Pedido, userId: string, voz: { url: string; segundos: number } | null = null): Armado | { error: string } {
+function armar(p: Pedido, userId: string, duenos: Set<string>, voz: { url: string; segundos: number } | null = null): Armado | { error: string } {
   const duracion = voz ? duracionConVoz(voz.segundos) : duracionDe(p.duracion, p.guion);
   const audios = voz ? [voz.url] : [];
   const imagenesProducto = p.fotoProducto ? [p.fotoProducto] : [];
@@ -389,7 +415,7 @@ function armar(p: Pedido, userId: string, voz: { url: string; segundos: number }
     retrato = { prompt: promptRetrato(a.prompt, fondo), ref: null };
   } else {
     const f = leerFicha<FichaAvatar>(p.avatar.ficha);
-    if (!f || f.t !== 'avatar' || f.u !== userId) return { error: 'Ese avatar no es tuyo.' };
+    if (!f || f.t !== 'avatar' || !duenos.has(f.u)) return { error: 'Ese avatar no es tuyo.' };
     retrato = { prompt: promptRetrato(p.guion.formato, fondo), ref: f.ref };
   }
   const prompt = promptVideo({ guion: p.guion, presentador: '', conRetrato: true, conProducto: imagenesProducto.length > 0, producto: p.producto, idioma: p.idioma, acento: p.acento, fondo, conVoz: Boolean(voz) });
@@ -406,10 +432,10 @@ function armar(p: Pedido, userId: string, voz: { url: string; segundos: number }
 const audios = new Map<string, { url: string; segundos: number; hasta: number }>();
 
 /** Arma el pedido; con voz propia, primero lee el guion con esa voz y sube el audio. */
-async function preparar(p: Pedido, userId: string): Promise<Armado | { error: string }> {
-  if (!p.voz) return armar(p, userId);
+async function preparar(p: Pedido, userId: string, duenos: Set<string>): Promise<Armado | { error: string }> {
+  if (!p.voz) return armar(p, userId, duenos);
   const v = leerFicha<FichaVoz>(p.voz);
-  if (!v || v.t !== 'voz' || v.u !== userId) return { error: 'Esa voz no es tuya.' };
+  if (!v || v.t !== 'voz' || !duenos.has(v.u)) return { error: 'Esa voz no es tuya.' };
   if (!hayVoz()) return { error: 'La voz propia no está disponible en este momento.' };
   const texto = textoDelGuion(p.guion);
   if (texto.length < 5) return { error: 'El guion no tiene frases para decir.' };
@@ -422,7 +448,7 @@ async function preparar(p: Pedido, userId: string): Promise<Armado | { error: st
     if (audios.size > 200) audios.delete(audios.keys().next().value as string);
     audios.set(clave, a);
   }
-  return armar(p, userId, a);
+  return armar(p, userId, duenos, a);
 }
 
 async function cotizar(a: Armado): Promise<number> {
@@ -439,7 +465,7 @@ videoIARouter.post('/video-ia/cotizar', lim, requireUser(), express.json({ limit
   if (!p.success) return res.status(400).json({ error: 'datos_invalidos' });
   if (!hfConfigurado()) return sinConfigurar(res);
   try {
-    const a = await preparar(p.data, auth.user.id);
+    const a = await preparar(p.data, auth.user.id, await duenosPermitidos(auth.user));
     if ('error' in a) return res.status(400).json({ error: 'datos_invalidos', message: a.error });
     const usd = await cotizar(a);
     const maestra = esCuentaMaestra(auth.user);
@@ -458,7 +484,7 @@ videoIARouter.post('/video-ia/generar', lim, requireUser(), express.json({ limit
   let a: Armado;
   let n: number;
   try {
-    const armado = await preparar(p.data, auth.user.id);
+    const armado = await preparar(p.data, auth.user.id, await duenosPermitidos(auth.user));
     if ('error' in armado) return res.status(400).json({ error: 'datos_invalidos', message: armado.error });
     a = armado;
     n = aTokens(await cotizar(a));

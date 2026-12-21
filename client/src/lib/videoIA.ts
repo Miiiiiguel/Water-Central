@@ -34,6 +34,8 @@ export interface VozPropia {
   ficha: string;
   nombre: string;
   creado: string;
+  /** La creó otra cuenta del equipo. */
+  compartido?: boolean;
 }
 
 /** El fondo del video. */
@@ -55,6 +57,8 @@ export interface AvatarPropio {
   estado: string;
   miniatura: string | null;
   creado: string;
+  /** Lo creó otra cuenta del equipo. */
+  compartido?: boolean;
 }
 
 export interface VideoIA {
@@ -135,6 +139,14 @@ export async function crearVoz(token: string | null, nombre: string, audio: Blob
 
 export const crearAvatar = (token: string | null, nombre: string, fotos: string[]) =>
   pedir<{ ficha: string; nombre: string; estado: string; tokens: number }>('/api/video-ia/avatar', token, json({ nombre, fotos }));
+
+/** Une los avatares y voces de este dispositivo con los guardados en la cuenta. */
+export const sincronizarMios = (token: string | null, avatares: AvatarPropio[], voces: VozPropia[], quitar: string[] = []) =>
+  pedir<{ avatares: Array<Partial<AvatarPropio> & { ficha: string; nombre: string }>; voces: VozPropia[] }>(
+    '/api/video-ia/mios',
+    token,
+    json({ avatares: avatares.filter((a) => !a.compartido), voces: voces.filter((v) => !v.compartido), quitar }),
+  );
 
 export const estadoAvatar = (token: string | null, ficha: string) =>
   pedir<{ estado: string; miniatura: string | null; motivo: string | null }>(`/api/video-ia/avatar?ficha=${encodeURIComponent(ficha)}`, token);

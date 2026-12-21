@@ -3,7 +3,7 @@ import { Link } from 'wouter';
 import { Camera, Check, Copy, Download, ExternalLink, ImagePlus, Loader2, MapPin, Mic, RefreshCw, Sparkles, Square, Upload, UserRound, Users, Video, Wand2, X } from 'lucide-react';
 import { openExternal } from '@/lib/native';
 import {
-  analizarEstilo, cotizar, crearAvatar, crearVoz, guardarVoces, misVoces, descargarVideo, estadoAvatar, generar, guardarAvatares, guardarVideos, misAvatares, misVideos, opciones, subirFoto, trabajo,
+  analizarEstilo, cotizar, crearAvatar, crearVoz, guardarVoces, misVoces, descargarVideo, estadoAvatar, generar, guardarAvatares, guardarVideos, misAvatares, misVideos, opciones, sincronizarMios, subirFoto, trabajo,
   type AvatarPropio, type VozPropia, type EstiloAnalizado, type FondoVideo, type GuionParaVideo, type Opciones, type PedidoVideo, type VideoIA,
 } from '@/lib/videoIA';
 
@@ -240,6 +240,27 @@ export default function CrearVideoIA({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Los avatares y voces guardados en la cuenta (creados en otro celular o
+  // por otra cuenta del equipo) se traen al abrir.
+  const traerMios = async (quitar: string[] = []) => {
+    if (!token) return;
+    const r = await sincronizarMios(token, misAvatares(), misVoces(), quitar);
+    if (!r.ok) return;
+    const locales = misAvatares();
+    const avs: AvatarPropio[] = r.data.avatares.map((a) => {
+      const l = locales.find((x) => x.ficha === a.ficha);
+      return { ficha: a.ficha, nombre: a.nombre, creado: a.creado ?? l?.creado ?? new Date().toISOString(), estado: l?.estado === 'completed' ? 'completed' : a.estado ?? l?.estado ?? 'queued', miniatura: l?.miniatura ?? a.miniatura ?? null, ...(a.compartido ? { compartido: true } : {}) };
+    });
+    setPropios(avs);
+    guardarAvatares(avs);
+    setVoces(r.data.voces);
+    guardarVoces(r.data.voces);
+  };
+  useEffect(() => {
+    void traerMios();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
   // Los avatares propios que todavía se están entrenando se revisan solos.
   useEffect(() => {
     const pendientes = propios.filter((a) => a.estado !== 'completed' && a.estado !== 'failed');
@@ -443,6 +464,7 @@ export default function CrearVideoIA({
                     setPropios(lista);
                     guardarAvatares(lista);
                     if (elegido(v)) setAvatar(null);
+                    void traerMios([a.ficha]);
                   };
                   return (
                     <div key={a.ficha} className="relative">
@@ -455,6 +477,7 @@ export default function CrearVideoIA({
                       {a.miniatura ? <img src={a.miniatura} alt="" className="h-11 w-11 rounded-full object-cover" /> : <span className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary"><UserRound size={18} /></span>}
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-black text-primary">{a.nombre}</span>
+                        {a.compartido && <span className="block text-[10px] font-bold uppercase tracking-wide text-accent">{es ? 'Del equipo' : 'Team'}</span>}
                         <span className="block text-[11px] text-muted-foreground">
                           {listo
                             ? es ? 'Listo' : 'Ready'
