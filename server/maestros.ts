@@ -15,7 +15,8 @@ export interface QuienPide {
 }
 
 export function correosMaestros(env: NodeJS.ProcessEnv = process.env): string[] {
-  return (env.CUENTAS_MAESTRAS || '')
+  // CUENTAS_MAESTRAS_EXTRA permite sumar cuentas sin reescribir la lista principal.
+  return `${env.CUENTAS_MAESTRAS || ''},${env.CUENTAS_MAESTRAS_EXTRA || ''}`
     .split(',')
     .map((c) => c.trim().toLowerCase())
     .filter((c) => c.includes('@'));

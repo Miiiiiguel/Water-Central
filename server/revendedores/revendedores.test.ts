@@ -35,6 +35,12 @@ describe('serial', () => {
 describe('cuentas maestras', () => {
   const env = { CUENTAS_MAESTRAS: 'Duena@Easycomex.com, socio@easycomex.com' } as NodeJS.ProcessEnv;
 
+  it('also counts the accounts in CUENTAS_MAESTRAS_EXTRA', () => {
+    const e = { ...env, CUENTAS_MAESTRAS_EXTRA: 'Gerencia@easycomex.com' } as NodeJS.ProcessEnv;
+    expect(esCuentaMaestra({ email: 'gerencia@easycomex.com', email_confirmed_at: '2026-01-01' }, e)).toBe(true);
+    expect(esCuentaMaestra({ email: 'gerencia@easycomex.com', email_confirmed_at: '2026-01-01' }, env)).toBe(false);
+  });
+
   it('are the confirmed accounts listed in CUENTAS_MAESTRAS, case-insensitive', () => {
     expect(esCuentaMaestra({ email: 'duena@easycomex.com', email_confirmed_at: '2026-01-01' }, env)).toBe(true);
     expect(esCuentaMaestra({ email: 'SOCIO@easycomex.com', email_confirmed_at: '2026-01-01' }, env)).toBe(true);
