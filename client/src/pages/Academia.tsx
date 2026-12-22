@@ -411,8 +411,8 @@ export default function Academia() {
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">
             {es
-              ? 'Un curso gratis de TikTok Shop pensado para marcas latinas y un módulo práctico para decidir qué vender con datos reales. Al aprobarlo, recibes el certificado de Easycomex.'
-              : 'A free TikTok Shop course built for Latin American brands, plus a hands-on module to decide what to sell with real data. Pass it and get the Easycomex certificate.'}
+              ? 'El programa completo de TikTok para marcas, gratis y en español: los mismos temas de la academia oficial de TikTok, con ejemplos para marcas latinas. Más un módulo práctico para decidir qué vender con datos reales. Cada módulo trae su certificado de Easycomex.'
+              : 'The complete TikTok for brands program, free: the same topics as TikTok’s official academy, with examples for Latin American brands. Plus a hands-on module to decide what to sell with real data. Each module comes with an Easycomex certificate.'}
           </p>
           {user && total > 0 && (
             <div className="mx-auto mt-6 max-w-sm">
@@ -468,7 +468,7 @@ export default function Academia() {
                   )}
                   {m.gratis && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-gray-50 px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
-                      <PlayCircle size={11} /> {es ? 'TikTok Shop' : 'TikTok Shop'}
+                      <PlayCircle size={11} /> {es ? '18 lecciones · temario oficial de TikTok' : '18 lessons · official TikTok syllabus'}
                     </span>
                   )}
                 </div>
