@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { Landmark, LineChart, ArrowRight, Sparkles, Search } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSpotlight } from '@/lib/useSpotlight';
-import { requestResearch, type ResearchRequest, type ResearchSource } from '@/lib/research';
+import { ADUANAS_VISIBLE, fuenteVisible, requestResearch, type ResearchRequest, type ResearchSource } from '@/lib/research';
 
 // "Inteligencia de mercado": the section that sells what Marco Polo can
 // actually look up, and lets a visitor try it with one click.
@@ -120,14 +120,14 @@ export default function MarketIntelSection() {
           </h2>
           <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
             {es
-              ? 'Contamos con las mejores fuentes de aduanas oficiales e inteligencia de mercado de los principales países del mundo. Sin adivinar y sin pagar cinco suscripciones distintas.'
-              : 'We work with the best official customs sources and market intelligence across the world’s main countries. No guessing, and no paying for five separate subscriptions.'}
+              ? `Contamos con las mejores fuentes de ${ADUANAS_VISIBLE ? 'aduanas oficiales e ' : ''}inteligencia de mercado de los principales países del mundo. Sin adivinar y sin pagar cinco suscripciones distintas.`
+              : `We work with the best ${ADUANAS_VISIBLE ? 'official customs sources and ' : ''}market intelligence across the world’s main countries. No guessing, and no paying for five separate subscriptions.`}
           </p>
         </motion.div>
 
         {/* What the two kinds of source actually give you */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl mx-auto mb-12">
-          {sources.map((source, i) => {
+        <div className={`grid grid-cols-1 gap-5 mx-auto mb-12 ${sources.filter((x) => fuenteVisible(x.id)).length > 1 ? 'md:grid-cols-2 max-w-4xl' : 'max-w-xl'}`}>
+          {sources.filter((x) => fuenteVisible(x.id)).map((source, i) => {
             const Icon = source.icon;
             return (
               <motion.button
@@ -176,7 +176,7 @@ export default function MarketIntelSection() {
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {examples.map((example) => (
+            {examples.filter((x) => fuenteVisible(x.source)).map((example) => (
               <button
                 key={example.question.es}
                 onClick={() => ask(example)}

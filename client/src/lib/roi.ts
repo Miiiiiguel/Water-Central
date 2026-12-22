@@ -96,6 +96,8 @@ export interface Proyeccion {
   envioAplica: boolean;
   /** Unidades al mes desde las que cada unidad deja al menos 1 %; null si no se llega. */
   equilibrio?: Record<Scenario, number | null>;
+  /** El primer mes de la escala que cierra con al menos 1 % (índice desde 0). */
+  equilibrioMes?: Record<Scenario, number | null>;
   /** Con descuentos en fechas especiales: lo que cambia el año 1 frente a no hacerlos. */
   efectoPromos?: Record<Scenario, { unidades: number; ventas: number; utilidad: number }>;
   desbloqueado: { detalle: boolean; pronostico: boolean };

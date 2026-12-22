@@ -22,7 +22,7 @@ import {
 import MarcoPoloAvatar from './MarcoPoloAvatar';
 import { useAuth } from '@/contexts/AuthContext';
 import ResultadoInvestigacion, { SelectorFuente } from '@/components/research/ResultadoInvestigacion';
-import { fetchQuota, runResearch, cuotaTexto, consumePendingResearch, SOURCE_LABEL, SOURCE_BLURB, RESEARCH_EVENT, type ResearchKind, type ResearchOk, type ResearchQuota, type ResearchRequest, type ResearchSource } from '@/lib/research';
+import { ADUANAS_VISIBLE, fetchQuota, runResearch, cuotaTexto, consumePendingResearch, SOURCE_LABEL, SOURCE_BLURB, RESEARCH_EVENT, type ResearchKind, type ResearchOk, type ResearchQuota, type ResearchRequest, type ResearchSource } from '@/lib/research';
 import { analizarFoto, estadoDelLector, pedirPartidas, prepararFoto, reinterpretar, type Analisis, type Respuestas } from '@/lib/etiqueta';
 import { leerChip, textoDePartidas, turnoDe, type Turno } from '@/lib/etiquetaChat';
 import { fabricantesSugeridos, type Fabricante } from '@/lib/fabricantes';
@@ -49,7 +49,7 @@ function menuQuickReplies(language: string) {
     { label: language === 'es' ? '¿Cuánto cuesta?' : 'How much is it?', value: language === 'es' ? 'cuanto cuesta' : 'how much does it cost' },
     { label: language === 'es' ? 'Tendencias en TikTok Shop' : 'TikTok Shop trends', value: '__research:tiktok__' },
     { label: language === 'es' ? 'Lo más vendido en Amazon' : 'Top sellers on Amazon', value: '__research:amazon__' },
-    { label: language === 'es' ? 'Datos de comercio exterior' : 'Foreign trade data', value: '__research:aduanas__' },
+    ...(ADUANAS_VISIBLE ? [{ label: language === 'es' ? 'Datos de comercio exterior' : 'Foreign trade data', value: '__research:aduanas__' }] : []),
     { label: language === 'es' ? 'Analizar producto' : 'Analyze a product', value: '__analizar__' },
     { label: language === 'es' ? 'Calcular un flete' : 'Freight quote', value: language === 'es' ? 'flete' : 'freight' },
     { label: language === 'es' ? 'Hablar con una persona' : 'Talk to a person', value: '__human__' },
@@ -317,7 +317,7 @@ export default function ChatbotWidget() {
         quickReplies: [
           { label: language === 'es' ? 'Buscar en TikTok Shop' : 'Search TikTok Shop', value: '__research:tiktok__' },
           { label: language === 'es' ? 'Buscar en Amazon' : 'Search Amazon', value: '__research:amazon__' },
-          { label: language === 'es' ? 'Buscar en aduanas' : 'Search customs data', value: '__research:aduanas__' },
+          ...(ADUANAS_VISIBLE ? [{ label: language === 'es' ? 'Buscar en aduanas' : 'Search customs data', value: '__research:aduanas__' }] : []),
           { label: language === 'es' ? 'Hablar con una persona' : 'Talk to a person', value: '__human__' },
         ],
       });
@@ -736,7 +736,9 @@ export default function ChatbotWidget() {
     // `detectResearch` sólo dispara cuando la pregunta pide un dato: las
     // consultas se cobran, y buscar porque alguien dijo "amazon" sería
     // cobrar por nada y contestar otra cosa.
-    const intent = detectResearch(trimmed);
+    const detectada = detectResearch(trimmed);
+    // Aduanas oculta mientras tanto: esa pregunta la responde Marco Polo sin buscar.
+    const intent = detectada && (ADUANAS_VISIBLE || detectada.source !== 'aduanas') ? detectada : null;
     if (intent) {
       doResearch(intent.source, intent.term, { kind: intent.kind, country: intent.country });
       return;

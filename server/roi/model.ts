@@ -245,27 +245,43 @@ export function costPerUnit(units: number, inp: RoiInputs, warehousing: number, 
 }
 
 /**
- * El punto de equilibrio: las unidades al mes desde las que cada unidad
- * deja al menos `retornoMin` (1 %) sobre lo que cuesta, con el precio
- * normal (sin fechas especiales). Los presupuestos fijos del mes (ADS,
- * contenido, manejo del canal, plan de la plataforma) se reparten entre
- * las unidades: por eso el costo baja con el volumen. Null si ni con
- * infinitas unidades se llega (el costo variable ya pasa el precio).
+ * El punto de equilibrio: las unidades al mes desde las que el MES
+ * completo cierra en positivo con al menos `retornoMin` (1 %) sobre lo
+ * que se gastó, con el precio normal (sin fechas especiales). Cuenta lo
+ * mismo que la fila "Utilidad o pérdida del mes" de un mes ya en marcha:
+ * el costo de las unidades (con los presupuestos fijos repartidos), la
+ * publicidad adicional (8 % de las ventas, desde el mes 4) y los
+ * imprevistos del mes (el más alto del año 1). Null si ni con infinitas
+ * unidades se llega.
  */
+export function resultadoMesRegular(u: number, inp: RoiInputs, warehousing: number, totalFreight: number) {
+  const ventas = inp.price * u;
+  const egresos = costPerUnit(u, inp, warehousing, totalFreight) * u + ventas * ADS_INCREMENT_Y1 + Math.max(...IMPREV_Y1);
+  return { ventas, egresos, utilidad: ventas - egresos };
+}
+
 export function unidadesEquilibrio(inp: RoiInputs, warehousing: number, totalFreight: number, retornoMin = 0.01): number | null {
   const fijo = inp.platformMonthly + inp.channelBudget + inp.adsBudget + inp.contentBudget;
   const variable = costPerUnit(1, inp, warehousing, totalFreight) - fijo;
-  const margen = inp.price / (1 + retornoMin) - variable;
+  const k = 1 + retornoMin;
+  // Lo que deja cada unidad extra, ya con el 1 % exigido sobre lo gastado.
+  const margen = inp.price - k * (variable + inp.price * ADS_INCREMENT_Y1);
   if (margen <= 0) return null;
-  const retorno = (n: number) => {
-    const c = costPerUnit(n, inp, warehousing, totalFreight);
-    return c > 0 ? (inp.price - c) / c : Infinity;
+  const cumple = (n: number) => {
+    const r = resultadoMesRegular(n, inp, warehousing, totalFreight);
+    return r.egresos > 0 ? r.utilidad / r.egresos >= retornoMin : true;
   };
-  let u = Math.max(1, Math.ceil(fijo / margen));
+  let u = Math.max(1, Math.ceil((k * (fijo + Math.max(...IMPREV_Y1))) / margen));
   // Ajuste por redondeo: el menor entero que cumple.
-  while (u > 1 && retorno(u - 1) >= retornoMin) u--;
-  while (retorno(u) < retornoMin) u++;
-  return u;
+  for (let i = 0; i < 10_000 && u > 1 && cumple(u - 1); i++) u--;
+  for (let i = 0; i < 10_000 && !cumple(u); i++) u++;
+  return cumple(u) ? u : null;
+}
+
+/** El primer mes del año 1 que cierra con al menos `retornoMin` sobre lo gastado (índice desde 0), o null. */
+export function mesEquilibrio(y: Pick<YearOne, 'profitMonth' | 'egresosArr'>, retornoMin = 0.01): number | null {
+  const i = y.profitMonth.findIndex((ut, k) => y.egresosArr[k] > 0 && ut / y.egresosArr[k] >= retornoMin);
+  return i < 0 ? null : i;
 }
 
 // ---------------------------------------------------------------------

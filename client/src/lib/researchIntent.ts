@@ -1,4 +1,4 @@
-import type { ResearchKind, ResearchSource } from '@/lib/research';
+import type { ResearchKind, ResearchSource } from './research';
 
 // ¿Esta pregunta se contesta con datos, o con palabras?
 //

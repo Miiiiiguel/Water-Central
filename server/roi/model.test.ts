@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   unidadesEquilibrio,
+  mesEquilibrio,
   costPerUnit as costoUnidad,
   CONS_UNITS_Y1,
   DEFAULT_INPUTS,
@@ -264,17 +265,33 @@ describe('special-date promotions', () => {
 describe('punto de equilibrio', () => {
   const inp: RoiInputs = { ...DEFAULT_INPUTS, price: 54.9, cost: 8, unitsMonth: 1000 };
   const flete = totalFreightFor(inp);
-  const ret = (n: number) => {
-    const c = costPerUnitEq(n);
-    return (inp.price - c) / c;
+  // Un mes ya en marcha, hecho a mano: costo de las unidades + 8 % de las
+  // ventas en publicidad adicional + el imprevisto más alto del año 1.
+  const retornoMes = (n: number) => {
+    const ventas = inp.price * n;
+    const egresos = costoUnidad(n, inp, 3.5, flete) * n + ventas * 0.08 + 600;
+    return (ventas - egresos) / egresos;
   };
-  const costPerUnitEq = (n: number) => costoUnidad(n, inp, 3.5, flete);
 
-  it('es la menor cantidad al mes con retorno de al menos 1 %', () => {
+  it('es la menor cantidad al mes con la que el mes cierra con al menos 1 %', () => {
     const u = unidadesEquilibrio(inp, 3.5, flete)!;
     expect(u).toBeGreaterThan(1);
-    expect(ret(u)).toBeGreaterThanOrEqual(0.01);
-    expect(ret(u - 1)).toBeLessThan(0.01);
+    expect(retornoMes(u)).toBeGreaterThanOrEqual(0.01);
+    expect(retornoMes(u - 1)).toBeLessThan(0.01);
+  });
+
+  it('coincide con la fila de utilidad del mes de la tabla', () => {
+    const u = unidadesEquilibrio(inp, 3.5, flete)!;
+    // Meses 4 a 12 iguales: la publicidad adicional sale de las ventas del mes anterior.
+    const y = computeYear1(Array(12).fill(u), { ...inp, promos: null }, 3.5, flete);
+    for (let i = 6; i < 12; i++) expect(y.profitMonth[i] / y.egresosArr[i]).toBeGreaterThanOrEqual(0.01);
+    const menos = computeYear1(Array(12).fill(u - 1), { ...inp, promos: null }, 3.5, flete);
+    expect(menos.profitMonth[11] / menos.egresosArr[11]).toBeLessThan(0.01);
+  });
+
+  it('el mes de equilibrio es el primero de la tabla que cierra con 1 %', () => {
+    expect(mesEquilibrio({ profitMonth: [-5, -1, 0.5, 20, 30], egresosArr: [100, 100, 100, 100, 100] })).toBe(3);
+    expect(mesEquilibrio({ profitMonth: [-5, -1], egresosArr: [100, 100] })).toBeNull();
   });
 
   it('sin margen posible no hay punto de equilibrio', () => {

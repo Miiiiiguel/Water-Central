@@ -1,3 +1,5 @@
+import { ADUANAS_VISIBLE } from './research';
+
 // Rule-based knowledge base for Marco Polo, the guide chatbot. Works
 // with zero external dependencies — this is what powers him when no AI
 // backend is configured (see server/chat.ts), and it's also what grounds
@@ -354,6 +356,10 @@ const CHIPS: Record<string, { es: QuickReply; en: QuickReply }> = {
     es: { label: 'Buscar en TikTok Shop', value: '__research:tiktok__' },
     en: { label: 'Search TikTok Shop', value: '__research:tiktok__' },
   },
+  buscar_amazon: {
+    es: { label: 'Buscar en Amazon', value: '__research:amazon__' },
+    en: { label: 'Search Amazon', value: '__research:amazon__' },
+  },
   buscar_aduanas: {
     es: { label: 'Buscar en aduanas', value: '__research:aduanas__' },
     en: { label: 'Search customs data', value: '__research:aduanas__' },
@@ -392,7 +398,7 @@ const AFTER: Record<string, string[]> = {
   'amazon-tiktok': ['buscar_tiktok', 'inteligencia'],
   'prep-center': ['analizar', 'logistica'],
   clasificar: ['analizar', 'logistica'],
-  inteligencia: ['buscar_tiktok', 'buscar_aduanas'],
+  inteligencia: ADUANAS_VISIBLE ? ['buscar_tiktok', 'buscar_aduanas'] : ['buscar_tiktok', 'buscar_amazon'],
   logistica: ['analizar', 'roi'],
   tiempo: ['empezar', 'consultoria'],
   consultoria: ['precio', 'inteligencia'],

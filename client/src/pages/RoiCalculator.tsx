@@ -193,14 +193,20 @@ function Paso({ n, title, help, children, listo = false }: { n: number; title: s
     // scroll-mt: al saltar a un paso, que no quede debajo del encabezado fijo.
     <div id={`roi-paso-${n}`} className="mb-7 scroll-mt-24 border-b border-dashed border-gray-100 pb-7 last-of-type:border-0">
       <div className="mb-4 flex items-start gap-3">
+        {/* El número siempre se ve; listo, se pone verde con un chulito. */}
         <span
-          className={`flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm font-black text-white transition-colors ${listo ? 'bg-green-500' : 'bg-primary'}`}
+          className={`relative flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm font-black text-white transition-colors ${listo ? 'bg-green-500' : 'bg-primary'}`}
           aria-label={listo ? `${n} ✓` : undefined}
         >
-          {listo ? <Check size={16} strokeWidth={3} /> : n}
+          {n}
+          {listo && (
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-green-600 ring-1 ring-green-500">
+              <Check size={9} strokeWidth={4} />
+            </span>
+          )}
         </span>
         <div>
-          <h3 className="text-base font-bold leading-snug text-primary md:text-lg">{title}</h3>
+          <h3 className="text-base font-bold leading-snug text-primary md:text-lg">{n}. {title}</h3>
           <p className="text-sm text-muted-foreground">{help}</p>
         </div>
       </div>
@@ -1259,22 +1265,23 @@ export default function RoiCalculator({ embebido = false }: { embebido?: boolean
             </div>
             {proy?.equilibrio && (() => {
               const eq = proy.equilibrio[detailScenario];
-              const mes = eq === null ? -1 : detail1.unidades.findIndex((u) => u >= eq);
+              const mesServidor = proy.equilibrioMes?.[detailScenario];
+              const mes = mesServidor !== undefined ? (mesServidor ?? -1) : eq === null ? -1 : detail1.unidades.findIndex((u) => u >= eq);
               return (
                 <div className={`mx-5 mb-3 rounded-2xl border px-4 py-3 text-sm ${eq === null ? 'border-red-200 bg-red-50 text-red-900' : 'border-green-200 bg-green-50 text-green-900'}`}>
                   {eq === null ? (
                     es
-                      ? <><b>Sin punto de equilibrio:</b> con este precio y estos costos ninguna cantidad deja ganancia por unidad. Sube el precio o baja los costos.</>
-                      : <><b>No break-even:</b> at this price and these costs no volume leaves a profit per unit. Raise the price or lower costs.</>
+                      ? <><b>Sin punto de equilibrio:</b> con este precio y estos costos ningún mes cierra en positivo. Sube el precio o baja los costos.</>
+                      : <><b>No break-even:</b> at this price and these costs no month closes positive. Raise the price or lower costs.</>
                   ) : es ? (
                     <>
-                      <b>Punto de equilibrio: {fmtInt(eq)} unidades al mes.</b> Desde ahí cada unidad te deja al menos el 1 %.{' '}
-                      {mes >= 0 ? `En tu escala lo pasas en el mes ${mes + 1}.` : 'En tu escala del año 1 todavía no llegas.'}
+                      <b>Punto de equilibrio: {fmtInt(eq)} unidades al mes.</b> Vendiendo eso, el mes cierra en positivo con al menos el 1 % de retorno (ya con publicidad adicional e imprevistos).{' '}
+                      {mes >= 0 ? `En tu escala, el primer mes en positivo es el mes ${mes + 1}.` : 'En tu escala del año 1 todavía no llegas.'}
                     </>
                   ) : (
                     <>
-                      <b>Break-even: {fmtInt(eq)} units a month.</b> From there each unit leaves you at least 1%.{' '}
-                      {mes >= 0 ? `Your ramp passes it in month ${mes + 1}.` : 'Your year-1 ramp does not reach it yet.'}
+                      <b>Break-even: {fmtInt(eq)} units a month.</b> Selling that, the month closes positive with at least a 1% return (extra ads and contingencies included).{' '}
+                      {mes >= 0 ? `Your first positive month is month ${mes + 1}.` : 'Your year-1 ramp does not reach it yet.'}
                     </>
                   )}
                 </div>

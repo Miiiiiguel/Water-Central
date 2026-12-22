@@ -16,6 +16,14 @@
 export type ResearchSource = 'tiktok' | 'aduanas' | 'amazon';
 
 /**
+ * Aduanas (comercio exterior) está oculta mientras tanto en todo lo que ve
+ * el cliente: la sección del home, las pestañas del resultado, Marco Polo
+ * y la ruta. Para volver a mostrarla basta con poner true.
+ */
+export const ADUANAS_VISIBLE = false;
+export const fuenteVisible = (f: ResearchSource) => f !== 'aduanas' || ADUANAS_VISIBLE;
+
+/**
  * Any part of the site can ask Marco Polo to run a lookup by dispatching
  * this event; the chat widget listens, opens itself and takes over. Kept
  * as an event (not a context) so a section can trigger the chatbot

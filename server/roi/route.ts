@@ -13,7 +13,7 @@ import {
   firstShipment,
   project,
   totalFreightFor,
-  unidadesEquilibrio,
+  unidadesEquilibrio, mesEquilibrio,
   WAREHOUSING,
   type CostBreakdown,
   type RoiInputs,
@@ -238,6 +238,8 @@ export function proyeccion(e: EntradaRoi, desbloqueado: { detalle: boolean; pron
       conservador: unidadesEquilibrio(inp, WAREHOUSING.conservador, p.totalFreight),
       optimista: unidadesEquilibrio(inp, WAREHOUSING.optimista, p.totalFreight),
     },
+    // El primer mes de la escala que de verdad cierra con al menos 1 %.
+    equilibrioMes: { conservador: mesEquilibrio(p.cons1), optimista: mesEquilibrio(p.opt1) },
     ...(sinPromos ? { efectoPromos: { conservador: efecto(p.cons1, sinPromos.cons1), optimista: efecto(p.opt1, sinPromos.opt1) } } : {}),
     desbloqueado: { detalle: verDesglose, pronostico: desbloqueado.pronostico },
     ...(verDesglose ? { desglose: { cons: desgloseDe(p.cons1.breakdown), opt: desgloseDe(p.opt1.breakdown) } } : {}),

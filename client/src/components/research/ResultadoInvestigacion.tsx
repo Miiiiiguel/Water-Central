@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ExternalLink, Factory, Package, RefreshCw, Search, ShoppingBag, Ship, Sparkles, Star, Store, UserRound } from 'lucide-react';
-import { SOURCE_LABEL, type ResearchOk, type ResearchRow, type ResearchSource } from '@/lib/research';
+import { SOURCE_LABEL, fuenteVisible, type ResearchOk, type ResearchRow, type ResearchSource } from '@/lib/research';
 
 // El resultado de una consulta del escritorio de investigación, como
 // tarjeta: foto, título y los datos en etiquetas, en vez de un párrafo de
@@ -9,7 +9,7 @@ import { SOURCE_LABEL, type ResearchOk, type ResearchRow, type ResearchSource } 
 //
 // No suma ni inventa nada: pinta las filas que mandó el servidor.
 
-const FUENTES: ResearchSource[] = ['amazon', 'tiktok', 'aduanas'];
+const FUENTES: ResearchSource[] = (['amazon', 'tiktok', 'aduanas'] as ResearchSource[]).filter(fuenteVisible);
 
 const ESTILO: Record<ResearchSource, { icono: typeof ShoppingBag; color: string; fondo: string }> = {
   amazon: { icono: ShoppingBag, color: 'text-[#c45500]', fondo: 'bg-[#fff4e5]' },

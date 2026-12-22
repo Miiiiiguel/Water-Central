@@ -14,6 +14,7 @@
 // Es puro: sin red ni almacenamiento. Dónde se guarda el avance lo decide
 // rutaProgreso.ts.
 
+import { ADUANAS_VISIBLE } from './research';
 import type { Answer } from './diagnosticContent';
 
 export type Herramienta =
@@ -67,7 +68,7 @@ export const PASOS: Paso[] = [
         id: 'importadores',
         es: 'Sabes quién importa tu producto y desde qué países',
         en: 'You know who imports your product and from which countries',
-        herramienta: { tipo: 'buscar', fuente: 'aduanas', es: 'Buscar en comercio exterior', en: 'Search foreign-trade data' },
+        ...(ADUANAS_VISIBLE ? { herramienta: { tipo: 'buscar' as const, fuente: 'aduanas' as const, es: 'Buscar en comercio exterior', en: 'Search foreign-trade data' } } : {}),
       },
     ],
   },
