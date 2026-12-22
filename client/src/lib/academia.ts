@@ -6,7 +6,7 @@ export type Bloque =
   | { t: 'p'; texto: string }
   | { t: 'lista'; items: string[] }
   | { t: 'tip'; texto: string }
-  | { t: 'accion'; texto: string; href: string; externo?: boolean };
+  | { t: 'accion'; texto: string; href: string };
 
 export interface Leccion {
   id: string;

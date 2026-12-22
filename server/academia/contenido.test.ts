@@ -11,6 +11,13 @@ describe('academia', () => {
     expect(new Set(lecciones).size).toBe(lecciones.length);
   });
 
+  it('todo se queda dentro de Easycomex: ningún botón lleva a otro sitio', () => {
+    const acciones = MODULOS.flatMap((m) => m.lecciones.flatMap((l) => l.bloques)).filter((b) => b.t === 'accion');
+    expect(acciones.length).toBeGreaterThan(0);
+    for (const a of acciones) expect(a.t === 'accion' && /^\/(?!\/)/.test(a.href)).toBe(true);
+    expect(JSON.stringify(MODULOS)).not.toMatch(/https?:\/\//);
+  });
+
   it('corrige: aprueba con el mínimo y no con uno menos', () => {
     const todas = Object.fromEntries(EXAMEN.map((p) => [p.id, p.correcta]));
     expect(corregir(todas)).toEqual({ aciertos: EXAMEN.length, total: EXAMEN.length, aprobado: true });

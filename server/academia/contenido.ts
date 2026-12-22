@@ -1,20 +1,19 @@
 // El contenido de la Academia Easycomex. Vive en el servidor: las
 // lecciones del módulo de pago y las respuestas de la evaluación no viajan
-// al navegador de quien no lo ha desbloqueado.
+// al navegador de quien no lo ha desbloqueado. Todo se estudia dentro de
+// Easycomex: los botones de las lecciones llevan solo a herramientas de la
+// app, nunca a otro sitio.
 //
-// Módulo 1 (gratis): la ruta por los cursos gratis de TikTok Academy, en
-// orden y con lo que cada uno significa para una marca latina que vende en
-// EE. UU. El certificado oficial de TikTok lo entrega TikTok en su sitio.
-// Módulo 2 (pago): qué vender, decidido con datos, usando las
-// herramientas de Easycomex. Al aprobar su evaluación, Easycomex entrega
-// su certificado.
+// Módulo 1 (gratis): TikTok Shop desde cero para marcas latinas.
+// Módulo 2 (pago): qué vender, decidido con datos. Al aprobar su
+// evaluación, Easycomex entrega su certificado.
 
 export type Bloque =
   | { t: 'p'; texto: string }
   | { t: 'lista'; items: string[] }
   | { t: 'tip'; texto: string }
-  /** Un botón a una herramienta de la app o a un sitio externo. */
-  | { t: 'accion'; texto: string; href: string; externo?: boolean };
+  /** Un botón a una herramienta de la app (ruta interna). */
+  | { t: 'accion'; texto: string; href: string };
 
 export interface Leccion {
   id: string;
@@ -41,127 +40,141 @@ export interface Pregunta {
   correcta: number;
 }
 
-const CATALOGO_TIKTOK = 'https://www.tiktokacademy.com/student/collection/2079614-courses';
-const CERTIFICACION_TIKTOK = 'https://www.tiktokacademy.com/student/path/2552988-certification-exam-prep';
-
-const cursoTikTok = (id: string, titulo: string, minutos: number, nombreEnTikTok: string, para: string, enEasycomex: string[]): Leccion => ({
-  id,
-  titulo,
-  minutos,
-  bloques: [
-    { t: 'p', texto: para },
-    { t: 'p', texto: `En TikTok Academy búscalo como «${nombreEnTikTok}». Es gratis: entras con tu cuenta, completas los cursos de la ruta y apruebas su evaluación corta.` },
-    { t: 'lista', items: enEasycomex },
-    { t: 'accion', texto: `Abrir «${nombreEnTikTok}» en TikTok Academy`, href: CATALOGO_TIKTOK, externo: true },
-    { t: 'tip', texto: 'Cuando lo termines, vuelve aquí y márcalo como hecho para llevar tu avance.' },
-  ],
-});
-
 export const MODULOS: Modulo[] = [
   {
     id: 'ruta-tiktok',
-    titulo: 'Ruta TikTok: de cero a vender en TikTok Shop',
-    descripcion: 'Los cursos gratis de TikTok Academy en el orden que le sirve a una marca latina que vende en EE. UU., con lo que cada uno significa para tu negocio. Al final, la certificación oficial de TikTok.',
+    titulo: 'TikTok Shop desde cero para marcas latinas',
+    descripcion: 'Cómo funciona TikTok, cómo abrir y preparar tu tienda, cómo hacer videos que venden, trabajar con creadores y escalar con publicidad. Todo pensado para una marca latina que quiere vender en EE. UU.',
     gratis: true,
     certifica: false,
     lecciones: [
-      cursoTikTok(
-        'tt-basicos',
-        'Lo básico de TikTok',
-        30,
-        'TikTok basics',
-        'Antes de vender hay que entender cómo TikTok decide a quién le muestra un video: no importan tus seguidores, importa que la gente lo vea completo, lo comente y lo comparta.',
-        [
-          'Fíjate en cómo funciona el feed «Para ti»: cada video compite por sí solo.',
-          'Anota qué formatos (tutorial, antes y después, reacción) se repiten en tu categoría.',
-          'En Easycomex, la sección de videos que venden te muestra esos formatos con ventas reales.',
-        ],
-      ),
-      cursoTikTok(
-        'tt-shop',
-        'Promocionar tu TikTok Shop',
-        45,
-        'Promote your TikTok Shop',
-        'TikTok Shop es la tienda dentro de la app: el cliente ve el video, toca el producto y compra sin salir. Para una marca que exporta es el canal más rápido para probar si un producto se vende en EE. UU.',
-        [
-          'Aprende la diferencia entre ventas por videos, por transmisiones en vivo y por la pestaña de la tienda.',
-          'Pon atención a la comisión por venta y a la de los creadores afiliados: las vas a necesitar en la calculadora.',
-          'Con Easycomex calcula si el producto deja margen con esas comisiones antes de abrir la tienda.',
-        ],
-      ),
-      cursoTikTok(
-        'tt-planeacion',
-        'Planear el contenido',
-        30,
-        'Creative planning',
-        'Un video que vende se planea: gancho en los primeros 2 segundos, el problema, el producto resolviéndolo y un llamado a comprar.',
-        [
-          'Escribe 3 ganchos distintos para tu producto antes de grabar.',
-          'Usa los guiones de los videos que más venden en tu categoría como punto de partida.',
-          'En Easycomex puedes sacar el guion de un video viral y adaptarlo a tu producto.',
-        ],
-      ),
-      cursoTikTok(
-        'tt-produccion',
-        'Producir los videos',
-        30,
-        'Creative production',
-        'No hace falta un estudio: hace falta buena luz, buen sonido y que el producto se vea en uso. Lo nativo (grabado con el celular) suele vender más que lo publicitario.',
-        [
-          'Graba en vertical, con el producto en la mano y hablando a cámara.',
-          'Subtítulos siempre: mucha gente ve los videos sin sonido.',
-          'Si no quieres salir en cámara, Easycomex hace el video con un avatar con IA.',
-        ],
-      ),
-      cursoTikTok(
-        'tt-iteracion',
-        'Mejorar lo que funciona',
-        30,
-        'Creative iteration',
-        'El primer video casi nunca es el que vende. Se publica, se mide y se repite lo que funcionó con variaciones.',
-        [
-          'Mide cuántas personas ven los primeros 3 segundos y cuántas llegan al final.',
-          'Cambia una sola cosa por versión: el gancho, el orden o el llamado a la acción.',
-          'Mira en Easycomex cuánto vende cada mil vistas un video de tu categoría: es la vara para comparar.',
-        ],
-      ),
-      cursoTikTok(
-        'tt-organico',
-        'Crecer sin pagar publicidad',
-        30,
-        'Grow your organic presence',
-        'Antes de invertir en anuncios conviene saber qué contenido funciona solo. Lo orgánico te dice qué vale la pena promocionar.',
-        [
-          'Publica con constancia: varios videos por semana durante un mes.',
-          'Trabaja con creadores afiliados: ellos ponen el contenido y cobran comisión solo por venta.',
-          'El presupuesto de publicidad que pongas en la calculadora debe ir a los videos que ya probaste.',
-        ],
-      ),
-      cursoTikTok(
-        'tt-avanzado',
-        'Estrategia avanzada de TikTok Shop',
-        45,
-        'Advance your TikTok Shop strategy',
-        'Cuando ya vendes, la pregunta es cómo escalar: más creadores, campañas pagadas sobre los videos ganadores y fechas especiales.',
-        [
-          'Identifica tus 3 videos con más ventas y ponles publicidad.',
-          'Prepara inventario para las fechas fuertes de EE. UU. (Black Friday, Navidad, regreso a clases).',
-          'En la calculadora de Easycomex marca las fechas especiales y mira cómo cambia tu flujo de caja.',
-        ],
-      ),
       {
-        id: 'tt-certificacion',
-        titulo: 'La certificación oficial de TikTok (opcional)',
-        minutos: 110,
+        id: 'tt-basicos',
+        titulo: 'Cómo decide TikTok a quién le muestra tu video',
+        minutos: 8,
         bloques: [
-          { t: 'p', texto: 'TikTok entrega la certificación «TikTok Media Buying Professional» a quien aprueba su examen supervisado de 110 minutos. Está pensada para quien ya maneja campañas en el administrador de anuncios de TikTok (TikTok recomienda al menos un año de experiencia).' },
+          { t: 'p', texto: 'En TikTok no importa cuántos seguidores tengas: cada video compite por sí solo. TikTok se lo muestra primero a un grupo pequeño y, si ese grupo lo ve completo, lo comenta, lo guarda o lo comparte, se lo muestra a un grupo más grande. Así un video de una marca nueva puede llegar a millones.' },
           { t: 'lista', items: [
-            'Primero termina los cursos de esta ruta.',
-            'TikTok ofrece una guía de estudio y dos exámenes de práctica: hazlos antes del examen real.',
-            'La certificación dura dos años y se puede compartir en LinkedIn.',
-            'Ese certificado lo emite TikTok en su sitio; el de Easycomex lo ganas en el módulo «Qué vender».',
+            'Retención: cuánta gente lo ve hasta el final. Es la señal más fuerte.',
+            'Interacción: comentarios, guardados y compartidos pesan más que los «me gusta».',
+            'Relevancia: TikTok entiende de qué trata tu video por lo que dices, el texto en pantalla y los hashtags.',
+            'Constancia: las cuentas que publican seguido le dan a TikTok más oportunidades de encontrar su público.',
           ] },
-          { t: 'accion', texto: 'Ver la certificación en TikTok Academy', href: CERTIFICACION_TIKTOK, externo: true },
+          { t: 'tip', texto: 'Tu primer objetivo no es «hacerse viral», es entender qué formatos funcionan en tu categoría. Por eso empezamos mirando lo que ya vende.' },
+          { t: 'accion', texto: 'Ver los videos que más venden', href: '/virales' },
+        ],
+      },
+      {
+        id: 'tt-shop',
+        titulo: 'Qué es TikTok Shop y cómo se vende ahí',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'TikTok Shop es la tienda dentro de la app: el cliente ve un video, toca el producto y compra sin salir de TikTok. Para una marca que exporta es la forma más rápida de probar si un producto se vende en EE. UU.' },
+          { t: 'p', texto: 'Hay tres lugares donde se vende:' },
+          { t: 'lista', items: [
+            'Videos con el producto etiquetado: la mayoría de las ventas vienen de aquí.',
+            'Transmisiones en vivo: muestras el producto en tiempo real y respondes preguntas.',
+            'La vitrina de la tienda: donde el cliente ve todo tu catálogo.',
+          ] },
+          { t: 'p', texto: 'Para vender en TikTok Shop de EE. UU. necesitas una empresa (en EE. UU. o en tu país, según el programa), una cuenta bancaria para recibir los pagos e inventario en EE. UU. para despachar rápido.' },
+          { t: 'tip', texto: 'TikTok cobra una comisión por cada venta y los creadores afiliados cobran la suya. Ponlas en el análisis financiero antes de fijar el precio.' },
+          { t: 'accion', texto: 'Calcular si mi producto deja margen', href: '/roi' },
+        ],
+      },
+      {
+        id: 'tt-tienda',
+        titulo: 'Preparar la tienda: catálogo, precios y envíos',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Una tienda bien armada convierte más visitas en compras. Antes de publicar el primer video, revisa:' },
+          { t: 'lista', items: [
+            'Fotos: fondo limpio, el producto en uso y una foto con su tamaño real.',
+            'Título: qué es, para qué sirve y su diferencial, con las palabras que el cliente buscaría.',
+            'Precio: dentro del rango de los productos que más venden en tu categoría.',
+            'Envío: el cliente de EE. UU. espera recibir en pocos días; por eso el inventario debe estar allá.',
+            'Reseñas: las primeras ventas y reseñas son las que más cuestan; los creadores ayudan a conseguirlas.',
+          ] },
+          { t: 'tip', texto: 'Si aún no tienes la partida arancelaria del producto, sácala antes de enviar mercancía: define el arancel que pagarás al entrar a EE. UU.' },
+          { t: 'accion', texto: 'Analizar mi producto', href: '/analizar' },
+        ],
+      },
+      {
+        id: 'tt-planeacion',
+        titulo: 'Planear un video que vende',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Los videos que venden siguen casi siempre la misma estructura:' },
+          { t: 'lista', items: [
+            'Gancho (0 a 2 segundos): una frase o imagen que detenga el dedo. Ej.: «Esto me cambió el pelo en una semana».',
+            'Problema: lo que le pasa a quien mira.',
+            'Producto en acción: cómo lo resuelve, mostrado, no contado.',
+            'Prueba: antes y después, resultado o reacción real.',
+            'Llamado a comprar: «tócalo abajo» o «está en la tienda».',
+          ] },
+          { t: 'tip', texto: 'Escribe tres ganchos distintos para el mismo video y prueba los tres. El gancho decide si alguien se queda.' },
+          { t: 'accion', texto: 'Sacar el guion de un video que vende', href: '/virales' },
+        ],
+      },
+      {
+        id: 'tt-produccion',
+        titulo: 'Grabar sin estudio (o sin salir en cámara)',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'En TikTok lo que parece natural vende más que lo que parece publicidad. Con un celular basta:' },
+          { t: 'lista', items: [
+            'Vertical, con buena luz (frente a una ventana) y sonido claro.',
+            'El producto en la mano y en uso, no sobre una mesa.',
+            'Subtítulos siempre: mucha gente ve sin sonido.',
+            'Entre 15 y 45 segundos para empezar.',
+          ] },
+          { t: 'p', texto: 'Si no quieres salir en cámara, en Easycomex puedes crear un video con un avatar con IA a partir del guion.' },
+          { t: 'accion', texto: 'Crear un video con IA', href: '/virales' },
+        ],
+      },
+      {
+        id: 'tt-creadores',
+        titulo: 'Trabajar con creadores afiliados',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Los creadores afiliados hacen videos de tu producto y cobran una comisión solo cuando venden. Es la forma más barata de tener mucho contenido sin pagar por adelantado.' },
+          { t: 'lista', items: [
+            'Busca creadores que ya vendan productos parecidos al tuyo, no los que tienen más seguidores.',
+            'Envíales muestras gratis: es lo que más acelera las primeras ventas.',
+            'Dales un guion base, pero déjalos hablar con su estilo.',
+            'Mide cuánto vende cada creador y concentra las muestras en los que funcionan.',
+          ] },
+          { t: 'tip', texto: 'La comisión del creador sale de tu margen: inclúyela en el canal de ventas del análisis financiero.' },
+        ],
+      },
+      {
+        id: 'tt-iteracion',
+        titulo: 'Medir y mejorar lo que funciona',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'El primer video casi nunca es el que vende. Publica, mide y repite lo que funcionó con variaciones.' },
+          { t: 'lista', items: [
+            'Cuánta gente pasa de los 3 primeros segundos: mide el gancho.',
+            'Cuánta llega al final: mide el contenido.',
+            'Cuántas ventas por cada mil vistas: mide si el video vende o solo entretiene.',
+            'Cambia una sola cosa por versión: el gancho, el orden o el llamado a comprar.',
+          ] },
+          { t: 'accion', texto: 'Comparar con los videos que más venden', href: '/virales' },
+        ],
+      },
+      {
+        id: 'tt-avanzado',
+        titulo: 'Escalar: publicidad y fechas fuertes',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Cuando ya tienes ventas, la pregunta es cómo crecer sin perder margen.' },
+          { t: 'lista', items: [
+            'Pon publicidad solo sobre los videos que ya vendieron solos: así pagas por algo probado.',
+            'Sube el presupuesto poco a poco y mira el costo por venta, no las vistas.',
+            'Prepara inventario para las fechas fuertes de EE. UU.: Black Friday, Cyber Monday, Navidad y regreso a clases.',
+            'Lleva tu flujo de caja mes a mes: crecer también exige más inventario por adelantado.',
+          ] },
+          { t: 'tip', texto: 'En el análisis financiero puedes marcar las fechas especiales y ver cómo cambian tus ventas y tu caja.' },
+          { t: 'accion', texto: 'Hacer mi análisis financiero', href: '/roi' },
         ],
       },
     ],

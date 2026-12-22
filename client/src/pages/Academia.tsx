@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useRoute } from 'wouter';
-import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, ExternalLink, GraduationCap, Lightbulb, Lock, Loader2, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, GraduationCap, Lightbulb, Lock, Loader2, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen } from '@/lib/academia';
 import { checkoutMessage, fetchCatalog, startCheckout } from '@/lib/checkout';
 import { trackInitiateCheckout } from '@/lib/analytics';
-import { isNative, openExternal } from '@/lib/native';
+import { isNative } from '@/lib/native';
 import CheckoutSheet, { type CheckoutItem } from '@/components/CheckoutSheet';
 import { AccionesCertificado, TarjetaCertificado } from '@/components/academia/Certificado';
 
-// La Academia Easycomex: una ruta gratis por los cursos de TikTok Academy
-// (con su certificación oficial, que entrega TikTok) y un módulo propio,
-// «Qué vender», con evaluación y certificado de Easycomex.
+// La Academia Easycomex: TikTok Shop desde cero (gratis) y «Qué vender»,
+// con evaluación y certificado de Easycomex. Todo se estudia aquí: las
+// lecciones solo llevan a herramientas de la app.
 
 function Encabezado({ es }: { es: boolean }) {
   return (
@@ -57,21 +57,7 @@ function Contenido({ bloques }: { bloques: Bloque[] }) {
             </p>
           );
         const cls = 'tap-scale-sm inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-white';
-        return b.externo ? (
-          <a
-            key={i}
-            href={b.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => {
-              e.preventDefault();
-              void openExternal(b.href);
-            }}
-            className={cls}
-          >
-            {b.texto} <ExternalLink size={14} />
-          </a>
-        ) : (
+        return (
           <Link key={i} href={b.href} className={cls}>
             {b.texto} <ArrowRight size={14} />
           </Link>
@@ -426,8 +412,8 @@ export default function Academia() {
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">
             {es
-              ? 'Una ruta gratis por los cursos oficiales de TikTok, explicada para tu marca, y un módulo práctico para decidir qué vender con datos reales. Al aprobarlo, recibes el certificado de Easycomex.'
-              : 'A free path through the official TikTok courses, explained for your brand, plus a hands-on module to decide what to sell with real data. Pass it and get the Easycomex certificate.'}
+              ? 'Un curso gratis de TikTok Shop pensado para marcas latinas y un módulo práctico para decidir qué vender con datos reales. Al aprobarlo, recibes el certificado de Easycomex.'
+              : 'A free TikTok Shop course built for Latin American brands, plus a hands-on module to decide what to sell with real data. Pass it and get the Easycomex certificate.'}
           </p>
           {user && total > 0 && (
             <div className="mx-auto mt-6 max-w-sm">
@@ -492,7 +478,7 @@ export default function Academia() {
                   )}
                   {!m.certifica && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-gray-50 px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
-                      <PlayCircle size={11} /> {es ? 'Cursos oficiales de TikTok' : 'Official TikTok courses'}
+                      <PlayCircle size={11} /> {es ? 'TikTok Shop' : 'TikTok Shop'}
                     </span>
                   )}
                 </div>
