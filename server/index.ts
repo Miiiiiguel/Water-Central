@@ -21,6 +21,7 @@ import { enviosRouter } from "./usps/route";
 import { destinosRouter } from "./destinos/route";
 import { revendedoresRouter } from "./revendedores/route";
 import { roiRouter } from "./roi/route";
+import { academiaRouter } from "./academia/route";
 import { fabricantesRouter } from "./fabricantes/route";
 import { casilleroRouter } from "./casillero/route";
 import { inventarioRouter } from "./inventario/route";
@@ -71,6 +72,7 @@ async function startServer() {
   app.use("/api", etiquetaRouter);
   app.use("/api", revendedoresRouter);
   app.use("/api", roiRouter);
+  app.use("/api", academiaRouter);
   app.use("/api", fabricantesRouter);
   app.use("/api", htsRouter);
   app.use("/api", enviosRouter);

@@ -26,6 +26,7 @@ const RoiCalculator = lazy(() => import("./pages/RoiCalculator"));
 const Virales = lazy(() => import("./pages/Virales"));
 const Tokens = lazy(() => import("./pages/Tokens"));
 const Ruta = lazy(() => import("./pages/Ruta"));
+const Academia = lazy(() => import("./pages/Academia"));
 const Plantillas = lazy(() => import("./pages/Plantillas"));
 const Casillero = lazy(() => import("./pages/Casillero"));
 const CasilleroAdmin = lazy(() => import("./pages/CasilleroAdmin"));
@@ -100,6 +101,16 @@ function Router() {
           <Route path={"/terminos"}>
             <Suspense fallback={<PageFallback />}>
               <Terms />
+            </Suspense>
+          </Route>
+          <Route path={"/academia/certificado/:codigo"}>
+            <Suspense fallback={<PageFallback />}>
+              <Academia />
+            </Suspense>
+          </Route>
+          <Route path={"/academia"}>
+            <Suspense fallback={<PageFallback />}>
+              <Academia />
             </Suspense>
           </Route>
           <Route path={"/roi"}>

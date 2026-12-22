@@ -261,6 +261,7 @@ const planLabel: Record<string, { es: string; en: string }> = {
   apertura_shopify: { es: 'Apertura de Shopify', en: 'Shopify opening' },
   reporte_detalle: { es: 'Desglose de costos mes a mes', en: 'Month-by-month cost breakdown' },
   reporte_pronostico: { es: 'Pronóstico completo a 2 años', en: 'Full 2-year forecast' },
+  academia: { es: 'Academia Easycomex', en: 'Easycomex Academy' },
   suscripcion: { es: 'Suscripción', en: 'Subscription' },
 };
 

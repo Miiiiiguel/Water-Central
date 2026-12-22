@@ -972,3 +972,22 @@ html, body {
     box-shadow: none !important;
   }
 }
+
+/* Academia: al imprimir (o guardar como PDF) sale sólo el certificado, en una hoja horizontal. */
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  body * { visibility: hidden !important; }
+  .certificado-imprimible, .certificado-imprimible * { visibility: visible !important; }
+  .certificado-imprimible {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: auto !important;
+    width: 100vw !important;
+    max-width: none !important;
+    height: 100vh !important;
+    aspect-ratio: auto !important;
+    border-radius: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

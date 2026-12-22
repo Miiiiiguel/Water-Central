@@ -214,6 +214,17 @@ export const PORTAFOLIO: ItemPortafolio[] = [
     respaldo: 'USD 99.90',
   },
   {
+    plan: 'academia',
+    grupo: 'servicios',
+    nombre: { es: 'Academia Easycomex: Qué vender + certificado', en: 'Easycomex Academy: What to sell + certificate' },
+    descripcion: {
+      es: 'Módulo práctico para elegir qué vender con datos, con evaluación y certificado verificable.',
+      en: 'Hands-on module to choose what to sell with data, with an assessment and a verifiable certificate.',
+    },
+    ruta: '/academia',
+    respaldo: 'USD 29.90',
+  },
+  {
     plan: 'tokens_10',
     grupo: 'tokens',
     nombre: { es: '10 tokens · Mini', en: '10 tokens · Mini' },

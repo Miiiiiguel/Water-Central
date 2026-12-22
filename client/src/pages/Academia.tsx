@@ -1,0 +1,576 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useRoute } from 'wouter';
+import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, ExternalLink, GraduationCap, Lightbulb, Lock, Loader2, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen } from '@/lib/academia';
+import { checkoutMessage, fetchCatalog, startCheckout } from '@/lib/checkout';
+import { trackInitiateCheckout } from '@/lib/analytics';
+import { isNative, openExternal } from '@/lib/native';
+import CheckoutSheet, { type CheckoutItem } from '@/components/CheckoutSheet';
+import { AccionesCertificado, TarjetaCertificado } from '@/components/academia/Certificado';
+
+// La Academia Easycomex: una ruta gratis por los cursos de TikTok Academy
+// (con su certificación oficial, que entrega TikTok) y un módulo propio,
+// «Qué vender», con evaluación y certificado de Easycomex.
+
+function Encabezado({ es }: { es: boolean }) {
+  return (
+    <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl print:hidden">
+      <div className="container flex h-16 items-center justify-between gap-3 md:h-20">
+        <Link href="/" className="tap-scale-sm flex items-center gap-2 py-2 font-logo text-xl tracking-tight md:text-2xl">
+          <ArrowLeft size={18} className="text-muted-foreground" />
+          <span>
+            <span className="text-accent">easy</span>
+            <span className="text-primary">comex</span>
+          </span>
+        </Link>
+        <Link href="/academia" className="rounded-full border border-gray-200 bg-secondary/60 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-primary">
+          {es ? 'Academia' : 'Academy'}
+        </Link>
+      </div>
+    </header>
+  );
+}
+
+function Contenido({ bloques }: { bloques: Bloque[] }) {
+  return (
+    <div className="space-y-3 text-[15px] leading-relaxed text-foreground/90">
+      {bloques.map((b, i) => {
+        if (b.t === 'p') return <p key={i}>{b.texto}</p>;
+        if (b.t === 'lista')
+          return (
+            <ul key={i} className="space-y-2">
+              {b.items.map((it, j) => (
+                <li key={j} className="flex gap-2.5">
+                  <Check size={16} className="mt-1 shrink-0 text-green-600" />
+                  <span>{it}</span>
+                </li>
+              ))}
+            </ul>
+          );
+        if (b.t === 'tip')
+          return (
+            <p key={i} className="flex gap-2.5 rounded-xl bg-orange-50 p-3 text-sm text-orange-900">
+              <Lightbulb size={16} className="mt-0.5 shrink-0" />
+              <span>{b.texto}</span>
+            </p>
+          );
+        const cls = 'tap-scale-sm inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-white';
+        return b.externo ? (
+          <a
+            key={i}
+            href={b.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              e.preventDefault();
+              void openExternal(b.href);
+            }}
+            className={cls}
+          >
+            {b.texto} <ExternalLink size={14} />
+          </a>
+        ) : (
+          <Link key={i} href={b.href} className={cls}>
+            {b.texto} <ArrowRight size={14} />
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function FilaLeccion({
+  l,
+  n,
+  m,
+  hecha,
+  abierta,
+  onAbrir,
+  onMarcar,
+  guardando,
+  puedeMarcar,
+  es,
+}: {
+  l: Leccion;
+  n: number;
+  m: Modulo;
+  hecha: boolean;
+  abierta: boolean;
+  onAbrir: () => void;
+  onMarcar: () => void;
+  guardando: boolean;
+  puedeMarcar: boolean;
+  es: boolean;
+}) {
+  return (
+    <li className="border-t border-gray-100 first:border-t-0">
+      <button type="button" onClick={onAbrir} disabled={m.bloqueado} className="flex w-full items-center gap-3 py-3.5 text-left disabled:cursor-default">
+        <span
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black ${
+            hecha ? 'bg-green-600 text-white' : m.bloqueado ? 'bg-gray-100 text-gray-400' : 'bg-secondary text-primary'
+          }`}
+        >
+          {hecha ? <Check size={15} /> : m.bloqueado ? <Lock size={13} /> : n}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={`block text-sm font-bold ${m.bloqueado ? 'text-gray-500' : 'text-primary'}`}>{l.titulo}</span>
+          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+            <Clock size={11} /> {l.minutos} min
+          </span>
+        </span>
+        {!m.bloqueado && <ChevronDown size={18} className={`shrink-0 text-muted-foreground transition-transform ${abierta ? 'rotate-180' : ''}`} />}
+      </button>
+      {abierta && l.bloques && (
+        <div className="pb-5 pl-11">
+          <Contenido bloques={l.bloques} />
+          <div className="mt-5">
+            {puedeMarcar ? (
+              <button
+                type="button"
+                onClick={onMarcar}
+                disabled={guardando}
+                className={`tap-scale-sm inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold ${
+                  hecha ? 'border border-gray-200 bg-white text-muted-foreground' : 'bg-green-600 text-white'
+                }`}
+              >
+                {guardando ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+                {hecha ? (es ? 'Hecha · desmarcar' : 'Done · undo') : es ? 'Marcar como hecha' : 'Mark as done'}
+              </button>
+            ) : (
+              <Link href="/login?next=/academia" className="text-sm font-bold text-accent underline">
+                {es ? 'Entra a tu cuenta para guardar tu avance' : 'Log in to save your progress'}
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Evaluacion({ datos, token, onCertificado, es }: { datos: Datos; token: string; onCertificado: (c: Certificado) => void; es: boolean }) {
+  const [respuestas, setRespuestas] = useState<Record<string, number>>({});
+  const [nombre, setNombre] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [resultado, setResultado] = useState<ResultadoExamen | null>(null);
+  const preguntas = datos.examen ?? [];
+  const completas = preguntas.every((p) => respuestas[p.id] !== undefined);
+
+  const enviar = async () => {
+    setEnviando(true);
+    setError(null);
+    try {
+      const r = await enviarExamen(token, respuestas, nombre);
+      setResultado(r);
+      if (r.certificado) onCertificado(r.certificado);
+      window.scrollTo({ top: document.getElementById('evaluacion')?.offsetTop ?? 0, behavior: 'smooth' });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const intentosQuedan = datos.maxIntentosDia - (datos.progreso?.intentosHoy ?? 0);
+
+  return (
+    <section id="evaluacion" className="rounded-3xl border border-gray-100 bg-white p-5 app-shadow md:p-8">
+      <div className="flex items-start gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/10 text-accent">
+          <Award size={22} />
+        </span>
+        <div>
+          <h3 className="text-xl font-black text-primary">{es ? 'Evaluación final' : 'Final assessment'}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {es
+              ? `${datos.totalPreguntas} preguntas. Apruebas con ${datos.aprobarCon} correctas y recibes tu certificado al instante. Tienes ${datos.maxIntentosDia} intentos por día.`
+              : `${datos.totalPreguntas} questions. Pass with ${datos.aprobarCon} correct answers and get your certificate instantly. ${datos.maxIntentosDia} attempts per day.`}
+          </p>
+        </div>
+      </div>
+
+      {resultado && !resultado.aprobado && (
+        <div className="mt-5 flex gap-3 rounded-2xl bg-red-50 p-4 text-sm text-red-900">
+          <XCircle size={18} className="mt-0.5 shrink-0" />
+          <p>
+            {es
+              ? `Sacaste ${resultado.aciertos} de ${resultado.total}. Necesitas ${datos.aprobarCon}. Revisa las preguntas marcadas en rojo, repasa las lecciones y vuelve a intentarlo.`
+              : `You got ${resultado.aciertos} of ${resultado.total}. You need ${datos.aprobarCon}. Check the questions marked in red and try again.`}
+          </p>
+        </div>
+      )}
+
+      <ol className="mt-6 space-y-6">
+        {preguntas.map((p, i) => {
+          const fallo = resultado && !resultado.aprobado && resultado.falladas.includes(p.id);
+          return (
+            <li key={p.id} className={`rounded-2xl p-1 ${fallo ? 'ring-2 ring-red-300' : ''}`}>
+              <p className="text-sm font-bold text-primary">
+                {i + 1}. {p.texto}
+              </p>
+              <div className="mt-2.5 grid gap-2">
+                {p.opciones.map((o, j) => (
+                  <label
+                    key={j}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm ${
+                      respuestas[p.id] === j ? 'border-accent bg-orange-50 font-semibold text-primary' : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={p.id}
+                      checked={respuestas[p.id] === j}
+                      onChange={() => setRespuestas((r) => ({ ...r, [p.id]: j }))}
+                      className="accent-orange-500"
+                    />
+                    {o}
+                  </label>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="mt-8 rounded-2xl bg-secondary/50 p-4">
+        <label className="block text-sm font-bold text-primary" htmlFor="nombre-certificado">
+          {es ? 'Tu nombre completo, como saldrá en el certificado' : 'Your full name, as it will appear on the certificate'}
+        </label>
+        <input
+          id="nombre-certificado"
+          value={nombre}
+          onChange={(e) => setNombre(e.target.value)}
+          maxLength={80}
+          placeholder={es ? 'Ej.: María Fernanda Gómez' : 'E.g. Maria Gomez'}
+          className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3.5 py-3 text-base outline-none focus:border-accent"
+        />
+      </div>
+
+      {error && <p className="mt-4 text-sm font-semibold text-red-600">{error}</p>}
+      <button
+        type="button"
+        onClick={() => void enviar()}
+        disabled={!completas || nombre.trim().length < 3 || enviando || intentosQuedan <= 0}
+        className="tap-scale-sm mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-6 py-3.5 text-base font-bold text-white disabled:opacity-50 sm:w-auto"
+      >
+        {enviando ? <Loader2 size={17} className="animate-spin" /> : <BadgeCheck size={17} />}
+        {es ? 'Enviar y obtener mi certificado' : 'Submit and get my certificate'}
+      </button>
+      {!completas && <p className="mt-2 text-xs text-muted-foreground">{es ? 'Responde todas las preguntas para enviar.' : 'Answer every question to submit.'}</p>}
+      {intentosQuedan <= 0 && <p className="mt-2 text-xs text-red-600">{es ? 'Ya usaste los intentos de hoy. Vuelve mañana.' : 'No attempts left today. Come back tomorrow.'}</p>}
+    </section>
+  );
+}
+
+/** /academia/certificado/:codigo — la verificación pública de un certificado. */
+function Verificacion({ codigo, es }: { codigo: string; es: boolean }) {
+  const [c, setC] = useState<Certificado | null | undefined>(undefined);
+  useEffect(() => {
+    verificarCertificado(codigo)
+      .then(setC)
+      .catch(() => setC(null));
+  }, [codigo]);
+
+  return (
+    <div className="container py-8 md:py-12">
+      {c === undefined && (
+        <p className="flex items-center justify-center gap-2 text-muted-foreground">
+          <Loader2 className="animate-spin" size={18} /> {es ? 'Verificando…' : 'Verifying…'}
+        </p>
+      )}
+      {c === null && (
+        <div className="mx-auto max-w-md rounded-3xl border border-gray-100 p-8 text-center app-shadow">
+          <XCircle className="mx-auto text-red-500" size={36} />
+          <p className="mt-3 text-lg font-black text-primary">{es ? 'No encontramos este certificado' : 'Certificate not found'}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{es ? `Revisa el código: ${codigo}` : `Check the code: ${codigo}`}</p>
+        </div>
+      )}
+      {c && (
+        <div className="space-y-6">
+          <p className="mx-auto flex w-fit items-center gap-2 rounded-full bg-green-50 px-4 py-2 text-sm font-bold text-green-800 print:hidden">
+            <ShieldCheck size={16} /> {es ? `Certificado válido, emitido por Easycomex a ${c.nombre}` : `Valid certificate issued by Easycomex to ${c.nombre}`}
+          </p>
+          <TarjetaCertificado c={c} />
+          <AccionesCertificado c={c} es={es} />
+          <p className="text-center print:hidden">
+            <Link href="/academia" className="text-sm font-bold text-accent underline">
+              {es ? 'Conoce la Academia Easycomex' : 'Discover the Easycomex Academy'}
+            </Link>
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Academia() {
+  const { language } = useLanguage();
+  const es = language === 'es';
+  const { user, loading: cargandoSesion, getAccessToken } = useAuth();
+  const [, params] = useRoute('/academia/certificado/:codigo');
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState<string | null>(null);
+  const [precio, setPrecio] = useState<string | null>(null);
+  const [hoja, setHoja] = useState<CheckoutItem | null>(null);
+  const [comprando, setComprando] = useState(false);
+  const [errorPago, setErrorPago] = useState<string | null>(null);
+
+  const token = getAccessToken();
+
+  const cargar = useCallback(() => {
+    cargarAcademia(token)
+      .then((d) => {
+        setDatos(d);
+        setError(null);
+      })
+      .catch((e: Error) => setError(e.message));
+  }, [token]);
+
+  useEffect(() => {
+    if (params?.codigo || cargandoSesion) return;
+    cargar();
+  }, [cargar, cargandoSesion, params?.codigo]);
+
+  useEffect(() => {
+    void fetchCatalog().then((items) => {
+      const it = items.find((x) => x.plan === 'academia');
+      if (it) setPrecio(es ? (it.displayCop ? `${it.displayUsd} · ${it.displayCop}` : it.displayUsd) : it.displayUsd);
+    });
+  }, [es]);
+
+  const hechas = useMemo(() => new Set(datos?.progreso?.hechas ?? []), [datos]);
+
+  if (params?.codigo) {
+    return (
+      <div className="min-h-screen bg-white pb-24 md:pb-0">
+        <Encabezado es={es} />
+        <Verificacion codigo={params.codigo.toUpperCase()} es={es} />
+      </div>
+    );
+  }
+
+  const marcar = async (m: Modulo, l: Leccion) => {
+    if (!token) return;
+    setGuardando(l.id);
+    try {
+      const h = await marcarLeccion(token, m.id, l.id, !hechas.has(l.id));
+      setDatos((d) => (d ? { ...d, progreso: { hechas: h, intentosHoy: d.progreso?.intentosHoy ?? 0 } } : d));
+      // Al marcarla, pasa sola a la siguiente lección del módulo.
+      if (!hechas.has(l.id)) {
+        const i = m.lecciones.findIndex((x) => x.id === l.id);
+        const sig = m.lecciones[i + 1];
+        setAbierta(sig ? sig.id : null);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setGuardando(null);
+    }
+  };
+
+  const comprar = () => {
+    setErrorPago(null);
+    setHoja({
+      plan: 'academia',
+      title: es ? 'Academia Easycomex: Qué vender + certificado' : 'Easycomex Academy: What to sell + certificate',
+      features: es
+        ? ['Módulo «Qué vender»: 6 lecciones prácticas con las herramientas de Easycomex', 'Evaluación final', 'Certificado de Easycomex con código verificable y botón para LinkedIn', 'Acceso para siempre']
+        : ['“What to sell” module: 6 hands-on lessons with Easycomex tools', 'Final assessment', 'Easycomex certificate with a verifiable code and a LinkedIn button', 'Lifetime access'],
+      priceLabel: precio ?? 'US$29.90',
+    });
+  };
+
+  const confirmar = async () => {
+    if (!hoja) return;
+    setComprando(true);
+    setErrorPago(null);
+    trackInitiateCheckout({ plan: hoja.plan });
+    try {
+      const r = await startCheckout('academia', getAccessToken());
+      if (!r.ok) {
+        setErrorPago(checkoutMessage(r.reason, es));
+        setComprando(false);
+        return;
+      }
+      if (isNative) {
+        setComprando(false);
+        setHoja(null);
+      }
+    } catch {
+      setErrorPago(checkoutMessage('red', es));
+      setComprando(false);
+    }
+  };
+
+  const total = datos?.modulos.reduce((s, m) => s + m.lecciones.length, 0) ?? 0;
+  const hechasTotal = datos?.modulos.reduce((s, m) => s + m.lecciones.filter((l) => hechas.has(l.id)).length, 0) ?? 0;
+  const moduloCert = datos?.modulos.find((m) => m.certifica);
+  const listoParaEvaluar = Boolean(moduloCert && !moduloCert.bloqueado && moduloCert.lecciones.every((l) => hechas.has(l.id)));
+
+  return (
+    <div className="min-h-screen bg-white pb-24 md:pb-0">
+      <Encabezado es={es} />
+
+      <div className="container max-w-4xl">
+        <section className="pb-4 pt-8 text-center md:pt-12 print:hidden">
+          <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-orange-500/10 px-4 py-2 text-xs font-bold uppercase tracking-wider text-accent">
+            <GraduationCap size={14} /> {es ? 'Academia Easycomex' : 'Easycomex Academy'}
+          </span>
+          <h1 className="mx-auto max-w-[22ch] text-3xl font-black leading-[1.08] text-primary sm:text-4xl md:text-5xl">
+            {es ? 'Aprende a vender en EE. UU. y certifícate' : 'Learn to sell in the US and get certified'}
+          </h1>
+          <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">
+            {es
+              ? 'Una ruta gratis por los cursos oficiales de TikTok, explicada para tu marca, y un módulo práctico para decidir qué vender con datos reales. Al aprobarlo, recibes el certificado de Easycomex.'
+              : 'A free path through the official TikTok courses, explained for your brand, plus a hands-on module to decide what to sell with real data. Pass it and get the Easycomex certificate.'}
+          </p>
+          {user && total > 0 && (
+            <div className="mx-auto mt-6 max-w-sm">
+              <div className="flex justify-between text-xs font-bold text-muted-foreground">
+                <span>{es ? 'Tu avance' : 'Your progress'}</span>
+                <span>
+                  {hechasTotal}/{total}
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-100">
+                <div className="h-full rounded-full bg-green-600 transition-all" style={{ width: `${(hechasTotal / total) * 100}%` }} />
+              </div>
+            </div>
+          )}
+          {!user && !cargandoSesion && (
+            <p className="mt-5 text-sm text-muted-foreground">
+              {es ? 'Puedes leer sin cuenta. ' : 'You can read without an account. '}
+              <Link href="/login?next=/academia" className="font-bold text-accent underline">
+                {es ? 'Entra para guardar tu avance' : 'Log in to save your progress'}
+              </Link>
+            </p>
+          )}
+        </section>
+
+        {datos?.certificado && (
+          <section className="my-8 space-y-5 rounded-3xl bg-gradient-to-b from-green-50 to-white p-5 md:p-8">
+            <p className="flex items-center justify-center gap-2 text-center text-lg font-black text-green-800 print:hidden">
+              <BadgeCheck size={20} /> {es ? '¡Aprobaste! Este es tu certificado' : 'You passed! Here is your certificate'}
+            </p>
+            <TarjetaCertificado c={datos.certificado} />
+            <AccionesCertificado c={datos.certificado} es={es} />
+          </section>
+        )}
+
+        {error && <p className="my-4 rounded-xl bg-red-50 p-3 text-center text-sm text-red-700">{error}</p>}
+        {!datos && !error && (
+          <p className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
+            <Loader2 className="animate-spin" size={18} /> {es ? 'Cargando…' : 'Loading…'}
+          </p>
+        )}
+
+        <div className="space-y-6 pb-12 print:hidden">
+          {datos?.modulos.map((m, mi) => {
+            const n = m.lecciones.filter((l) => hechas.has(l.id)).length;
+            return (
+              <section key={m.id} className="rounded-3xl border border-gray-100 bg-white p-5 app-shadow md:p-8">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+                    {es ? 'Módulo' : 'Module'} {mi + 1}
+                  </span>
+                  {m.gratis ? (
+                    <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-[11px] font-bold text-green-700">{es ? 'Gratis' : 'Free'}</span>
+                  ) : (
+                    <span className="rounded-full bg-orange-50 px-2.5 py-0.5 text-[11px] font-bold text-accent">
+                      {m.bloqueado ? (es ? 'Premium' : 'Premium') : es ? 'Desbloqueado' : 'Unlocked'}
+                    </span>
+                  )}
+                  {m.certifica && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/5 px-2.5 py-0.5 text-[11px] font-bold text-primary">
+                      <Award size={11} /> {es ? 'Con certificado Easycomex' : 'Easycomex certificate'}
+                    </span>
+                  )}
+                  {!m.certifica && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-gray-50 px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
+                      <PlayCircle size={11} /> {es ? 'Cursos oficiales de TikTok' : 'Official TikTok courses'}
+                    </span>
+                  )}
+                </div>
+                <h2 className="mt-3 text-xl font-black text-primary md:text-2xl">{m.titulo}</h2>
+                <p className="mt-1.5 text-sm text-muted-foreground">{m.descripcion}</p>
+                {user && !m.bloqueado && (
+                  <p className="mt-2 text-xs font-bold text-green-700">
+                    {n}/{m.lecciones.length} {es ? 'lecciones hechas' : 'lessons done'}
+                  </p>
+                )}
+
+                <ul className="mt-4">
+                  {m.lecciones.map((l, i) => (
+                    <FilaLeccion
+                      key={l.id}
+                      l={l}
+                      n={i + 1}
+                      m={m}
+                      hecha={hechas.has(l.id)}
+                      abierta={abierta === l.id}
+                      onAbrir={() => setAbierta((a) => (a === l.id ? null : l.id))}
+                      onMarcar={() => void marcar(m, l)}
+                      guardando={guardando === l.id}
+                      puedeMarcar={Boolean(token)}
+                      es={es}
+                    />
+                  ))}
+                </ul>
+
+                {m.bloqueado && (
+                  <div className="mt-5 rounded-2xl bg-gradient-to-br from-primary to-indigo-950 p-5 text-white">
+                    <p className="flex items-center gap-2 font-black">
+                      <Sparkles size={17} className="text-orange-300" /> {es ? 'Desbloquea el módulo y tu certificado' : 'Unlock the module and your certificate'}
+                    </p>
+                    <p className="mt-1.5 text-sm text-indigo-100">
+                      {es
+                        ? 'Pago único. Incluye las 6 lecciones, la evaluación y el certificado de Easycomex con código verificable para tu hoja de vida y LinkedIn.'
+                        : 'One-time payment. Includes the 6 lessons, the assessment and the Easycomex certificate with a verifiable code for your resume and LinkedIn.'}
+                    </p>
+                    {user ? (
+                      <button type="button" onClick={comprar} className="tap-scale-sm mt-4 inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-3 text-sm font-bold text-white">
+                        <Lock size={15} /> {es ? 'Desbloquear' : 'Unlock'} {precio ? `· ${precio}` : ''}
+                      </button>
+                    ) : (
+                      <Link href="/login?next=/academia" className="tap-scale-sm mt-4 inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-3 text-sm font-bold text-white">
+                        {es ? 'Entra para desbloquearlo' : 'Log in to unlock'} <ArrowRight size={15} />
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+
+          {datos && moduloCert && !moduloCert.bloqueado && !datos.certificado && (
+            listoParaEvaluar && token ? (
+              <Evaluacion datos={datos} token={token} onCertificado={(c) => setDatos((d) => (d ? { ...d, certificado: c } : d))} es={es} />
+            ) : (
+              <p className="rounded-2xl bg-secondary/60 p-4 text-center text-sm text-muted-foreground">
+                <Award size={16} className="mr-1 inline text-accent" />
+                {es ? 'La evaluación final se abre cuando marques como hechas todas las lecciones del módulo «Qué vender».' : 'The final assessment opens once every lesson of the “What to sell” module is marked done.'}
+              </p>
+            )
+          )}
+        </div>
+      </div>
+
+      <CheckoutSheet
+        item={hoja}
+        open={Boolean(hoja)}
+        busy={comprando}
+        error={errorPago}
+        onConfirm={() => void confirmar()}
+        onClose={() => {
+          setHoja(null);
+          setComprando(false);
+        }}
+      />
+    </div>
+  );
+}

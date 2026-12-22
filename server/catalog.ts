@@ -31,7 +31,8 @@ export type PlanId =
   | 'tokens_600'
   | 'tokens_100'
   | 'reporte_detalle'
-  | 'reporte_pronostico';
+  | 'reporte_pronostico'
+  | 'academia';
 
 export interface CatalogItem {
   label: string;
@@ -219,6 +220,15 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
     usdCents: 9990,
     copEnv: 'PRICE_REPORTE_PRONOSTICO_COP',
     stripePriceEnv: 'STRIPE_PRICE_REPORTE_PRONOSTICO',
+  },
+  // Academia Easycomex: el módulo «Qué vender» y su certificado. El primer
+  // módulo es gratis. Se desbloquea con la fila pagada en `payments`.
+  academia: {
+    label: 'Academia Easycomex: módulo Qué vender y certificado',
+    labelEn: 'Easycomex Academy: What to sell module and certificate',
+    usdCents: 2990,
+    copEnv: 'PRICE_ACADEMIA_COP',
+    stripePriceEnv: 'STRIPE_PRICE_ACADEMIA',
   },
 };
 

@@ -27,7 +27,8 @@ export type CheckoutPlan =
   | 'tokens_600'
   | 'tokens_100'
   | 'reporte_detalle'
-  | 'reporte_pronostico';
+  | 'reporte_pronostico'
+  | 'academia';
 
 export type CheckoutFailure =
   /** Plan a medida: no se compra de un botón, se habla con el equipo. */
