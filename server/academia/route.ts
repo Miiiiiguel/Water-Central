@@ -4,12 +4,13 @@ import type { User } from '@supabase/supabase-js';
 import { esCuentaMaestra } from '../maestros';
 import { getSupabaseAdmin, getUserFromRequest } from '../supabaseAdmin';
 import { requireUser } from '../auth';
-import { APROBAR_CON, EXAMEN, MODULOS, NOMBRE_CERTIFICADO, corregir, leccionDe, moduloDe, type Modulo } from './contenido';
-import { guardarCertificado, guardarProgreso, leerCertificado, leerProgreso, nuevoCodigo, type Progreso } from './almacen';
+import { APROBAR_CON, MODULOS, corregir, examenDe, leccionDe, moduloDe, type Modulo } from './contenido';
+import { guardarCertificado, guardarProgreso, leerCertificado, leerProgreso, nuevoCodigo, type Certificado, type Progreso } from './almacen';
 
 // La Academia Easycomex. El módulo gratis se lee sin cuenta; el avance se
-// guarda con cuenta. El módulo «Qué vender» y su certificado se
-// desbloquean con la compra `academia` (o siendo del equipo).
+// guarda con cuenta. Cada módulo termina en una evaluación y un
+// certificado de Easycomex. El módulo «Qué vender» se desbloquea con la
+// compra `academia` (o siendo del equipo).
 
 export const PLAN_ACADEMIA = 'academia';
 const MAX_INTENTOS_DIA = 5;
@@ -33,15 +34,18 @@ export function vistaModulos(abierto: boolean) {
       descripcion: m.descripcion,
       gratis: m.gratis,
       certifica: m.certifica,
+      certificado: m.certificado,
       bloqueado: !visible,
       lecciones: m.lecciones.map((l) => ({ id: l.id, titulo: l.titulo, minutos: l.minutos, ...(visible ? { bloques: l.bloques } : {}) })),
+      examen: visible && m.certifica ? examenDe(m.id).map((p) => ({ id: p.id, texto: p.texto, opciones: p.opciones })) : null,
+      ...(m.siguiente ? { siguiente: m.siguiente } : {}),
     };
   });
 }
 
-const leccionesDe = (m: Modulo) => m.lecciones.map((l) => l.id);
-const completo = (m: Modulo, p: Progreso) => leccionesDe(m).every((id) => p.hechas.includes(id));
+const completo = (m: Modulo, p: Progreso) => m.lecciones.every((l) => p.hechas.includes(l.id));
 const hoy = () => new Date().toISOString().slice(0, 10);
+const intentosHoy = (p: Progreso, modulo: string) => p.intentos.filter((i) => i.fecha.startsWith(hoy()) && (i.modulo ?? 'que-vender') === modulo).length;
 
 export const academiaRouter = express.Router();
 
@@ -50,17 +54,22 @@ academiaRouter.get('/academia', async (req, res) => {
   const abierto = await desbloqueada(user);
   const admin = getSupabaseAdmin();
   const progreso = user && admin ? await leerProgreso(admin, user.id).catch(() => null) : null;
-  const certificado = progreso?.certificado && admin ? await leerCertificado(admin, progreso.certificado).catch(() => null) : null;
+  const certificados: Record<string, Certificado> = {};
+  if (progreso && admin) {
+    for (const [modulo, codigo] of Object.entries(progreso.certificados)) {
+      const c = await leerCertificado(admin, codigo).catch(() => null);
+      if (c) certificados[modulo] = c;
+    }
+  }
   res.json({
     modulos: vistaModulos(abierto),
     desbloqueada: abierto,
-    progreso: progreso ? { hechas: progreso.hechas, intentosHoy: progreso.intentos.filter((i) => i.fecha.startsWith(hoy())).length } : null,
-    examen: abierto ? EXAMEN.map((p) => ({ id: p.id, texto: p.texto, opciones: p.opciones })) : null,
+    progreso: progreso
+      ? { hechas: progreso.hechas, intentosHoy: Object.fromEntries(MODULOS.map((m) => [m.id, intentosHoy(progreso, m.id)])) }
+      : null,
     aprobarCon: APROBAR_CON,
-    totalPreguntas: EXAMEN.length,
     maxIntentosDia: MAX_INTENTOS_DIA,
-    nombreCertificado: NOMBRE_CERTIFICADO,
-    certificado,
+    certificados,
   });
 });
 
@@ -88,6 +97,7 @@ academiaRouter.post('/academia/leccion', requireUser(), async (req, res) => {
 });
 
 const examenSchema = z.object({
+  modulo: z.string().max(40).default('que-vender'),
   respuestas: z.record(z.string().max(10), z.number().int().min(0).max(10)),
   nombre: z.string().trim().min(3).max(80),
 });
@@ -95,27 +105,30 @@ const examenSchema = z.object({
 academiaRouter.post('/academia/examen', requireUser(), async (req, res) => {
   const parsed = examenSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'datos_invalidos', message: 'Escribe tu nombre completo como quieres que salga en el certificado.' });
+  const modulo = moduloDe(parsed.data.modulo);
+  if (!modulo || !modulo.certifica) return res.status(404).json({ error: 'no_existe' });
   const user = res.locals.auth!.user;
-  if (!(await desbloqueada(user))) return res.status(402).json({ error: 'bloqueado' });
+  if (!modulo.gratis && !(await desbloqueada(user))) return res.status(402).json({ error: 'bloqueado' });
   const admin = getSupabaseAdmin();
   if (!admin) return res.status(503).json({ error: 'sin_almacen' });
-  const modulo = MODULOS.find((m) => m.certifica)!;
+  const examen = examenDe(modulo.id);
   try {
     const p = await leerProgreso(admin, user.id);
     if (!completo(modulo, p)) return res.status(409).json({ error: 'faltan_lecciones', message: 'Termina todas las lecciones del módulo antes de la evaluación.' });
-    if (p.intentos.filter((i) => i.fecha.startsWith(hoy())).length >= MAX_INTENTOS_DIA) {
+    if (intentosHoy(p, modulo.id) >= MAX_INTENTOS_DIA) {
       return res.status(429).json({ error: 'muchos_intentos', message: `Ya usaste los ${MAX_INTENTOS_DIA} intentos de hoy. Repasa las lecciones y vuelve mañana.` });
     }
-    const r = corregir(parsed.data.respuestas);
-    p.intentos.push({ fecha: new Date().toISOString(), aciertos: r.aciertos });
+    const r = corregir(examen, parsed.data.respuestas);
+    p.intentos.push({ fecha: new Date().toISOString(), aciertos: r.aciertos, modulo: modulo.id });
     // Solo se dice cuáles fallaron, no cuál era la correcta.
-    const falladas = EXAMEN.filter((q) => parsed.data.respuestas[q.id] !== q.correcta).map((q) => q.id);
+    const falladas = examen.filter((q) => parsed.data.respuestas[q.id] !== q.correcta).map((q) => q.id);
 
-    let certificado = p.certificado ? await leerCertificado(admin, p.certificado) : null;
+    const previo = p.certificados[modulo.id];
+    let certificado = previo ? await leerCertificado(admin, previo) : null;
     if (r.aprobado && !certificado) {
-      certificado = { codigo: nuevoCodigo(), nombre: parsed.data.nombre, curso: NOMBRE_CERTIFICADO, fecha: new Date().toISOString(), aciertos: r.aciertos, total: r.total };
+      certificado = { codigo: nuevoCodigo(), modulo: modulo.id, nombre: parsed.data.nombre, curso: modulo.certificado, fecha: new Date().toISOString(), aciertos: r.aciertos, total: r.total };
       await guardarCertificado(admin, certificado);
-      p.certificado = certificado.codigo;
+      p.certificados[modulo.id] = certificado.codigo;
     }
     await guardarProgreso(admin, user.id, p);
     res.json({ ...r, falladas, certificado: r.aprobado ? certificado : null });

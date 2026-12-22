@@ -4,9 +4,11 @@
 // Easycomex: los botones de las lecciones llevan solo a herramientas de la
 // app, nunca a otro sitio.
 //
-// Módulo 1 (gratis): TikTok Shop desde cero para marcas latinas.
-// Módulo 2 (pago): qué vender, decidido con datos. Al aprobar su
-// evaluación, Easycomex entrega su certificado.
+// Módulo 1 (gratis): TikTok Shop desde cero para marcas latinas. Al
+// aprobar su evaluación, Easycomex entrega su certificado, y el paso
+// siguiente es la certificación oficial de TikTok, que solo entrega TikTok
+// en su sitio (es el único enlace que sale de Easycomex).
+// Módulo 2 (pago): qué vender, decidido con datos, con su certificado.
 
 export type Bloque =
   | { t: 'p'; texto: string }
@@ -29,7 +31,15 @@ export interface Modulo {
   gratis: boolean;
   /** Al aprobar la evaluación de este módulo se entrega el certificado de Easycomex. */
   certifica: boolean;
+  /** El nombre del programa que sale en el certificado. */
+  certificado: string;
   lecciones: Leccion[];
+  /**
+   * Lo que sigue al aprobar: se muestra junto al certificado. Es lo único
+   * que puede llevar fuera de Easycomex (la certificación oficial de TikTok
+   * solo la entrega TikTok).
+   */
+  siguiente?: { titulo: string; texto: string; puntos: string[]; boton: string; href: string };
 }
 
 export interface Pregunta {
@@ -46,7 +56,20 @@ export const MODULOS: Modulo[] = [
     titulo: 'TikTok Shop desde cero para marcas latinas',
     descripcion: 'Cómo funciona TikTok, cómo abrir y preparar tu tienda, cómo hacer videos que venden, trabajar con creadores y escalar con publicidad. Todo pensado para una marca latina que quiere vender en EE. UU.',
     gratis: true,
-    certifica: false,
+    certifica: true,
+    certificado: 'TikTok Shop para marcas latinas',
+    siguiente: {
+      titulo: 'Siguiente nivel: la certificación oficial de TikTok',
+      texto: 'Con el certificado de Easycomex ya tienes las bases. Si además quieres la certificación oficial de TikTok («TikTok Media Buying Professional»), esa la entrega TikTok directamente, después de aprobar su examen en su sitio.',
+      puntos: [
+        'Es un examen supervisado de unos 110 minutos, en el sitio de TikTok.',
+        'Está pensado para quien ya maneja campañas de publicidad en TikTok; TikTok recomienda al menos un año de experiencia.',
+        'TikTok ofrece una guía de estudio y exámenes de práctica antes del examen real.',
+        'La certificación dura dos años y se puede agregar a LinkedIn.',
+      ],
+      boton: 'Ir a la certificación oficial de TikTok',
+      href: 'https://www.tiktokacademy.com/student/path/2552988-certification-exam-prep',
+    },
     lecciones: [
       {
         id: 'tt-basicos',
@@ -185,6 +208,7 @@ export const MODULOS: Modulo[] = [
     descripcion: 'Cómo encontrar un producto que ya se está vendiendo en EE. UU., validar la demanda, estudiar a la competencia y llegar a números antes de invertir. Con evaluación y certificado de Easycomex.',
     gratis: false,
     certifica: true,
+    certificado: 'Qué vender en EE. UU.: decisiones con datos',
     lecciones: [
       {
         id: 'qv-datos',
@@ -283,7 +307,21 @@ export const MODULOS: Modulo[] = [
   },
 ];
 
-/** La evaluación del módulo «Qué vender». Se aprueba con 8 de 10. */
+/** La evaluación del módulo de TikTok Shop. */
+export const EXAMEN_TIKTOK: Pregunta[] = [
+  { id: 't1', texto: '¿Qué señal pesa más para que TikTok le muestre tu video a más gente?', opciones: ['La cantidad de seguidores', 'Que la gente lo vea hasta el final', 'Usar muchos hashtags', 'Publicarlo a medianoche'], correcta: 1 },
+  { id: 't2', texto: 'En TikTok, una marca nueva sin seguidores…', opciones: ['No puede llegar a mucha gente', 'Puede llegar a millones si el video retiene', 'Debe comprar seguidores primero', 'Solo vende con transmisiones en vivo'], correcta: 1 },
+  { id: 't3', texto: '¿De dónde vienen la mayoría de las ventas en TikTok Shop?', opciones: ['De la vitrina de la tienda', 'De los videos con el producto etiquetado', 'De los mensajes directos', 'De correos electrónicos'], correcta: 1 },
+  { id: 't4', texto: '¿Por qué conviene tener el inventario en EE. UU.?', opciones: ['Porque el cliente espera recibir en pocos días', 'Porque es obligatorio para abrir la cuenta', 'Para no pagar arancel', 'No importa dónde esté'], correcta: 0 },
+  { id: 't5', texto: '¿Qué debe pasar en los primeros 2 segundos de un video que vende?', opciones: ['Mostrar el logo de la marca', 'Un gancho que detenga a quien mira', 'Decir el precio', 'Una introducción larga'], correcta: 1 },
+  { id: 't6', texto: '¿Cuál es el orden de un video que vende?', opciones: ['Precio, logo, despedida', 'Gancho, problema, producto en acción, prueba, llamado a comprar', 'Historia de la empresa y luego el producto', 'Solo el producto girando'], correcta: 1 },
+  { id: 't7', texto: '¿Por qué poner subtítulos siempre?', opciones: ['Porque TikTok lo exige', 'Porque mucha gente ve los videos sin sonido', 'Para ocupar la pantalla', 'No hacen falta'], correcta: 1 },
+  { id: 't8', texto: '¿Cómo cobran los creadores afiliados?', opciones: ['Un pago fijo por adelantado', 'Una comisión solo cuando venden', 'Por cada vista', 'No cobran'], correcta: 1 },
+  { id: 't9', texto: 'Para medir si un video vende o solo entretiene, mira…', opciones: ['Los «me gusta»', 'Las ventas por cada mil vistas', 'Los seguidores nuevos', 'La duración'], correcta: 1 },
+  { id: 't10', texto: '¿A qué videos conviene ponerles publicidad?', opciones: ['A los que todavía no se han publicado', 'A los que ya vendieron solos', 'A todos por igual', 'A los más largos'], correcta: 1 },
+];
+
+/** La evaluación del módulo «Qué vender». */
 export const EXAMEN: Pregunta[] = [
   { id: 'e1', texto: '¿Cuál es la mejor señal de que un producto tiene demanda en EE. UU.?', opciones: ['Que nadie lo vende todavía', 'Que ya se vende mucho y lo puedes hacer distinto o mejor', 'Que tiene muchas vistas en un video', 'Que a tu familia le gusta'], correcta: 1 },
   { id: 'e2', texto: 'En TikTok Shop, ¿qué conviene mirar primero para medir demanda?', opciones: ['Las vistas de los videos', 'Los seguidores de la marca', 'Las ventas y su crecimiento', 'La cantidad de comentarios'], correcta: 2 },
@@ -297,14 +335,16 @@ export const EXAMEN: Pregunta[] = [
   { id: 'e10', texto: 'Si el análisis financiero no muestra punto de equilibrio, ¿qué haces?', opciones: ['Igual lo lanzo', 'Subo el precio, bajo el costo o cambio de producto', 'Aumento la publicidad sin cambiar nada más', 'Espero a que mejore solo'], correcta: 1 },
 ];
 
+/** Se aprueba con 8 de 10. */
 export const APROBAR_CON = 8;
-export const NOMBRE_CERTIFICADO = 'Qué vender en EE. UU.: decisiones con datos';
+
+export const examenDe = (moduloId: string): Pregunta[] => (moduloId === 'ruta-tiktok' ? EXAMEN_TIKTOK : moduloId === 'que-vender' ? EXAMEN : []);
 
 export const moduloDe = (id: string) => MODULOS.find((m) => m.id === id) ?? null;
 export const leccionDe = (m: Modulo, id: string) => m.lecciones.find((l) => l.id === id) ?? null;
 
-/** Corrige la evaluación: cuántas acertó (las respuestas faltantes cuentan como malas). */
-export function corregir(respuestas: Record<string, number>): { aciertos: number; total: number; aprobado: boolean } {
-  const aciertos = EXAMEN.filter((p) => respuestas[p.id] === p.correcta).length;
-  return { aciertos, total: EXAMEN.length, aprobado: aciertos >= APROBAR_CON };
+/** Corrige la evaluación de un módulo (las respuestas faltantes cuentan como malas). */
+export function corregir(examen: Pregunta[], respuestas: Record<string, number>): { aciertos: number; total: number; aprobado: boolean } {
+  const aciertos = examen.filter((p) => respuestas[p.id] === p.correcta).length;
+  return { aciertos, total: examen.length, aprobado: aciertos >= APROBAR_CON };
 }

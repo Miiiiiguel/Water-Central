@@ -22,12 +22,19 @@ export interface Modulo {
   descripcion: string;
   gratis: boolean;
   certifica: boolean;
+  /** El nombre del programa que sale en el certificado. */
+  certificado: string;
   bloqueado: boolean;
   lecciones: Leccion[];
+  /** Preguntas de la evaluación (sin respuestas); null si está bloqueado. */
+  examen: { id: string; texto: string; opciones: string[] }[] | null;
+  /** Lo que sigue al aprobar (la certificación oficial de TikTok, que entrega TikTok). */
+  siguiente?: { titulo: string; texto: string; puntos: string[]; boton: string; href: string };
 }
 
 export interface Certificado {
   codigo: string;
+  modulo?: string;
   nombre: string;
   curso: string;
   fecha: string;
@@ -38,13 +45,11 @@ export interface Certificado {
 export interface Academia {
   modulos: Modulo[];
   desbloqueada: boolean;
-  progreso: { hechas: string[]; intentosHoy: number } | null;
-  examen: { id: string; texto: string; opciones: string[] }[] | null;
+  progreso: { hechas: string[]; intentosHoy: Record<string, number> } | null;
   aprobarCon: number;
-  totalPreguntas: number;
   maxIntentosDia: number;
-  nombreCertificado: string;
-  certificado: Certificado | null;
+  /** El certificado de cada módulo aprobado, por id de módulo. */
+  certificados: Record<string, Certificado>;
 }
 
 export interface ResultadoExamen {
@@ -74,11 +79,11 @@ export async function marcarLeccion(token: string, modulo: string, leccion: stri
   return j.hechas;
 }
 
-export async function enviarExamen(token: string, respuestas: Record<string, number>, nombre: string): Promise<ResultadoExamen> {
+export async function enviarExamen(token: string, modulo: string, respuestas: Record<string, number>, nombre: string): Promise<ResultadoExamen> {
   const r = await fetch('/api/academia/examen', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...auth(token) },
-    body: JSON.stringify({ respuestas, nombre }),
+    body: JSON.stringify({ modulo, respuestas, nombre }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.message ?? 'No se pudo enviar la evaluación. Intenta de nuevo.');

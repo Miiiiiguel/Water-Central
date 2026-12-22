@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { APROBAR_CON, EXAMEN, MODULOS, corregir } from './contenido';
+import { APROBAR_CON, EXAMEN, EXAMEN_TIKTOK, MODULOS, corregir } from './contenido';
 import { codigoValido, nuevoCodigo } from './almacen';
 import { vistaModulos } from './route';
 
 describe('academia', () => {
   it('cada pregunta tiene su respuesta entre las opciones y los ids no se repiten', () => {
-    for (const p of EXAMEN) expect(p.opciones[p.correcta]).toBeDefined();
-    expect(new Set(EXAMEN.map((p) => p.id)).size).toBe(EXAMEN.length);
+    for (const ex of [EXAMEN, EXAMEN_TIKTOK]) {
+      for (const p of ex) expect(p.opciones[p.correcta]).toBeDefined();
+      expect(new Set(ex.map((p) => p.id)).size).toBe(ex.length);
+      expect(ex.length).toBeGreaterThanOrEqual(APROBAR_CON);
+    }
     const lecciones = MODULOS.flatMap((m) => m.lecciones.map((l) => l.id));
     expect(new Set(lecciones).size).toBe(lecciones.length);
   });
@@ -15,18 +18,20 @@ describe('academia', () => {
     const acciones = MODULOS.flatMap((m) => m.lecciones.flatMap((l) => l.bloques)).filter((b) => b.t === 'accion');
     expect(acciones.length).toBeGreaterThan(0);
     for (const a of acciones) expect(a.t === 'accion' && /^\/(?!\/)/.test(a.href)).toBe(true);
-    expect(JSON.stringify(MODULOS)).not.toMatch(/https?:\/\//);
+    // Lo único que sale es el paso siguiente: la certificación oficial de TikTok.
+    expect(JSON.stringify(MODULOS.map((m) => m.lecciones))).not.toMatch(/https?:\/\//);
+    expect(MODULOS.find((m) => m.id === 'ruta-tiktok')!.siguiente!.href).toMatch(/^https:\/\/www\.tiktokacademy\.com\//);
   });
 
   it('corrige: aprueba con el mínimo y no con uno menos', () => {
     const todas = Object.fromEntries(EXAMEN.map((p) => [p.id, p.correcta]));
-    expect(corregir(todas)).toEqual({ aciertos: EXAMEN.length, total: EXAMEN.length, aprobado: true });
+    expect(corregir(EXAMEN, todas)).toEqual({ aciertos: EXAMEN.length, total: EXAMEN.length, aprobado: true });
     const justo = { ...todas };
     EXAMEN.slice(0, EXAMEN.length - APROBAR_CON).forEach((p) => (justo[p.id] = (p.correcta + 1) % p.opciones.length));
-    expect(corregir(justo).aprobado).toBe(true);
+    expect(corregir(EXAMEN, justo).aprobado).toBe(true);
     const corto = { ...justo, [EXAMEN[EXAMEN.length - 1].id]: (EXAMEN[EXAMEN.length - 1].correcta + 1) % 4 };
-    expect(corregir(corto).aprobado).toBe(false);
-    expect(corregir({}).aciertos).toBe(0);
+    expect(corregir(EXAMEN, corto).aprobado).toBe(false);
+    expect(corregir(EXAMEN, {}).aciertos).toBe(0);
   });
 
   it('sin desbloquear, el módulo de pago no manda su contenido', () => {
@@ -37,6 +42,9 @@ describe('academia', () => {
     expect(cerrado.find((m) => m.gratis)!.lecciones.every((l) => 'bloques' in l)).toBe(true);
     expect(vistaModulos(true).every((m) => !m.bloqueado && m.lecciones.every((l) => 'bloques' in l))).toBe(true);
     expect(JSON.stringify(vistaModulos(true))).not.toContain('correcta');
+    expect(JSON.stringify(vistaModulos(false))).not.toContain('correcta');
+    expect(pago.examen).toBeNull();
+    expect(cerrado.find((m) => m.gratis)!.examen!.length).toBe(EXAMEN_TIKTOK.length);
   });
 
   it('los códigos de certificado tienen el formato que se verifica', () => {

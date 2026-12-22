@@ -7,10 +7,10 @@ import { openExternal } from '@/lib/native';
 export function TarjetaCertificado({ c }: { c: Certificado }) {
   const fecha = new Date(c.fecha).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
   return (
-    <div id="certificado" className="certificado-imprimible relative mx-auto aspect-[1.414] w-full max-w-3xl overflow-hidden rounded-2xl border-[6px] border-double border-primary/80 bg-white p-[4%] text-center shadow-xl print:shadow-none">
+    <div id={`cert-${c.codigo}`} className="certificado-imprimible relative mx-auto w-full sm:aspect-[1.414] max-w-3xl overflow-hidden rounded-2xl border-[6px] border-double border-primary/80 bg-white p-[4%] text-center shadow-xl print:shadow-none">
       <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-orange-500/10" />
       <div className="pointer-events-none absolute -bottom-20 -left-20 h-56 w-56 rounded-full bg-primary/5" />
-      <div className="relative flex h-full flex-col items-center justify-between">
+      <div className="relative flex h-full flex-col items-center justify-between gap-5 sm:gap-0">
         <div>
           <p className="font-logo text-[clamp(18px,4vw,30px)] tracking-tight">
             <span className="text-accent">easy</span>
@@ -41,13 +41,21 @@ export function TarjetaCertificado({ c }: { c: Certificado }) {
   );
 }
 
+/** Imprime (o guarda en PDF) solo este certificado, aunque haya otros en la página. */
+function imprimir(codigo: string) {
+  const otros = Array.from(document.querySelectorAll('.certificado-imprimible')).filter((el) => el.id !== `cert-${codigo}`);
+  otros.forEach((el) => el.classList.add('no-imprimir'));
+  window.print();
+  otros.forEach((el) => el.classList.remove('no-imprimir'));
+}
+
 /** Descargar, compartir en LinkedIn y copiar el enlace de verificación. */
 export function AccionesCertificado({ c, es }: { c: Certificado; es: boolean }) {
   const [copiado, setCopiado] = useState(false);
   const btn = 'tap-scale-sm inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold';
   return (
     <div className="flex flex-wrap justify-center gap-2 print:hidden">
-      <button type="button" onClick={() => window.print()} className={`${btn} bg-primary text-white`}>
+      <button type="button" onClick={() => imprimir(c.codigo)} className={`${btn} bg-primary text-white`}>
         <Download size={15} /> {es ? 'Descargar en PDF' : 'Download as PDF'}
       </button>
       <a

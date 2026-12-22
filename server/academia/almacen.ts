@@ -8,12 +8,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface Progreso {
   hechas: string[];
-  intentos: { fecha: string; aciertos: number }[];
-  certificado: string | null;
+  intentos: { fecha: string; aciertos: number; modulo?: string }[];
+  /** Código del certificado de cada módulo aprobado. */
+  certificados: Record<string, string>;
 }
 
 export interface Certificado {
   codigo: string;
+  modulo?: string;
   nombre: string;
   curso: string;
   fecha: string;
@@ -48,15 +50,21 @@ async function escribirJson(admin: SupabaseClient, ruta: string, x: unknown) {
   if (error) throw new Error(`No se pudo guardar: ${error.message}`);
 }
 
-const vacio = (): Progreso => ({ hechas: [], intentos: [], certificado: null });
+const vacio = (): Progreso => ({ hechas: [], intentos: [], certificados: {} });
 
 export async function leerProgreso(admin: SupabaseClient, userId: string): Promise<Progreso> {
-  const j = (await leerJson(admin, `progreso/${userId}.json`)) as Partial<Progreso> | null;
+  const j = (await leerJson(admin, `progreso/${userId}.json`)) as (Partial<Progreso> & { certificado?: unknown }) | null;
   if (!j) return vacio();
+  const certificados: Record<string, string> = {};
+  if (j.certificados && typeof j.certificados === 'object') {
+    for (const [k, v] of Object.entries(j.certificados)) if (typeof v === 'string') certificados[k] = v;
+  }
+  // Antes había un solo certificado: el de «Qué vender».
+  if (typeof j.certificado === 'string' && !certificados['que-vender']) certificados['que-vender'] = j.certificado;
   return {
     hechas: Array.isArray(j.hechas) ? j.hechas.filter((s): s is string => typeof s === 'string').slice(0, 200) : [],
     intentos: Array.isArray(j.intentos) ? j.intentos.filter((i) => i && typeof i.fecha === 'string' && typeof i.aciertos === 'number').slice(-50) : [],
-    certificado: typeof j.certificado === 'string' ? j.certificado : null,
+    certificados,
   };
 }
 

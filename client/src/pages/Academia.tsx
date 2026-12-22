@@ -6,13 +6,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen } from '@/lib/academia';
 import { checkoutMessage, fetchCatalog, startCheckout } from '@/lib/checkout';
 import { trackInitiateCheckout } from '@/lib/analytics';
-import { isNative } from '@/lib/native';
+import { isNative, openExternal } from '@/lib/native';
 import CheckoutSheet, { type CheckoutItem } from '@/components/CheckoutSheet';
 import { AccionesCertificado, TarjetaCertificado } from '@/components/academia/Certificado';
 
-// La Academia Easycomex: TikTok Shop desde cero (gratis) y «Qué vender»,
-// con evaluación y certificado de Easycomex. Todo se estudia aquí: las
-// lecciones solo llevan a herramientas de la app.
+// La Academia Easycomex: TikTok Shop desde cero (gratis) y «Qué vender».
+// Cada módulo termina en una evaluación y un certificado de Easycomex. Todo
+// se estudia aquí; lo único que sale es, ya aprobado el módulo de TikTok,
+// el botón a la certificación oficial de TikTok (que solo entrega TikTok).
 
 function Encabezado({ es }: { es: boolean }) {
   return (
@@ -136,23 +137,23 @@ function FilaLeccion({
   );
 }
 
-function Evaluacion({ datos, token, onCertificado, es }: { datos: Datos; token: string; onCertificado: (c: Certificado) => void; es: boolean }) {
+function Evaluacion({ datos, modulo, token, onCertificado, es }: { datos: Datos; modulo: Modulo; token: string; onCertificado: (c: Certificado) => void; es: boolean }) {
   const [respuestas, setRespuestas] = useState<Record<string, number>>({});
   const [nombre, setNombre] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultado, setResultado] = useState<ResultadoExamen | null>(null);
-  const preguntas = datos.examen ?? [];
+  const preguntas = modulo.examen ?? [];
   const completas = preguntas.every((p) => respuestas[p.id] !== undefined);
 
   const enviar = async () => {
     setEnviando(true);
     setError(null);
     try {
-      const r = await enviarExamen(token, respuestas, nombre);
+      const r = await enviarExamen(token, modulo.id, respuestas, nombre);
       setResultado(r);
       if (r.certificado) onCertificado(r.certificado);
-      window.scrollTo({ top: document.getElementById('evaluacion')?.offsetTop ?? 0, behavior: 'smooth' });
+      document.getElementById(`evaluacion-${modulo.id}`)?.scrollIntoView({ behavior: 'smooth' });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -160,10 +161,10 @@ function Evaluacion({ datos, token, onCertificado, es }: { datos: Datos; token: 
     }
   };
 
-  const intentosQuedan = datos.maxIntentosDia - (datos.progreso?.intentosHoy ?? 0);
+  const intentosQuedan = datos.maxIntentosDia - (datos.progreso?.intentosHoy[modulo.id] ?? 0);
 
   return (
-    <section id="evaluacion" className="rounded-3xl border border-gray-100 bg-white p-5 app-shadow md:p-8">
+    <section id={`evaluacion-${modulo.id}`} className="mt-6 rounded-3xl border border-orange-100 bg-orange-50/30 p-5 md:p-7">
       <div className="flex items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/10 text-accent">
           <Award size={22} />
@@ -172,8 +173,8 @@ function Evaluacion({ datos, token, onCertificado, es }: { datos: Datos; token: 
           <h3 className="text-xl font-black text-primary">{es ? 'Evaluación final' : 'Final assessment'}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {es
-              ? `${datos.totalPreguntas} preguntas. Apruebas con ${datos.aprobarCon} correctas y recibes tu certificado al instante. Tienes ${datos.maxIntentosDia} intentos por día.`
-              : `${datos.totalPreguntas} questions. Pass with ${datos.aprobarCon} correct answers and get your certificate instantly. ${datos.maxIntentosDia} attempts per day.`}
+              ? `${preguntas.length} preguntas. Apruebas con ${datos.aprobarCon} correctas y recibes al instante tu certificado «${modulo.certificado}». Tienes ${datos.maxIntentosDia} intentos por día.`
+              : `${preguntas.length} questions. Pass with ${datos.aprobarCon} correct answers and get your certificate instantly. ${datos.maxIntentosDia} attempts per day.`}
           </p>
         </div>
       </div>
@@ -345,7 +346,7 @@ export default function Academia() {
     setGuardando(l.id);
     try {
       const h = await marcarLeccion(token, m.id, l.id, !hechas.has(l.id));
-      setDatos((d) => (d ? { ...d, progreso: { hechas: h, intentosHoy: d.progreso?.intentosHoy ?? 0 } } : d));
+      setDatos((d) => (d ? { ...d, progreso: { hechas: h, intentosHoy: d.progreso?.intentosHoy ?? {} } } : d));
       // Al marcarla, pasa sola a la siguiente lección del módulo.
       if (!hechas.has(l.id)) {
         const i = m.lecciones.findIndex((x) => x.id === l.id);
@@ -395,8 +396,6 @@ export default function Academia() {
 
   const total = datos?.modulos.reduce((s, m) => s + m.lecciones.length, 0) ?? 0;
   const hechasTotal = datos?.modulos.reduce((s, m) => s + m.lecciones.filter((l) => hechas.has(l.id)).length, 0) ?? 0;
-  const moduloCert = datos?.modulos.find((m) => m.certifica);
-  const listoParaEvaluar = Boolean(moduloCert && !moduloCert.bloqueado && moduloCert.lecciones.every((l) => hechas.has(l.id)));
 
   return (
     <div className="min-h-screen bg-white pb-24 md:pb-0">
@@ -438,15 +437,6 @@ export default function Academia() {
           )}
         </section>
 
-        {datos?.certificado && (
-          <section className="my-8 space-y-5 rounded-3xl bg-gradient-to-b from-green-50 to-white p-5 md:p-8">
-            <p className="flex items-center justify-center gap-2 text-center text-lg font-black text-green-800 print:hidden">
-              <BadgeCheck size={20} /> {es ? '¡Aprobaste! Este es tu certificado' : 'You passed! Here is your certificate'}
-            </p>
-            <TarjetaCertificado c={datos.certificado} />
-            <AccionesCertificado c={datos.certificado} es={es} />
-          </section>
-        )}
 
         {error && <p className="my-4 rounded-xl bg-red-50 p-3 text-center text-sm text-red-700">{error}</p>}
         {!datos && !error && (
@@ -455,7 +445,7 @@ export default function Academia() {
           </p>
         )}
 
-        <div className="space-y-6 pb-12 print:hidden">
+        <div className="space-y-6 pb-12">
           {datos?.modulos.map((m, mi) => {
             const n = m.lecciones.filter((l) => hechas.has(l.id)).length;
             return (
@@ -476,7 +466,7 @@ export default function Academia() {
                       <Award size={11} /> {es ? 'Con certificado Easycomex' : 'Easycomex certificate'}
                     </span>
                   )}
-                  {!m.certifica && (
+                  {m.gratis && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-gray-50 px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
                       <PlayCircle size={11} /> {es ? 'TikTok Shop' : 'TikTok Shop'}
                     </span>
@@ -508,6 +498,69 @@ export default function Academia() {
                   ))}
                 </ul>
 
+                {datos && m.certifica && !m.bloqueado && (
+                  datos.certificados[m.id] ? (
+                    <div className="mt-6 space-y-5 rounded-3xl bg-gradient-to-b from-green-50 to-white p-4 md:p-6">
+                      <p className="flex items-center justify-center gap-2 text-center text-lg font-black text-green-800 print:hidden">
+                        <BadgeCheck size={20} /> {es ? '¡Aprobaste! Este es tu certificado' : 'You passed! Here is your certificate'}
+                      </p>
+                      <TarjetaCertificado c={datos.certificados[m.id]} />
+                      <AccionesCertificado c={datos.certificados[m.id]} es={es} />
+                    </div>
+                  ) : m.lecciones.every((l) => hechas.has(l.id)) && token ? (
+                    <Evaluacion
+                      datos={datos}
+                      modulo={m}
+                      token={token}
+                      onCertificado={(c) => setDatos((d) => (d ? { ...d, certificados: { ...d.certificados, [m.id]: c } } : d))}
+                      es={es}
+                    />
+                  ) : (
+                    <p className="mt-5 rounded-2xl bg-secondary/60 p-4 text-center text-sm text-muted-foreground print:hidden">
+                      <Award size={16} className="mr-1 inline text-accent" />
+                      {es
+                        ? `Marca como hechas todas las lecciones y se abre la evaluación para tu certificado «${m.certificado}».`
+                        : `Mark every lesson as done to open the assessment for your “${m.certificado}” certificate.`}
+                    </p>
+                  )
+                )}
+
+                {m.siguiente && !m.bloqueado && (
+                  <div className={`mt-5 rounded-2xl border p-5 print:hidden ${datos?.certificados[m.id] ? 'border-primary/20 bg-primary/[0.03]' : 'border-dashed border-gray-200'}`}>
+                    <p className="flex items-center gap-2 font-black text-primary">
+                      <GraduationCap size={17} className="text-accent" /> {m.siguiente.titulo}
+                    </p>
+                    <p className="mt-1.5 text-sm text-muted-foreground">{m.siguiente.texto}</p>
+                    <ul className="mt-3 space-y-1.5 text-sm text-foreground/90">
+                      {m.siguiente.puntos.map((x, i) => (
+                        <li key={i} className="flex gap-2">
+                          <Check size={15} className="mt-0.5 shrink-0 text-green-600" />
+                          {x}
+                        </li>
+                      ))}
+                    </ul>
+                    {datos?.certificados[m.id] ? (
+                      <a
+                        href={m.siguiente.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          void openExternal(m.siguiente!.href);
+                        }}
+                        className="tap-scale-sm mt-4 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-white"
+                      >
+                        {m.siguiente.boton} <ArrowRight size={14} />
+                      </a>
+                    ) : (
+                      <p className="mt-3 text-xs font-bold text-muted-foreground">
+                        <Lock size={12} className="mr-1 inline" />
+                        {es ? 'Se habilita cuando apruebes la evaluación de este módulo.' : 'Unlocks once you pass this module’s assessment.'}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {m.bloqueado && (
                   <div className="mt-5 rounded-2xl bg-gradient-to-br from-primary to-indigo-950 p-5 text-white">
                     <p className="flex items-center gap-2 font-black">
@@ -533,16 +586,6 @@ export default function Academia() {
             );
           })}
 
-          {datos && moduloCert && !moduloCert.bloqueado && !datos.certificado && (
-            listoParaEvaluar && token ? (
-              <Evaluacion datos={datos} token={token} onCertificado={(c) => setDatos((d) => (d ? { ...d, certificado: c } : d))} es={es} />
-            ) : (
-              <p className="rounded-2xl bg-secondary/60 p-4 text-center text-sm text-muted-foreground">
-                <Award size={16} className="mr-1 inline text-accent" />
-                {es ? 'La evaluación final se abre cuando marques como hechas todas las lecciones del módulo «Qué vender».' : 'The final assessment opens once every lesson of the “What to sell” module is marked done.'}
-              </p>
-            )
-          )}
         </div>
       </div>
 

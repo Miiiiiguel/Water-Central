@@ -978,6 +978,7 @@ html, body {
   @page { size: A4 landscape; margin: 0; }
   body * { visibility: hidden !important; }
   .certificado-imprimible, .certificado-imprimible * { visibility: visible !important; }
+  .certificado-imprimible.no-imprimir, .certificado-imprimible.no-imprimir * { visibility: hidden !important; }
   .certificado-imprimible {
     position: fixed !important;
     inset: 0 !important;
