@@ -132,21 +132,21 @@
    "nombre": "Flores y plantas",
    "nombreEn": "Flowers & plants",
    "nodo": 3745171,
-   "productos": 240
+   "productos": 300
   },
   {
    "id": "bebidas",
    "nombre": "Bebidas",
    "nombreEn": "Beverages",
    "nodo": 16310231,
-   "productos": 100
+   "productos": 172
   },
   {
    "id": "abarrotes",
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 99
+   "productos": 104
   },
   {
    "id": "salud",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 6421,
+ "productos": 6558,
  "actualizado": "2026-12-22",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
