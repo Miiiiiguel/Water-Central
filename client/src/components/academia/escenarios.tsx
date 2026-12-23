@@ -85,7 +85,7 @@ const FOTOS: { n: number; re: RegExp; id: IdEscenario }[] = [
   { n: 16, re: /idea|plan|estrategia|objetivo|paso/i, id: 'idea' },
 ];
 
-export const urlFoto = (n: number) => `/academia/fotos/${String(n).padStart(2, '0')}.webp`;
+export const urlFoto = (n: number) => `/fotos-academia/${String(n).padStart(2, '0')}.webp`;
 
 export interface Visual {
   id: IdEscenario;
