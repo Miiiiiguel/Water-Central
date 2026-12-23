@@ -3,15 +3,35 @@
 // cómo es, con una mano que toca sola. Son dibujos de Easycomex con una
 // interfaz parecida a la app, no capturas.
 
-import { barraInferior, columnaDerecha, e, inicio, live, type ElementoSim, type PantallaSim } from './simulador';
+import {
+  analiticas,
+  barraInferior,
+  camaraRespuesta,
+  columnaDerecha,
+  conSubtitulos,
+  e,
+  hojaComentarios,
+  inicio,
+  live,
+  productosLive,
+  sonidos,
+  type ElementoSim,
+  type PantallaSim,
+} from './simulador';
 
 export interface Maqueta {
   pantallas: PantallaSim[];
   /** Qué se toca en cada pantalla antes de pasar a la siguiente. */
   toques: (string | null)[];
+  /** Lo que se lee debajo del celular (si no, «Toca …»). */
+  notas?: (string | null)[];
 }
 
-const m = (...pasos: [PantallaSim, string | null][]): Maqueta => ({ pantallas: pasos.map((p) => p[0]), toques: pasos.map((p) => p[1]) });
+type Paso = [PantallaSim, string | null] | [PantallaSim, string | null, string];
+const m = (...pasos: Paso[]): Maqueta => {
+  const base: Maqueta = { pantallas: pasos.map((p) => p[0]), toques: pasos.map((p) => p[1]) };
+  return pasos.some((p) => p[2]) ? { ...base, notas: pasos.map((p) => p[2] ?? null) } : base;
+};
 
 // ── Pantallas ──
 
@@ -35,8 +55,8 @@ const formularioInstantaneo = (): PantallaSim => ({
   emoji: '🧴',
   elementos: [
     e('hoja', 'panel', '', 0, 30, 100, 70),
-    e('titulo-hoja', 'texto', 'Pide tu cotización', 25, 32, 50, 5),
-    e('aviso', 'texto', 'Tus datos ya vienen llenos', 22, 37, 56, 5),
+    e('titulo-hoja', 'texto', 'Pide tu cotización', 6, 32, 88, 5),
+    e('aviso', 'texto', 'Tus datos ya vienen llenos ✓', 6, 37, 88, 5),
     e('nombre', 'campo', 'Laura Gómez', 6, 44, 88, 7),
     e('telefono', 'campo', '+57 300 555 0101', 6, 53, 88, 7),
     e('correo', 'campo', 'laura@correo.com', 6, 62, 88, 7),
@@ -233,6 +253,216 @@ const segmentacion = (): PantallaSim => ({
   ],
 });
 
+// ── Creadores ──
+
+/** Un video con el texto grande del gancho encima. */
+const conRotulo = (texto: string, emoji: string, extra: ElementoSim[] = []): PantallaSim => ({
+  fondo: 'video',
+  emoji,
+  elementos: [
+    e('pestanas', 'texto', 'Siguiendo   Para ti', 18, 5, 64, 5),
+    e('rotulo', 'rotulo', texto, 6, 18, 74, 12),
+    ...columnaDerecha(),
+    e('autor', 'texto', '@tumarca', 4, 80, 60, 5),
+    ...extra,
+    ...barraInferior(),
+  ],
+});
+
+const comisiones = (): PantallaSim => ({
+  fondo: 'blanco',
+  titulo: 'Mis ganancias',
+  elementos: [
+    e('total', 'tarjeta', 'Este mes\nUS$412,80', 4, 10, 92, 12, { emoji: '💰' }),
+    e('g1', 'fila', 'Termo de acero · 64 ventas · US$190,72', 4, 26, 92, 7, { emoji: '🥤' }),
+    e('g2', 'fila', 'Crema de manos · 41 ventas · US$102,50', 4, 34, 92, 7, { emoji: '🧴' }),
+    e('g3', 'fila', 'Café de origen · 62 ventas · US$119,58', 4, 42, 92, 7, { emoji: '☕' }),
+    e('retirar', 'boton', 'Retirar', 4, 90, 92, 7, { activo: true }),
+  ],
+});
+
+const propuesta = (): PantallaSim => ({
+  fondo: 'blanco',
+  titulo: 'Propuesta de colaboración',
+  elementos: [
+    e('marca', 'tarjeta', 'Café de origen\nquiere trabajar contigo', 4, 10, 92, 12, { emoji: '☕' }),
+    e('pago', 'fila', 'Pago fijo: US$150 por 1 video', 4, 26, 92, 7, { emoji: '💵' }),
+    e('comision', 'fila', 'Comisión: 12 % por venta', 4, 34, 92, 7, { emoji: '📈' }),
+    e('entrega', 'fila', 'Entrega: en 7 días', 4, 42, 92, 7, { emoji: '📅' }),
+    e('rechazar', 'boton', 'Rechazar', 4, 90, 44, 7),
+    e('aceptar', 'boton', 'Aceptar', 52, 90, 44, 7, { activo: true }),
+  ],
+});
+
+const retencion = (): PantallaSim => ({
+  fondo: 'blanco',
+  titulo: 'Video del termo',
+  elementos: [
+    e('m-ret', 'tarjeta', 'Lo ven completo\n38 %', 4, 10, 44, 11),
+    e('m-prom', 'tarjeta', 'Tiempo promedio\n11,4 s', 52, 10, 44, 11),
+    e('curva', 'grafica', 'Personas que siguen viendo, segundo a segundo', 4, 25, 92, 30, { valores: [100, 82, 74, 70, 52, 49, 47, 45, 44, 40] }),
+    e('caida', 'tarjeta', 'Segundo 4: aquí se fue mucha gente', 4, 59, 92, 9, { emoji: '⚠️' }),
+  ],
+});
+
+const ventasVideo = (): PantallaSim => ({
+  fondo: 'blanco',
+  titulo: 'Video del termo',
+  elementos: [
+    e('vistas', 'tarjeta', 'Vistas\n22 mil', 4, 10, 44, 11),
+    e('clics', 'tarjeta', 'Clics al producto\n640', 52, 10, 44, 11),
+    e('ventas', 'tarjeta', 'Ventas\n31', 4, 24, 44, 11),
+    e('comision', 'tarjeta', 'Tu comisión\nUS$92,38', 52, 24, 44, 11),
+    e('por-mil', 'tarjeta', 'Ventas por cada mil vistas\n1,4', 4, 38, 92, 11, { emoji: '🎯' }),
+    e('guardados', 'tarjeta', 'Guardados y compartidos\n1.210 · 380', 4, 52, 92, 11, { emoji: '🔖' }),
+  ],
+});
+
+const liveSaludo = (): PantallaSim => ({
+  ...live(),
+  elementos: [
+    e('en-vivo', 'boton', '● EN VIVO · 860', 4, 6, 40, 6, { activo: true }),
+    e('entro', 'texto', 'sofi_23 se unió 👋', 4, 52, 70, 5),
+    e('c1', 'texto', 'sofi_23: ¿sirve para bebidas calientes?', 4, 57, 80, 5),
+    e('c2', 'texto', 'tú: ¡Hola Sofi! Sí, 12 horas caliente ☕', 4, 62, 80, 5),
+    e('escribir', 'campo', 'Di algo…', 4, 90, 70, 7),
+  ],
+});
+
+const brief = (): PantallaSim => ({
+  fondo: 'blanco',
+  titulo: 'Brief de la marca',
+  elementos: [
+    e('producto', 'tarjeta', 'Crema de manos\nVideo de 20 a 40 s', 4, 10, 92, 11, { emoji: '🧴' }),
+    e('decir', 'fila', 'Decir: hidrata sin dejar grasa', 4, 24, 92, 7, { emoji: '✅' }),
+    e('mostrar', 'fila', 'Mostrar: la textura de cerca', 4, 32, 92, 7, { emoji: '✅' }),
+    e('no', 'fila', 'No decir: «cura» ni «elimina manchas»', 4, 40, 92, 7, { emoji: '🚫' }),
+    e('fecha', 'fila', 'Entrega: viernes', 4, 48, 92, 7, { emoji: '📅' }),
+    e('enviar', 'boton', 'Enviar video para revisión', 4, 90, 92, 7, { activo: true }),
+  ],
+});
+
+// ── Amazon (dibujo propio con los colores de la tienda) ──
+
+const amazon = (titulo: string | undefined, elementos: ElementoSim[]): PantallaSim => ({ fondo: 'blanco', tema: 'amazon', titulo, elementos });
+const buscarAmazon = (q: string) => e('buscar', 'campo', `🔍 ${q}`, 4, 5, 92, 6);
+
+const resultadosAmazon = (banner = false): PantallaSim =>
+  amazon(undefined, [
+    buscarAmazon('termo acero 1 litro'),
+    ...(banner ? [e('banner', 'tarjeta', 'Patrocinado · Tu Marca\nTermos para todo el día ›', 4, 13, 92, 11, { emoji: '🏷️' })] : []),
+    e('r1', 'tarjeta', `${banner ? '' : 'Patrocinado · '}Termo de acero 1 L\n★★★★★ 1.204 · US$19,90 · ✓prime`, 4, banner ? 26 : 14, 92, 12, { emoji: '🥤' }),
+    e('r2', 'tarjeta', 'Termo térmico 750 ml\n★★★★☆ 532 · US$16,50', 4, banner ? 40 : 28, 92, 12, { emoji: '🧉' }),
+    e('r3', 'tarjeta', 'Botella deportiva\n★★★★☆ 2.110 · US$12,99', 4, banner ? 54 : 42, 92, 12, { emoji: '🍶' }),
+  ]);
+
+const fichaAmazon = (cupon = false): PantallaSim =>
+  amazon(undefined, [
+    buscarAmazon('termo acero 1 litro'),
+    e('marca', 'texto', 'Visita la tienda de Tu Marca', 4, 12, 92, 4),
+    e('titulo-ficha', 'texto', 'Tu Marca Termo de acero 1 L, frío 24 h y caliente 12 h, sin BPA', 4, 16, 92, 7),
+    e('estrellas', 'texto', '★★★★★ 4,7 · 1.204 calificaciones', 4, 23, 92, 4),
+    e('foto', 'tarjeta', '', 25, 28, 50, 24, { emoji: '🥤' }),
+    e('precio', 'texto', 'US$19,90  ✓prime · Llega mañana', 4, 54, 92, 5),
+    ...(cupon ? [e('cupon', 'check', 'Aplica cupón de 15 %', 4, 59, 92, 6, { activo: true })] : [e('bsr', 'texto', 'N.º 3 en Termos (Hogar y cocina)', 4, 59, 92, 5)]),
+    e('carrito', 'boton', 'Agregar al carrito', 4, 80, 92, 6, { activo: true }),
+    e('comprar', 'boton', 'Comprar ahora', 4, 88, 92, 6, { activo: true }),
+  ]);
+
+const vinetas = (): PantallaSim =>
+  amazon('Acerca de este artículo', [
+    e('v1', 'texto', '• FRÍO 24 HORAS: doble pared de acero…', 4, 11, 92, 6),
+    e('v2', 'texto', '• SIN SABOR NI OLOR: acero apto para alimentos…', 4, 18, 92, 6),
+    e('v3', 'texto', '• NO GOTEA: tapa con doble cierre…', 4, 25, 92, 6),
+    e('v4', 'texto', '• CABE EN EL PORTAVASOS DEL CARRO…', 4, 32, 92, 6),
+    e('v5', 'texto', '• GARANTÍA DE 1 AÑO…', 4, 39, 92, 6),
+    e('a-mas', 'tarjeta', 'Contenido A+ de la marca\nimágenes y comparación', 4, 50, 92, 14, { emoji: '🖼️' }),
+  ]);
+
+const displayAmazon = (): PantallaSim =>
+  amazon(undefined, [
+    buscarAmazon('botella deportiva'),
+    e('otro', 'tarjeta', 'Botella deportiva (de otra marca)\n★★★★☆ US$12,99', 4, 13, 92, 20, { emoji: '🍶' }),
+    e('anuncio', 'tarjeta', 'Patrocinado · Termo de acero 1 L\n★★★★★ US$19,90 · ver ›', 4, 60, 92, 12, { emoji: '🥤' }),
+  ]);
+
+const envioSeller = (): PantallaSim =>
+  amazon('Crear envío', [
+    e('paso1', 'fila', '1 · Elige los productos y cantidades', 4, 11, 92, 7, { emoji: '📦' }),
+    e('paso2', 'fila', '2 · Imprime las etiquetas de cada unidad', 4, 19, 92, 7, { emoji: '🏷️' }),
+    e('paso3', 'fila', '3 · Amazon te asigna la bodega', 4, 27, 92, 7, { emoji: '🏭' }),
+    e('paso4', 'fila', '4 · Etiquetas de caja y transportista', 4, 35, 92, 7, { emoji: '🚚' }),
+    e('confirmar', 'boton', 'Confirmar envío', 4, 88, 92, 7, { activo: true }),
+  ]);
+
+const etiquetaFnsku = (): PantallaSim =>
+  amazon('Etiquetas de productos', [
+    e('etiqueta', 'tarjeta', '||| ||| || ||||| |||\nX00ABC1234 · Termo de acero 1 L · Nuevo', 4, 12, 92, 16),
+    e('cantidad', 'campo', 'Cantidad: 500 etiquetas', 4, 32, 92, 7),
+    e('imprimir', 'boton', 'Imprimir', 4, 88, 92, 7, { activo: true }),
+  ]);
+
+const saludCuenta = (): PantallaSim =>
+  amazon('Salud de la cuenta', [
+    e('estado', 'tarjeta', 'Estado: bueno\nSin riesgos', 4, 10, 92, 11, { emoji: '🟢' }),
+    e('defectos', 'fila', 'Tasa de defectos de pedidos: 0,4 % (meta < 1 %)', 4, 25, 92, 7, { emoji: '📉' }),
+    e('tarde', 'fila', 'Envíos tarde: 0 %', 4, 33, 92, 7, { emoji: '⏱️' }),
+    e('politicas', 'fila', 'Infracciones de políticas: 0', 4, 41, 92, 7, { emoji: '📋' }),
+  ]);
+
+const campanaAmazon = (): PantallaSim =>
+  amazon('Productos patrocinados', [
+    e('auto', 'check', 'Automática: Amazon elige las búsquedas', 4, 11, 92, 7, { activo: true }),
+    e('manual', 'check', 'Manual: tú eliges las palabras clave', 4, 19, 92, 7),
+    e('presupuesto', 'campo', 'Presupuesto diario: US$15', 4, 29, 92, 7),
+    e('acos', 'tarjeta', 'ACoS de la semana\n28 %', 4, 40, 92, 11, { emoji: '📊' }),
+    e('lanzar', 'boton', 'Lanzar campaña', 4, 88, 92, 7, { activo: true }),
+  ]);
+
+// ── Easycomex (la propia herramienta) ──
+
+const easy = (titulo: string, elementos: ElementoSim[]): PantallaSim => ({ fondo: 'blanco', tema: 'easycomex', titulo, elementos });
+
+const tendencias = (orden: 'vistas' | 'ventas'): PantallaSim =>
+  easy('Productos que más venden', [
+    e('buscar', 'campo', '🔍 shampoo', 4, 10, 92, 6),
+    e('o-vistas', 'boton', 'Por vistas', 4, 18, 44, 6, { activo: orden === 'vistas' }),
+    e('o-ventas', 'boton', 'Por ventas', 52, 18, 44, 6, { activo: orden === 'ventas' }),
+    ...(orden === 'ventas'
+      ? [
+          e('p1', 'tarjeta', 'Shampoo de romero\n12,4 mil ventas · ▲ 38 % · US$14', 4, 27, 92, 10, { emoji: '🧴' }),
+          e('p2', 'tarjeta', 'Shampoo sólido\n8,1 mil ventas · ▲ 12 % · US$11', 4, 39, 92, 10, { emoji: '🧼' }),
+          e('p3', 'tarjeta', 'Shampoo anticaspa\n6,9 mil ventas · ▼ 4 % · US$9', 4, 51, 92, 10, { emoji: '🧴' }),
+        ]
+      : [
+          e('p1', 'tarjeta', 'Shampoo de colores\n2,1 M vistas · 140 ventas', 4, 27, 92, 10, { emoji: '🌈' }),
+          e('p2', 'tarjeta', 'Shampoo de romero\n890 mil vistas · 12,4 mil ventas', 4, 39, 92, 10, { emoji: '🧴' }),
+        ]),
+  ]);
+
+const marcasReparto = (): PantallaSim =>
+  easy('Quién se reparte las ventas', [
+    e('reparto', 'grafica', 'Ventas del mes por marca', 4, 10, 92, 30, { valores: [92, 60, 48, 35, 30, 22, 15] }),
+    e('lectura', 'tarjeta', 'La líder tiene el 24 %\nHay espacio para una marca nueva', 4, 44, 92, 11, { emoji: '✅' }),
+  ]);
+
+const equilibrio = (): PantallaSim =>
+  easy('Análisis financiero', [
+    e('canal', 'fila', 'Canal: TikTok Shop', 4, 10, 92, 7, { emoji: '🛒' }),
+    e('precio', 'fila', 'Precio: US$19,90 · costo: US$5,20', 4, 18, 92, 7, { emoji: '💵' }),
+    e('publicidad', 'fila', 'Publicidad: US$600 al mes', 4, 26, 92, 7, { emoji: '📣' }),
+    e('curva', 'grafica', 'Ganancia según las unidades al mes', 4, 36, 92, 26, { valores: [8, 14, 22, 34, 48, 62, 80] }),
+    e('pe', 'tarjeta', 'Punto de equilibrio\n96 unidades al mes', 4, 66, 92, 10, { emoji: '🎯' }),
+  ]);
+
+const videosQueVenden = (): PantallaSim =>
+  easy('Videos que venden', [
+    e('v1', 'tarjeta', 'Gancho: «Mira cómo quedó…»\n1,2 M vistas · 3,8 ventas por mil', 4, 10, 92, 11, { emoji: '🎬' }),
+    e('v2', 'tarjeta', 'Gancho: «¿Sabías que…?»\n400 mil vistas · 5,1 ventas por mil', 4, 23, 92, 11, { emoji: '🎬' }),
+    e('guion', 'boton', 'Sacar el guion', 4, 38, 44, 7, { activo: true }),
+    e('avatar', 'boton', 'Video con avatar', 52, 38, 44, 7),
+  ]);
+
 // ── Qué maqueta va con cada texto ──
 
 const anuncioWeb = (): PantallaSim => anuncio('Más información');
@@ -265,7 +495,51 @@ export const MAQUETAS: { re: RegExp; maqueta: () => Maqueta }[] = [
   { re: /^Formatos más usados/, maqueta: () => m([anuncio('Comprar ahora', '🥤'), 'cta']) },
   { re: /^Deja libres los bordes/, maqueta: () => m([zonaSegura(), null]) },
   { re: /^Segmentación automática|Segmentación: amplia/, maqueta: () => m([segmentacion(), 'amplia']) },
-  { re: /^Responde comentarios con video/, maqueta: () => m([inicio('👗'), 'comentarios']) },
+  { re: /^Responde comentarios con video/, maqueta: () => m([inicio('👗'), 'comentarios'], [hojaComentarios(), 'responder-video']) },
+  // Creadores
+  { re: /^Comisión de afiliado:/, maqueta: () => m([comisiones(), 'g1']) },
+  { re: /^Pago fijo de la marca|^Las dos: un pago fijo/, maqueta: () => m([propuesta(), 'aceptar']) },
+  { re: /^Música: usa la biblioteca/, maqueta: () => m([sonidos('para-ti', false), 'tab-comercial'], [sonidos('comercial', true), 'usar']) },
+  { re: /^El resultado primero:/, maqueta: () => m([conRotulo('Mira cómo quedó mi cocina con esto 😱', '✨'), null, 'Se ve, se lee y se oye al mismo tiempo']) },
+  { re: /^El problema: «Si se te riega/, maqueta: () => m([conRotulo('Si se te riega el café en el carro, mira esto', '☕'), null, 'El problema en una frase']) },
+  { re: /^La pregunta: «¿Sabías/, maqueta: () => m([conRotulo('¿Sabías que estabas lavando mal tus brochas?', '🖌️'), null, 'Una pregunta que pica la curiosidad']) },
+  { re: /^La contradicción:/, maqueta: () => m([conRotulo('Dejé de comprar cremas caras por esto', '🧴'), null, 'Algo que suena al revés']) },
+  { re: /^La reacción:/, maqueta: () => m([conRotulo('No me esperaba esto 😮', '📦'), null, 'Tu cara dice más que el texto']) },
+  { re: /^Llamado a la acción: qué hacer ahora/, maqueta: () => m([videoConProducto(), 'canasta'], [detalleProducto(), 'comprar']) },
+  { re: /^Pon subtítulos/, maqueta: () => m([conSubtitulos(), null, 'Subtítulos grandes y en el centro']) },
+  { re: /^Promete algo al inicio/, maqueta: () => m([conRotulo('Quédate hasta el final para ver el resultado 👀', '⏳'), null, 'La promesa al inicio']) },
+  { re: /^Ten los productos agregados a la vitrina/, maqueta: () => m([productosLive(true), 'agregar-live']) },
+  { re: /^Saluda por su nombre/, maqueta: () => m([liveSaludo(), null, 'Responde con su nombre']) },
+  { re: /^Usa ofertas reales por tiempo limitado/, maqueta: () => m([liveConProducto(), 'comprar']) },
+  { re: /^Responde las preguntas con un video nuevo/, maqueta: () => m([hojaComentarios(), 'responder-video'], [camaraRespuesta(), 'grabar']) },
+  { re: /^Retención: el porcentaje/, maqueta: () => m([retencion(), 'caida']) },
+  { re: /^Clics al producto:|^Ventas y comisión:|^Ventas por cada mil vistas:/, maqueta: () => m([analiticas('contenido'), 'v1'], [ventasVideo(), 'por-mil']) },
+  { re: /^Lee el brief:/, maqueta: () => m([brief(), 'no', 'Lo que no se puede decir también va en el brief']) },
+  { re: /^Envía el video para revisión/, maqueta: () => m([brief(), 'enviar']) },
+  // Amazon
+  { re: /^Búsqueda: ganas si apareces arriba/, maqueta: () => m([resultadosAmazon(), 'r1']) },
+  { re: /^Confianza: las reseñas/, maqueta: () => m([fichaAmazon(), 'estrellas', 'Calificación y número de reseñas']) },
+  { re: /^BSR:/, maqueta: () => m([fichaAmazon(), 'bsr', 'Ranking de ventas de la categoría']) },
+  { re: /^Buy Box:/, maqueta: () => m([fichaAmazon(), 'carrito', 'Esta caja de compra es el Buy Box']) },
+  { re: /^Título: la marca/, maqueta: () => m([fichaAmazon(), 'titulo-ficha', 'Marca + qué es + palabras clave']) },
+  { re: /^Viñetas: cinco beneficios/, maqueta: () => m([vinetas(), 'v1', 'Cada viñeta empieza con el beneficio']) },
+  { re: /^Imágenes: la principal/, maqueta: () => m([fichaAmazon(), 'foto', 'Fondo blanco, producto grande']) },
+  { re: /^Contenido mejorado \(A\+\)/, maqueta: () => m([vinetas(), 'a-mas']) },
+  { re: /^FBA: tu producto sale con el sello Prime/, maqueta: () => m([fichaAmazon(), 'precio', 'Con FBA sale el sello Prime']) },
+  { re: /^Crea el envío en Seller Central/, maqueta: () => m([envioSeller(), 'confirmar']) },
+  { re: /^Etiqueta cada unidad con el código/, maqueta: () => m([etiquetaFnsku(), 'imprimir']) },
+  { re: /^Precio de lanzamiento o cupón/, maqueta: () => m([fichaAmazon(true), 'cupon']) },
+  { re: /^Productos patrocinados:/, maqueta: () => m([resultadosAmazon(), 'r1', 'Tu producto arriba, con la etiqueta «Patrocinado»']) },
+  { re: /^Marcas patrocinadas:/, maqueta: () => m([resultadosAmazon(true), 'banner', 'Banner con tu marca arriba de los resultados']) },
+  { re: /^Display patrocinado:/, maqueta: () => m([displayAmazon(), 'anuncio', 'Tu producto en la página de otro']) },
+  { re: /^Empieza con una campaña automática/, maqueta: () => m([campanaAmazon(), 'lanzar']) },
+  { re: /^Tasa de defectos de pedidos/, maqueta: () => m([saludCuenta(), 'defectos']) },
+  // Qué vender (Easycomex)
+  { re: /^Busca tu categoría en palabras simples/, maqueta: () => m([tendencias('vistas'), 'o-ventas'], [tendencias('ventas'), 'p1']) },
+  { re: /^Ordena por ventas, no por vistas/, maqueta: () => m([tendencias('vistas'), 'o-ventas'], [tendencias('ventas'), 'p1']) },
+  { re: /^Fíjate cuántas marcas se reparten|^Mira cuántas marcas se reparten/, maqueta: () => m([marcasReparto(), 'lectura']) },
+  { re: /^Mira el punto de equilibrio/, maqueta: () => m([equilibrio(), 'pe']) },
+  { re: /^Saca el guion y adáptalo/, maqueta: () => m([videosQueVenden(), 'guion']) },
 ];
 
 export function maquetaPara(texto: string): Maqueta | null {

@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, GraduationCap, Lightbulb, Music, Pause, Play, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { avanceVideo, esActividad, guardarAvanceVideo, obtenerTiempos, obtenerVoz, type Actividad, type Escena, type EscenaVoz, type ProductoMini } from '@/lib/academia';
 import { CifraGrande, Confeti, Ilustracion, Presentador, bajarMusica, cifraDe, detenerMusica, iniciarMusica, prepararSonidos, silenciarSonidos, sonido } from './efectos';
-import SimuladorTikTok, { Demostracion } from './Simulador';
+import SimuladorTikTok, { Demostracion, EVENTO_ZOOM } from './Simulador';
 import { Escenario, Foto, urlFoto, visualesDe, type Visual } from './escenarios';
 
 // El «video» interactivo de una lección: escenas animadas con voz en off,
@@ -71,7 +71,7 @@ function Mas({ n }: { n: number }) {
 
 // ── Escenas narradas ──
 
-function VistaVoz({ e, avance, numero, visual }: { e: EscenaVoz; avance: number; numero: number; visual: Visual }) {
+function VistaVoz({ e, avance, numero, visual, pausado = false }: { e: EscenaVoz; avance: number; numero: number; visual: Visual; pausado?: boolean }) {
   const imagen = visual.foto !== null ? <Foto n={visual.foto} id={visual.id} avance={avance} /> : <Escenario id={visual.id} avance={avance} />;
   if (e.tipo === 'portada') {
     return (
@@ -110,7 +110,7 @@ function VistaVoz({ e, avance, numero, visual }: { e: EscenaVoz; avance: number;
     return (
       <div className="flex min-h-full flex-col justify-center gap-5 px-6 py-3">
         <div className="relative">
-          {e.maqueta ? <Demostracion maqueta={e.maqueta} /> : imagen}
+          {e.maqueta ? <Demostracion maqueta={e.maqueta} pausado={pausado} /> : imagen}
           {cifra && (
             <div className="absolute -bottom-5 -right-1 rotate-[-6deg] rounded-2xl bg-[#1c1438]/90 px-3 py-1 shadow-xl ring-2 ring-orange-400/70">
               <CifraGrande cifra={cifra} />
@@ -144,7 +144,7 @@ function VistaVoz({ e, avance, numero, visual }: { e: EscenaVoz; avance: number;
       <div className="flex min-h-full flex-col justify-center gap-3 px-5 py-3">
         {e.titulo && <p className="text-lg font-black leading-tight text-white">{e.titulo}</p>}
         <div className="pb-2">
-          <Demostracion key={cual} maqueta={maqueta} chico={n > 1} />
+          <Demostracion key={cual} maqueta={maqueta} chico={n > 1} pausado={pausado} />
         </div>
         {e.items.map((it, i) => {
           const [cabeza, ...resto] = it.split(': ');
@@ -1371,7 +1371,7 @@ export default function Reproductor({
                 </div>
               ) : (
                 <motion.div className="h-full" initial={{ scale: 1 }} animate={{ scale: 1.035 }} transition={{ duration: 12, ease: 'linear' }}>
-                  <VistaVoz e={e as EscenaVoz} avance={avance} numero={numero} visual={escenarios[i] ?? { id: 'idea', foto: null }} />
+                  <VistaVoz e={e as EscenaVoz} avance={avance} numero={numero} visual={escenarios[i] ?? { id: 'idea', foto: null }} pausado={pausado} />
                 </motion.div>
               )}
             </motion.div>
@@ -1422,6 +1422,15 @@ export default function Reproductor({
             <button type="button" aria-label="Anterior" onClick={() => ir(i - 1)} className="absolute bottom-20 left-0 top-20 z-10 w-1/4" />
             <button type="button" aria-label="Pausa" onClick={() => setPausado((p) => !p)} className="absolute bottom-20 left-1/4 top-20 z-10 w-1/2" />
             <button type="button" aria-label="Siguiente" onClick={() => ir(i + 1)} className="absolute bottom-20 right-0 top-20 z-10 w-1/4" />
+            {((e.tipo === 'idea' && e.maqueta) || (e.tipo === 'lista' && e.maquetas)) && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event(EVENTO_ZOOM))}
+                className="absolute right-3 top-14 z-20 rounded-full bg-black/50 px-3 py-1.5 text-xs font-bold text-white backdrop-blur"
+              >
+                🔍 Ver en grande
+              </button>
+            )}
           </>
         )}
 

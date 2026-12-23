@@ -48,7 +48,7 @@ export type Actividad =
   | { tipo: 'simulador'; consigna: string; pasos: PasoSim[] };
 
 // El simulador de TikTok (mismo formato que en el servidor).
-export type TipoElemento = 'texto' | 'boton' | 'icono' | 'nav' | 'mas' | 'campo' | 'fila' | 'interruptor' | 'check' | 'tarjeta' | 'grabar' | 'panel' | 'grafica';
+export type TipoElemento = 'texto' | 'boton' | 'icono' | 'nav' | 'mas' | 'campo' | 'fila' | 'interruptor' | 'check' | 'tarjeta' | 'grabar' | 'panel' | 'grafica' | 'rotulo';
 export interface ElementoSim {
   id: string;
   tipo: TipoElemento;
@@ -59,16 +59,19 @@ export interface ElementoSim {
   h: number;
   emoji?: string;
   activo?: boolean;
+  valores?: number[];
 }
 export interface Maqueta {
   pantallas: PantallaSim[];
   toques: (string | null)[];
+  notas?: (string | null)[];
 }
 
 export interface PantallaSim {
   fondo: 'video' | 'blanco' | 'negro';
   emoji?: string;
   titulo?: string;
+  tema?: 'tiktok' | 'amazon' | 'easycomex';
   elementos: ElementoSim[];
 }
 export interface PasoSim {

@@ -18,7 +18,9 @@ export type TipoElemento =
   | 'tarjeta'
   | 'grabar'
   | 'panel'
-  | 'grafica';
+  | 'grafica'
+  /** Texto grande encima del video (ganchos, subtítulos). */
+  | 'rotulo';
 
 export interface ElementoSim {
   id: string;
@@ -31,6 +33,8 @@ export interface ElementoSim {
   emoji?: string;
   /** Botón destacado (rojo) o interruptor/casilla ya activos. */
   activo?: boolean;
+  /** Para la gráfica: la altura de cada barra (0 a 100). */
+  valores?: number[];
 }
 
 export interface PantallaSim {
@@ -38,6 +42,8 @@ export interface PantallaSim {
   /** Lo que «se ve» en el video de fondo. */
   emoji?: string;
   titulo?: string;
+  /** Colores de la app que se dibuja (por defecto, TikTok). */
+  tema?: 'tiktok' | 'amazon' | 'easycomex';
   elementos: ElementoSim[];
 }
 
@@ -101,7 +107,7 @@ export const inicio = (emoji = '🧴'): PantallaSim => ({
   ],
 });
 
-const camara = (): PantallaSim => ({
+export const camara = (): PantallaSim => ({
   fondo: 'negro',
   emoji: '🙂',
   elementos: [
@@ -120,7 +126,7 @@ const camara = (): PantallaSim => ({
   ],
 });
 
-const edicion = (): PantallaSim => ({
+export const edicion = (): PantallaSim => ({
   fondo: 'video',
   emoji: '🧴',
   elementos: [
@@ -191,7 +197,7 @@ export const live = (): PantallaSim => ({
   ],
 });
 
-const productosLive = (marcado: boolean): PantallaSim => ({
+export const productosLive = (marcado: boolean): PantallaSim => ({
   fondo: 'blanco',
   titulo: 'Productos para el LIVE',
   elementos: [
@@ -238,7 +244,7 @@ const centro = (): PantallaSim => ({
   ],
 });
 
-const analiticas = (pestana: 'resumen' | 'contenido'): PantallaSim => ({
+export const analiticas = (pestana: 'resumen' | 'contenido'): PantallaSim => ({
   fondo: 'blanco',
   titulo: 'Analíticas',
   elementos: [
@@ -259,7 +265,7 @@ const analiticas = (pestana: 'resumen' | 'contenido'): PantallaSim => ({
   ],
 });
 
-const hojaComentarios = (): PantallaSim => ({
+export const hojaComentarios = (): PantallaSim => ({
   fondo: 'video',
   emoji: '👗',
   elementos: [
@@ -273,7 +279,7 @@ const hojaComentarios = (): PantallaSim => ({
   ],
 });
 
-const camaraRespuesta = (): PantallaSim => {
+export const camaraRespuesta = (): PantallaSim => {
   const p = camara();
   return {
     ...p,
@@ -392,7 +398,7 @@ export const SIM_AUTORIZACION: Simulador = {
 
 // ── Música comercial ──
 
-const sonidos = (pestana: 'para-ti' | 'comercial', elegida: boolean): PantallaSim => ({
+export const sonidos = (pestana: 'para-ti' | 'comercial', elegida: boolean): PantallaSim => ({
   fondo: 'blanco',
   titulo: 'Sonidos',
   elementos: [
@@ -439,7 +445,7 @@ const panelSubtitulos = (): PantallaSim => ({
   ],
 });
 
-const conSubtitulos = (): PantallaSim => ({
+export const conSubtitulos = (): PantallaSim => ({
   fondo: 'video',
   emoji: '🧴',
   elementos: [
