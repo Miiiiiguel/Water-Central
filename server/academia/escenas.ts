@@ -1,3 +1,4 @@
+import { maquetaPara, type Maqueta } from './maquetas';
 import { createHash } from 'node:crypto';
 import { actividadesDe, type Actividad } from './actividades';
 import { MODULOS, type Leccion } from './contenido';
@@ -8,8 +9,8 @@ import { MODULOS, type Leccion } from './contenido';
 
 export type EscenaVoz =
   | { tipo: 'portada'; titulo: string; subtitulo: string }
-  | { tipo: 'idea'; texto: string }
-  | { tipo: 'lista'; titulo: string | null; items: string[] }
+  | { tipo: 'idea'; texto: string; maqueta?: Maqueta }
+  | { tipo: 'lista'; titulo: string | null; items: string[]; maquetas?: (Maqueta | null)[] }
   | { tipo: 'tip'; texto: string }
   | { tipo: 'cierre'; puntos: string[]; accion: { texto: string; href: string } | null };
 
@@ -96,18 +97,26 @@ export function escenasDe(l: Leccion): Escena[] {
           ultimaFrase = t;
           continue;
         }
-        contenido.push(conVoz({ tipo: 'idea', texto: t }, t));
+        const maqueta = maquetaPara(t);
+        contenido.push(conVoz(maqueta ? { tipo: 'idea', texto: t, maqueta } : { tipo: 'idea', texto: t }, t));
       }
     } else if (b.t === 'lista') {
       const titulo = ultimaFrase;
       ultimaFrase = null;
       // En pantalla vertical caben 3 puntos cortos o 2 largos por escena.
       const largo = b.items.reduce((s, x) => s + x.length, 0) / b.items.length;
-      const porEscena = largo > 110 ? 2 : 3;
+      // Si se explica algo de la app, va con su celular de demostración y
+      // caben menos puntos por escena.
+      const conCelular = b.items.some((x) => maquetaPara(x));
+      const porEscena = conCelular ? 2 : largo > 110 ? 2 : 3;
       for (let i = 0; i < b.items.length; i += porEscena) {
         const items = b.items.slice(i, i + porEscena);
         const voz = [i === 0 && titulo ? titulo : null, ...items].filter(Boolean).join(' ');
-        contenido.push(conVoz({ tipo: 'lista', titulo: i === 0 ? titulo : null, items }, voz));
+        const maquetas = items.map((x) => maquetaPara(x));
+        const escena: EscenaVoz = maquetas.some(Boolean)
+          ? { tipo: 'lista', titulo: i === 0 ? titulo : null, items, maquetas }
+          : { tipo: 'lista', titulo: i === 0 ? titulo : null, items };
+        contenido.push(conVoz(escena, voz));
       }
     } else if (b.t === 'tip') {
       contenido.push(conVoz({ tipo: 'tip', texto: b.texto }, `Un consejo: ${b.texto}`));

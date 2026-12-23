@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, GraduationCap, Lightbulb, Music, Pause, Play, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { avanceVideo, esActividad, guardarAvanceVideo, obtenerTiempos, obtenerVoz, type Actividad, type Escena, type EscenaVoz, type ProductoMini } from '@/lib/academia';
 import { CifraGrande, Confeti, Ilustracion, Presentador, bajarMusica, cifraDe, detenerMusica, iniciarMusica, prepararSonidos, silenciarSonidos, sonido } from './efectos';
-import SimuladorTikTok from './Simulador';
+import SimuladorTikTok, { Demostracion } from './Simulador';
 import { Escenario, Foto, urlFoto, visualesDe, type Visual } from './escenarios';
 
 // El «video» interactivo de una lección: escenas animadas con voz en off,
@@ -110,7 +110,7 @@ function VistaVoz({ e, avance, numero, visual }: { e: EscenaVoz; avance: number;
     return (
       <div className="flex min-h-full flex-col justify-center gap-5 px-6 py-3">
         <div className="relative">
-          {imagen}
+          {e.maqueta ? <Demostracion maqueta={e.maqueta} /> : imagen}
           {cifra && (
             <div className="absolute -bottom-5 -right-1 rotate-[-6deg] rounded-2xl bg-[#1c1438]/90 px-3 py-1 shadow-xl ring-2 ring-orange-400/70">
               <CifraGrande cifra={cifra} />
@@ -130,6 +130,44 @@ function VistaVoz({ e, avance, numero, visual }: { e: EscenaVoz; avance: number;
             );
           })}
         </p>
+      </div>
+    );
+  }
+  if (e.tipo === 'lista' && e.maquetas) {
+    // Se explica algo de la app: el celular muestra el punto que se está diciendo.
+    const n = e.items.length;
+    const activo = Math.max(0, Math.min(n - 1, Math.floor(avance * (n + 0.4))));
+    let cual = activo;
+    while (cual > 0 && !e.maquetas[cual]) cual--;
+    const maqueta = e.maquetas[cual] ?? e.maquetas.find(Boolean)!;
+    return (
+      <div className="flex min-h-full flex-col justify-center gap-3 px-5 py-3">
+        {e.titulo && <p className="text-lg font-black leading-tight text-white">{e.titulo}</p>}
+        <div className="pb-2">
+          <Demostracion key={cual} maqueta={maqueta} chico={n > 1} />
+        </div>
+        {e.items.map((it, i) => {
+          const [cabeza, ...resto] = it.split(': ');
+          const es = i === activo;
+          return (
+            <motion.div
+              key={i}
+              initial={false}
+              animate={{ opacity: i <= activo ? 1 : 0.35, scale: es ? 1 : 0.97 }}
+              className={`rounded-2xl p-3 text-white ${es ? 'bg-white/15 ring-2 ring-orange-400/80' : 'bg-white/5'}`}
+            >
+              <p className="text-[14px] leading-snug">
+                {resto.length ? (
+                  <>
+                    <b className="font-black">{cabeza}:</b> {resto.join(': ')}
+                  </>
+                ) : (
+                  it
+                )}
+              </p>
+            </motion.div>
+          );
+        })}
       </div>
     );
   }

@@ -60,6 +60,11 @@ export interface ElementoSim {
   emoji?: string;
   activo?: boolean;
 }
+export interface Maqueta {
+  pantallas: PantallaSim[];
+  toques: (string | null)[];
+}
+
 export interface PantallaSim {
   fondo: 'video' | 'blanco' | 'negro';
   emoji?: string;
@@ -78,8 +83,8 @@ export interface PasoSim {
 
 export type EscenaVoz = (
   | { tipo: 'portada'; titulo: string; subtitulo: string }
-  | { tipo: 'idea'; texto: string }
-  | { tipo: 'lista'; titulo: string | null; items: string[] }
+  | { tipo: 'idea'; texto: string; maqueta?: Maqueta }
+  | { tipo: 'lista'; titulo: string | null; items: string[]; maquetas?: (Maqueta | null)[] }
   | { tipo: 'tip'; texto: string }
   | { tipo: 'cierre'; puntos: string[]; accion: { texto: string; href: string } | null }
 ) & { voz: string; audio: string };

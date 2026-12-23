@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
-import type { ElementoSim, PantallaSim, PasoSim } from '@/lib/academia';
+import type { ElementoSim, Maqueta, PantallaSim, PasoSim } from '@/lib/academia';
 import { sonido } from './efectos';
 
 // Un celular dibujado por Easycomex, con una interfaz parecida a TikTok
@@ -219,7 +219,7 @@ function Celular({
               <Elemento
                 key={el.id}
                 el={el.id === paso.objetivo && escrito !== null ? { ...el, texto: escrito || ' ' } : el}
-                oscuro={oscuro && !(el.y >= 40 && p.elementos.some((x) => x.tipo === 'panel' && el.y >= x.y))}
+                oscuro={oscuro && !(p.elementos.some((x) => x.tipo === 'panel' && x.id !== el.id && el.y >= x.y))}
                 onToque={() => onToque(el.id)}
                 marcado={marcas[el.id] ?? null}
                 escribiendo={el.id === paso.objetivo && escrito !== null}
@@ -464,6 +464,108 @@ export default function Simulador({
               </motion.p>
             )}
           </AnimatePresence>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Celular de demostración dentro de la lección: pasa solo por las pantallas
+ * y una mano toca el botón de cada una, para que se vea cómo es en la app.
+ */
+export function Demostracion({ maqueta, chico = false }: { maqueta: Maqueta; chico?: boolean }) {
+  const [k, setK] = useState(0);
+  const [fase, setFase] = useState<'mira' | 'toca'>('mira');
+  const n = maqueta.pantallas.length;
+  useEffect(() => {
+    setK(0);
+    setFase('mira');
+  }, [maqueta]);
+  useEffect(() => {
+    const toque = maqueta.toques[k];
+    // Mira la pantalla, la mano va al botón, toca y pasa a la siguiente.
+    const t1 = setTimeout(() => setFase('toca'), toque ? 1300 : 99999);
+    const t2 = setTimeout(
+      () => {
+        setFase('mira');
+        setK((x) => (x + 1) % n);
+      },
+      toque ? 2300 : 2600
+    );
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [k, n, maqueta]);
+  const p = maqueta.pantallas[k];
+  const oscuro = p.fondo !== 'blanco';
+  const objetivo = p.elementos.find((x) => x.id === maqueta.toques[k]);
+  const escala = chico ? 0.78 : 0.9;
+  return (
+    <div className="relative mx-auto shrink-0" style={{ width: 176 * escala, height: 360 * escala }}>
+      <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `scale(${escala})` }}>
+        <div className="relative h-[360px] w-[176px] rounded-[30px] border-[5px] border-black bg-black shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+          <div className="pointer-events-none relative h-full w-full overflow-hidden rounded-[25px] bg-black">
+            <AnimatePresence initial={false} mode="popLayout">
+              <motion.div
+                key={k}
+                className={`absolute inset-0 ${FONDO[p.fondo]}`}
+                initial={{ x: '35%', opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: '-25%', opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 30 }}
+              >
+                {p.fondo !== 'blanco' && p.emoji && (
+                  <div className="absolute inset-0 flex items-center justify-center text-[70px] opacity-80">{p.emoji}</div>
+                )}
+                <BarraEstado oscuro={oscuro} />
+                {p.titulo && <p className="absolute left-0 right-0 top-[5.6%] text-center text-[10.5px] font-black">{p.titulo}</p>}
+                {p.elementos.map((el) => (
+                  <Elemento
+                    key={el.id}
+                    el={el}
+                    oscuro={oscuro && !(p.elementos.some((x) => x.tipo === 'panel' && x.id !== el.id && el.y >= x.y))}
+                    onToque={() => {}}
+                    marcado={fase === 'toca' && el.id === objetivo?.id ? 'bien' : null}
+                  />
+                ))}
+              </motion.div>
+            </AnimatePresence>
+            <div className="absolute left-1/2 top-1 z-30 h-3 w-14 -translate-x-1/2 rounded-full bg-black" />
+            {objetivo && (
+              <motion.div
+                key={`mano-${k}`}
+                className="absolute z-20"
+                initial={{ left: '85%', top: '105%', opacity: 0 }}
+                animate={{ left: `${objetivo.x + objetivo.w / 2}%`, top: `${objetivo.y + objetivo.h / 2}%`, opacity: 1 }}
+                transition={{ duration: 0.9, delay: 0.35, ease: 'easeOut' }}
+              >
+                {fase === 'toca' && (
+                  <motion.span
+                    className="absolute -left-5 -top-5 h-10 w-10 rounded-full bg-white/60"
+                    initial={{ scale: 0.2, opacity: 0.9 }}
+                    animate={{ scale: 1.5, opacity: 0 }}
+                    transition={{ duration: 0.5 }}
+                  />
+                )}
+                <motion.span
+                  className="absolute -left-2 -top-0.5 text-[26px] drop-shadow-lg"
+                  animate={fase === 'toca' ? { scale: [1, 0.8, 1] } : { scale: 1 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  👆
+                </motion.span>
+              </motion.div>
+            )}
+          </div>
+        </div>
+      </div>
+      {n > 1 && (
+        <div className="absolute -bottom-3 left-0 right-0 flex justify-center gap-1">
+          {maqueta.pantallas.map((_, j) => (
+            <span key={j} className={`h-1 w-4 rounded-full ${j === k ? 'bg-orange-400' : 'bg-white/25'}`} />
+          ))}
         </div>
       )}
     </div>

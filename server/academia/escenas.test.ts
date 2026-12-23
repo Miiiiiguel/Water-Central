@@ -135,4 +135,32 @@ describe('lecciones interactivas', () => {
     expect(racha(['2026-12-20'], '2026-12-23')).toBe(0);
     expect(racha([], '2026-12-23')).toBe(0);
   });
+
+  it('los celulares de demostración tocan botones que existen y salen en las lecciones de TikTok', () => {
+    let total = 0;
+    for (const m of MODULOS) {
+      for (const l of m.lecciones) {
+        for (const e of escenasDe(l)) {
+          const ms = e.tipo === 'idea' && e.maqueta ? [e.maqueta] : e.tipo === 'lista' && e.maquetas ? e.maquetas.filter(Boolean) : [];
+          for (const mq of ms) {
+            total++;
+            expect(mq!.pantallas.length).toBe(mq!.toques.length);
+            mq!.pantallas.forEach((p, k) => {
+              const t = mq!.toques[k];
+              if (t) expect(p.elementos.some((x) => x.id === t)).toBe(true);
+              for (const x of p.elementos) {
+                expect(x.x + x.w).toBeLessThanOrEqual(100.5);
+                expect(x.y + x.h).toBeLessThanOrEqual(100.5);
+              }
+            });
+            expect(JSON.stringify(mq)).not.toMatch(/Sicex|Kalodata|Keepa|Higgsfield/i);
+          }
+        }
+      }
+    }
+    expect(total).toBeGreaterThanOrEqual(20);
+    const leads = MODULOS[0].lecciones.find((l) => l.id === 'tt-leads')!;
+    expect(escenasDe(leads).some((e) => e.tipo === 'lista' && e.maquetas?.[0])).toBe(true);
+  });
 });
+

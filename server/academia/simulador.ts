@@ -61,7 +61,7 @@ export interface Simulador {
   pasos: PasoSim[];
 }
 
-const e = (id: string, tipo: TipoElemento, texto: string, x: number, y: number, w: number, h: number, extra: Partial<ElementoSim> = {}): ElementoSim => ({
+export const e = (id: string, tipo: TipoElemento, texto: string, x: number, y: number, w: number, h: number, extra: Partial<ElementoSim> = {}): ElementoSim => ({
   id,
   tipo,
   texto,
@@ -74,7 +74,7 @@ const e = (id: string, tipo: TipoElemento, texto: string, x: number, y: number, 
 
 // ── Piezas que se repiten ──
 
-const barraInferior = (): ElementoSim[] => [
+export const barraInferior = (): ElementoSim[] => [
   e('nav-inicio', 'nav', 'Inicio', 0, 92, 20, 8, { emoji: '🏠' }),
   e('nav-amigos', 'nav', 'Amigos', 20, 92, 20, 8, { emoji: '👥' }),
   e('mas', 'mas', '+', 40, 92.5, 20, 7),
@@ -82,14 +82,14 @@ const barraInferior = (): ElementoSim[] => [
   e('perfil', 'nav', 'Perfil', 80, 92, 20, 8, { emoji: '👤' }),
 ];
 
-const columnaDerecha = (): ElementoSim[] => [
+export const columnaDerecha = (): ElementoSim[] => [
   e('me-gusta', 'icono', '12,4 mil', 82, 44, 16, 9, { emoji: '❤️' }),
   e('comentarios', 'icono', '318', 82, 54, 16, 9, { emoji: '💬' }),
   e('guardar', 'icono', '902', 82, 64, 16, 9, { emoji: '🔖' }),
   e('compartir', 'icono', 'Compartir', 82, 74, 16, 9, { emoji: '↪️' }),
 ];
 
-const inicio = (emoji = '🧴'): PantallaSim => ({
+export const inicio = (emoji = '🧴'): PantallaSim => ({
   fondo: 'video',
   emoji,
   elementos: [
@@ -151,7 +151,7 @@ const publicar = (conProducto = false, divulgado = false): PantallaSim => ({
   ],
 });
 
-const productos = (): PantallaSim => ({
+export const productos = (): PantallaSim => ({
   fondo: 'blanco',
   titulo: 'Agregar producto',
   elementos: [
@@ -177,7 +177,7 @@ const divulgacion = (encendido: boolean, marca: boolean): PantallaSim => ({
   ],
 });
 
-const live = (): PantallaSim => ({
+export const live = (): PantallaSim => ({
   fondo: 'video',
   emoji: '🙂',
   elementos: [
@@ -202,7 +202,7 @@ const productosLive = (marcado: boolean): PantallaSim => ({
   ],
 });
 
-const perfil = (): PantallaSim => ({
+export const perfil = (): PantallaSim => ({
   fondo: 'blanco',
   elementos: [
     e('menu', 'icono', '', 86, 2, 12, 6, { emoji: '☰' }),
