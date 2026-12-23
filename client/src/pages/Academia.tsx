@@ -495,9 +495,9 @@ export default function Academia() {
     setErrorPago(null);
     setHoja({
       plan: 'academia',
-      title: es ? 'Academia Easycomex: Qué vender + Amazon, con certificados' : 'Easycomex Academy: What to sell + Amazon, with certificates',
+      title: es ? 'Academia Easycomex: Creadores + Qué vender + Amazon, con certificados' : 'Easycomex Academy: Creators + What to sell + Amazon, with certificates',
       features: es
-        ? ['Módulo «Qué vender»: 6 lecciones prácticas con las herramientas de Easycomex', 'Módulo «Vender en Amazon en el mundo»: 13 lecciones, del país a las ventas', 'Lecciones en video interactivo, con evaluación al final de cada módulo', 'Un certificado de Easycomex por módulo, con código verificable', 'Acceso para siempre']
+        ? ['Módulo «Creadores de contenido»: 12 lecciones para capacitar a quienes graban y venden en TikTok (qué decir, políticas, ganchos, retención y en vivo)', 'Módulo «Qué vender»: 6 lecciones prácticas con las herramientas de Easycomex', 'Módulo «Vender en Amazon en el mundo»: 13 lecciones, del país a las ventas', 'Lecciones en video interactivo, con evaluación al final de cada módulo', 'Un certificado de Easycomex por módulo, con código verificable', 'Acceso para siempre']
         : ['“What to sell” module: 6 hands-on lessons with Easycomex tools', '“Selling on Amazon worldwide” module: 13 lessons, from marketplace to sales', 'Interactive video lessons, with an assessment at the end of each module', 'One Easycomex certificate per module, with a verifiable code', 'Lifetime access'],
       priceLabel: precio ?? 'US$29.90',
     });
@@ -557,7 +557,7 @@ export default function Academia() {
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">
             {es
-              ? 'El programa completo de TikTok para marcas, gratis y en español: los mismos temas de la academia oficial de TikTok, para vender en cualquier país. Más dos módulos prácticos: decidir qué vender con datos reales y vender en las tiendas de Amazon del mundo. Cada módulo trae su certificado de Easycomex.'
+              ? 'El programa completo de TikTok para marcas, gratis y en español: los mismos temas de la academia oficial de TikTok, para vender en cualquier país. Más tres módulos prácticos: capacitar a tus creadores de contenido, decidir qué vender con datos reales y vender en las tiendas de Amazon del mundo. Cada módulo trae su certificado de Easycomex.'
               : 'The complete TikTok for brands program, free: the same topics as TikTok’s official academy, to sell in any country. Plus two hands-on modules: deciding what to sell with real data and selling on Amazon stores worldwide. Each module comes with an Easycomex certificate.'}
           </p>
           {user && datos?.progreso && (

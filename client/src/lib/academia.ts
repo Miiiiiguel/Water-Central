@@ -270,6 +270,6 @@ export function logrosDe(d: Academia): Logro[] {
     { id: 'p500', emoji: '🌟', titulo: '500 puntos', detalle: 'Sumaste 500 puntos', logrado: puntos >= 500 },
     { id: 'modulo', emoji: '🏅', titulo: 'Módulo completo', detalle: 'Terminaste todas las lecciones de un módulo', logrado: modulos >= 1 },
     { id: 'cert', emoji: '🎓', titulo: 'Certificado', detalle: 'Aprobaste una evaluación', logrado: certificados >= 1 },
-    { id: 'global', emoji: '🌎', titulo: 'Exportador global', detalle: 'Certificado en los tres módulos', logrado: certificados >= 3 },
+    { id: 'global', emoji: '🌎', titulo: 'Exportador global', detalle: 'Certificado en todos los módulos', logrado: certificados >= Math.max(1, d.modulos.length) },
   ];
 }

@@ -118,7 +118,16 @@ export function escenasDe(l: Leccion): Escena[] {
     { tipo: 'portada', titulo, subtitulo: `${l.minutos} min${acts.length ? ` · ${acts.length} ${acts.length === 1 ? 'reto' : 'retos'}` : ''}` },
     `${titulo}.`
   );
-  const resumen = l.bloques.flatMap((b) => (b.t === 'lista' ? b.items : [])).slice(0, 3).map((s) => s.split(':')[0]);
+  // El resumen sale de las listas de lo que sí hay que hacer (no de las de
+  // «lo que no se puede decir»).
+  const resumen = l.bloques
+    .flatMap((b, k) => {
+      if (b.t !== 'lista') return [];
+      const antes = l.bloques[k - 1];
+      return antes?.t === 'p' && (/\bNO\b/.test(antes.texto) || /no se puede|prohibid|errores comunes/i.test(antes.texto)) ? [] : b.items;
+    })
+    .slice(0, 3)
+    .map((s) => s.split(':')[0]);
   const cierre = conVoz(
     { tipo: 'cierre', puntos: resumen, accion },
     accion ? `Listo, terminaste esta lección. Ahora ponlo en práctica: ${accion.texto}.` : 'Listo, terminaste esta lección.'

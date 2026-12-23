@@ -193,6 +193,57 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
       ['En Europa, si guardas inventario en un país, normalmente debes registrarte para el IVA allí.', true, 'Es de lo primero que hay que resolver antes de mandar mercancía a Europa.']),
     { tipo: 'pregunta', pregunta: '¿Cuál de estos factores NO decide en qué tienda de Amazon empezar?', opciones: ['El tamaño del mercado', 'El idioma y la cercanía', 'El flete y los aranceles', 'El color de tu logo'], correcta: 3, explicacion: 'Mercado, idioma, flete, aranceles e impuestos deciden; el logo no.' },
   ],
+  'cr-rol': [
+    { tipo: 'pregunta', pregunta: '¿Por qué la gente le compra a un creador?', opciones: ['Porque tiene millones de seguidores', 'Porque le cree: lo vio probar el producto de verdad', 'Porque el video es largo'], correcta: 1, explicacion: 'La confianza vende más que el tamaño de la cuenta.' },
+    vf('¿Verdadero o falso?', ['Para ganar comisión como afiliado necesitas una cuenta gigante.', false, 'Basta con cumplir el mínimo de seguidores de tu país; muchos creadores pequeños venden mucho.']),
+  ],
+  'cr-politicas': [
+    vf('¿Se puede mostrar en un video que vende?', ['Un vapeador con su precio.', false, 'El tabaco y los vapeadores están prohibidos.'], ['Tu cocina antes y después de usar un organizador.', true, 'Mostrar el resultado real de un producto del hogar está bien.'], ['Una canción de moda que no está en la biblioteca comercial.', false, 'En contenido que vende usa la música comercial de TikTok.'], ['Un producto distinto al que está enlazado.', false, 'Lo que muestras tiene que ser lo que se vende en el enlace.']),
+    { tipo: 'pregunta', pregunta: 'Una marca te pagó por el video. ¿Qué haces?', opciones: ['Nada, no hace falta decirlo', 'Activo la etiqueta de contenido de marca', 'Digo que lo compré yo'], correcta: 1, explicacion: 'Esconder que es pagado rompe las reglas y la confianza.' },
+  ],
+  'cr-promesas': [
+    vf('¿Esta frase se puede decir?', ['«Este suplemento cura la diabetes».', false, 'Ninguna promesa médica: está prohibido.'], ['«Lo uso hace un mes y mi piel se siente más suave».', true, 'Es tu experiencia, contada con honestidad.'], ['«Escríbeme al WhatsApp y te lo dejo más barato».', false, 'Sacar al cliente de TikTok está prohibido.'], ['«Hoy tiene 20 % de descuento en la tienda».', true, 'Si la oferta es real y está activa, se puede decir.'], ['«Bajas 10 kilos en una semana, garantizado».', false, 'Resultados garantizados en el cuerpo no se pueden prometer.']),
+  ],
+  'cr-gancho': [
+    { tipo: 'tarjetas', consigna: 'Toca cada tipo de gancho para ver un ejemplo.', tarjetas: [
+      { frente: 'Resultado primero', reverso: '«Mira cómo quedó mi clóset con esto.»' },
+      { frente: 'Problema', reverso: '«Si siempre se te pierden las llaves, mira esto.»' },
+      { frente: 'Pregunta', reverso: '«¿Sabías que estabas lavando mal tus brochas?»' },
+      { frente: 'Contradicción', reverso: '«Dejé de comprar cremas caras por esto.»' },
+    ] },
+    { tipo: 'pregunta', pregunta: '¿Cuál es el mejor inicio para un video de un termo?', opciones: ['«Hola, ¿cómo están? Hoy les quiero contar…»', '«Le eché hielo a las 7 de la mañana y mira cómo sigue a las 6 de la tarde»', '«Este es un termo»'], correcta: 1, explicacion: 'Muestra el resultado en el primer segundo. Los saludos largos hacen que la gente se vaya.' },
+  ],
+  'cr-guion': [
+    { tipo: 'ordenar', consigna: 'Ordena las partes del guion de un video que vende.', items: ['Gancho', 'Problema', 'Demostración', 'Prueba', 'Llamado a la acción'], explicacion: 'Primero se detiene el dedo, al final se dice qué hacer y dónde tocar.' },
+    { tipo: 'pregunta', pregunta: '¿Cuál es el mejor llamado a la acción?', opciones: ['«Cómprenlo»', '«Toca el enlace del producto aquí abajo y aprovecha el descuento de hoy»', '«Bueno, chao»'], correcta: 1, explicacion: 'Concreto: qué hacer, dónde tocar y por qué ahora.' },
+  ],
+  'cr-retencion': [
+    { tipo: 'pregunta', pregunta: 'En tus estadísticas, la mitad de la gente se va en el segundo 4. ¿Qué cambias?', opciones: ['El final del video', 'El gancho y los primeros segundos', 'La música del final'], correcta: 1, explicacion: 'Donde se va la gente está el problema. Si se van al inicio, el gancho no está funcionando.' },
+    vf('¿Verdadero o falso?', ['Los subtítulos ayudan porque mucha gente ve videos sin sonido.', true, 'Y además mantienen la atención.'], ['Un video largo siempre vende más que uno corto.', false, 'Vale más uno corto que se ve completo.'], ['Si el final empata con el inicio, el video se repite y eso ayuda.', true, 'Las repeticiones le dicen a TikTok que el video gusta.']),
+  ],
+  'cr-grabar': [
+    { tipo: 'ordenar', consigna: 'Ordena lo que haces antes de grabar.', items: ['Limpiar el lente', 'Ponerte de frente a la luz', 'Revisar que no haya ruido', 'Grabar varios planos'], explicacion: 'Lente, luz y sonido primero; después grabas de frente, de cerca y desde arriba.' },
+    vf('¿Verdadero o falso?', ['Necesitas una cámara profesional para vender.', false, 'Con el celular, buena luz y buen sonido es suficiente.']),
+  ],
+  'cr-formatos': [
+    { tipo: 'pregunta', pregunta: 'Vas a vender una plancha para el cabello. ¿Qué formato muestra mejor el beneficio?', opciones: ['Abrir la caja y ya', 'Tutorial: peinarte paso a paso con ella', 'Una foto del producto'], correcta: 1, explicacion: 'Al enseñar a usarla, el resultado se ve y el producto se vende solo.' },
+    { tipo: 'pregunta', pregunta: '¿Qué formato da más confianza?', opciones: ['Reseña honesta, con lo bueno y lo que mejorarías', 'Solo decir que es perfecto', 'Leer la descripción del producto'], correcta: 0, explicacion: 'Cuando cuentas también lo que mejorarías, la gente te cree lo demás.' },
+  ],
+  'cr-live': [
+    { tipo: 'ordenar', consigna: 'Ordena cómo preparar un en vivo.', items: ['Agregar los productos a la vitrina', 'Armar el orden y las ofertas', 'Anunciar la hora en tus videos', 'Salir en vivo y saludar por su nombre'], explicacion: 'Primero la vitrina y el plan; después invitas y sales.' },
+    vf('En un en vivo, ¿se vale?', ['Repetir cada pocos minutos qué estás vendiendo.', true, 'Siempre está llegando gente nueva.'], ['Decir «quedan 2» si no es verdad.', false, 'La urgencia falsa está prohibida.'], ['Responder las preguntas en voz alta.', true, 'Así todos escuchan la respuesta y se animan a comprar.']),
+  ],
+  'cr-comunidad': [
+    { tipo: 'pregunta', pregunta: 'Diez personas preguntan si la talla es grande. ¿Qué haces?', opciones: ['Nada', 'Respondo con un video mostrando la talla puesta', 'Borro los comentarios'], correcta: 1, explicacion: 'Responder con video es contenido fácil, útil y muy visto.' },
+  ],
+  'cr-metricas': [
+    { tipo: 'pregunta', pregunta: 'El video A tuvo 100 mil vistas y 20 ventas. El B, 10 mil vistas y 30 ventas. ¿Cuál vende mejor?', opciones: ['El A, por las vistas', 'El B: 3 ventas por cada mil vistas, contra 0,2 del A'], correcta: 1, explicacion: 'Las vistas solas engañan. Repite lo que hiciste en el B.' },
+    vf('¿Verdadero o falso?', ['Los guardados y compartidos le dicen a TikTok que el video vale la pena.', true, 'Son de las señales más fuertes.']),
+  ],
+  'cr-marcas': [
+    { tipo: 'ordenar', consigna: 'Ordena cómo trabajar con una marca.', items: ['Leer el brief', 'Probar el producto', 'Grabar y enviar a revisión', 'Publicar y compartir resultados'], explicacion: 'Cumplir cada paso hace que la marca te vuelva a buscar.' },
+    { tipo: 'pregunta', pregunta: 'La marca quiere usar tu video en sus anuncios. ¿Qué debe quedar por escrito?', opciones: ['Nada, es un favor', 'El pago, la comisión y por cuánto tiempo puede usar el video', 'Solo tu nombre'], correcta: 1, explicacion: 'Acordar todo por escrito evita problemas y te asegura el pago.' },
+  ],
   'am-glosario': [
     {
       tipo: 'tarjetas',

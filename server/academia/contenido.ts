@@ -9,8 +9,9 @@
 // aprobar su evaluación, Easycomex entrega su certificado, y el paso
 // siguiente es la certificación oficial de TikTok, que solo entrega TikTok
 // en su sitio (es el único enlace que sale de Easycomex).
-// Módulo 2 (pago): qué vender, decidido con datos, con su certificado.
-// Módulo 3 (pago, mismo desbloqueo): vender en Amazon en cualquier país, con su certificado.
+// Módulo 2 (pago): creadores de contenido para TikTok Shop, con su certificado.
+// Módulo 3 (pago): qué vender, decidido con datos, con su certificado.
+// Módulo 4 (pago, mismo desbloqueo): vender en Amazon en cualquier país, con su certificado.
 
 export type Bloque =
   | { t: 'p'; texto: string }
@@ -27,7 +28,7 @@ export interface Leccion {
 }
 
 export interface Modulo {
-  id: 'ruta-tiktok' | 'que-vender' | 'amazon';
+  id: 'ruta-tiktok' | 'creadores' | 'que-vender' | 'amazon';
   titulo: string;
   descripcion: string;
   gratis: boolean;
@@ -363,6 +364,238 @@ export const MODULOS: Modulo[] = [
             'Políticas de publicidad y seguridad de marca.',
           ] },
           { t: 'tip', texto: 'Aprueba primero la evaluación de este módulo en Easycomex. Después se habilita el paso a la certificación oficial, que entrega TikTok.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'creadores',
+    titulo: 'Creadores de contenido: videos y en vivos que venden',
+    descripcion: 'Para capacitar a las creadoras y creadores que venden tus productos en TikTok Shop, en cualquier país: qué decir y qué no, las políticas de TikTok, los primeros 3 segundos, cómo mantener a la gente viendo hasta el final, grabar con el celular, vender en vivo, la comunidad, las métricas y cómo trabajar con marcas. Con evaluación y certificado de Easycomex.',
+    gratis: false,
+    certifica: true,
+    certificado: 'Creador de contenido para TikTok Shop',
+    lecciones: [
+      {
+        id: 'cr-rol',
+        titulo: '1. Qué hace un creador que vende',
+        minutos: 7,
+        bloques: [
+          { t: 'p', texto: 'Un creador que vende no es un anuncio con cara. Es una persona de confianza que prueba un producto, lo muestra de verdad y le cuenta a su comunidad por qué le sirve. La gente le compra a quien le cree.' },
+          { t: 'p', texto: 'En TikTok Shop un creador puede ganar de tres formas:' },
+          { t: 'lista', items: [
+            'Comisión de afiliado: un porcentaje de cada venta que sale de su video o de su en vivo.',
+            'Pago fijo de la marca por hacer un video o una transmisión.',
+            'Las dos: un pago fijo más la comisión por venta.',
+          ] },
+          { t: 'p', texto: 'Para vender como afiliado se necesita ser mayor de edad y cumplir el mínimo de seguidores que pide TikTok en cada país. Ese mínimo cambia, así que revísalo en el centro de creadores de tu país.' },
+          { t: 'tip', texto: 'Muchos de los videos que más venden no son de cuentas gigantes: son de creadores pequeños que muestran el producto con honestidad y mucha energía.' },
+        ],
+      },
+      {
+        id: 'cr-politicas',
+        titulo: '2. Políticas de TikTok: lo que no se puede mostrar',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'TikTok tiene normas de la comunidad para todos los videos y reglas extra para los que venden. Si las rompes, el video deja de salir en «Para ti», la cuenta acumula faltas y puedes perder el permiso de vender.' },
+          { t: 'p', texto: 'Lo que no se puede mostrar en un video que vende:' },
+          { t: 'lista', items: [
+            'Productos prohibidos: armas, drogas, tabaco y vapeadores, medicamentos con receta, productos para adultos y animales vivos, entre otros.',
+            'Menores de edad solos, o en situaciones que no son para su edad.',
+            'Videos, música, logos o personajes de otros sin permiso.',
+            'Desnudos, contenido sexual o insinuante para vender.',
+            'Situaciones peligrosas que alguien pueda imitar.',
+            'Un producto distinto al que está enlazado en el video.',
+          ] },
+          { t: 'p', texto: 'Para cuidar tu cuenta:' },
+          { t: 'lista', items: [
+            'Música: usa la biblioteca de música comercial de TikTok; las canciones de moda no siempre están permitidas en contenido que vende.',
+            'Contenido propio: graba tus videos y usa solo lo que tienes permiso de usar.',
+            'Revisa las normas: TikTok las actualiza seguido y cambian por país.',
+          ] },
+          { t: 'tip', texto: 'Cuando una marca te paga o te regala el producto, activa la etiqueta de contenido de marca. Esconderlo es romper las reglas y además le quita confianza a tu comunidad.' },
+        ],
+      },
+      {
+        id: 'cr-promesas',
+        titulo: '3. Qué decir y qué no: promesas permitidas',
+        minutos: 9,
+        bloques: [
+          { t: 'p', texto: 'La regla de oro: solo di lo que puedes mostrar y lo que el producto de verdad hace. Las promesas exageradas son la causa más común de videos rechazados.' },
+          { t: 'p', texto: 'Frases que NO se pueden decir:' },
+          { t: 'lista', items: [
+            '«Cura», «elimina la enfermedad» o cualquier promesa médica.',
+            '«Bajas 10 kilos en una semana» o resultados garantizados en el cuerpo.',
+            '«100 % efectivo», «garantizado» o «el mejor del mundo», si no lo puedes probar.',
+            '«Solo quedan 3» o «precio antes» inventados para meter afán.',
+            '«Escríbeme por WhatsApp y te lo dejo más barato»: sacar al cliente de TikTok está prohibido.',
+          ] },
+          { t: 'p', texto: 'Lo que sí funciona y está permitido:' },
+          { t: 'lista', items: [
+            'Contar tu experiencia: «yo lo uso hace dos semanas y me ha servido para…».',
+            'Mostrar el producto funcionando, sin filtros que cambien el resultado.',
+            'Hablar del beneficio: qué problema te resuelve en el día a día.',
+            'Decir el precio real y la oferta real que está activa en la tienda.',
+          ] },
+          { t: 'tip', texto: 'En cosméticos, suplementos y alimentos ten más cuidado: nada de antes y después engañosos, y siempre la información que aprueba la autoridad sanitaria del país.' },
+        ],
+      },
+      {
+        id: 'cr-gancho',
+        titulo: '4. Los primeros 3 segundos: el gancho',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'En los primeros tres segundos la persona decide si se queda o pasa al siguiente video. Ese momento es el gancho, y vale más que todo lo demás.' },
+          { t: 'p', texto: 'Un buen gancho junta tres cosas al mismo tiempo: algo que se ve, algo que se lee en pantalla y algo que se dice.' },
+          { t: 'p', texto: 'Ganchos que funcionan:' },
+          { t: 'lista', items: [
+            'El resultado primero: «Mira cómo quedó mi cocina con esto».',
+            'El problema: «Si se te riega el café en el carro, mira esto».',
+            'La pregunta: «¿Sabías que estabas lavando mal tus brochas?».',
+            'La contradicción: «Dejé de comprar cremas caras por esto».',
+            'La reacción: tu cara de sorpresa al abrir el paquete.',
+          ] },
+          { t: 'tip', texto: 'Graba tres ganchos distintos para el mismo video y publica el que más retenga. Cambiar solo los primeros segundos puede multiplicar las vistas.' },
+        ],
+      },
+      {
+        id: 'cr-guion',
+        titulo: '5. El guion de un video que vende',
+        minutos: 9,
+        bloques: [
+          { t: 'p', texto: 'No hace falta un guion largo, pero sí un orden. El que más se usa en videos que venden tiene cinco partes y dura entre 20 y 40 segundos.' },
+          { t: 'lista', items: [
+            'Gancho: los tres segundos que detienen el dedo.',
+            'Problema: lo que le pasa a tu audiencia sin el producto.',
+            'Demostración: el producto resolviéndolo, de cerca y en uso.',
+            'Prueba: tu experiencia, un dato real o una reseña de clientes.',
+            'Llamado a la acción: qué hacer ahora y dónde tocar para comprar.',
+          ] },
+          { t: 'p', texto: 'Habla como le hablarías a una amiga, no como un comercial. Frases cortas, en primera persona y con palabras de todos los días.' },
+          { t: 'tip', texto: 'El llamado a la acción tiene que ser concreto: «toca el enlace del producto aquí abajo y aprovecha la oferta de hoy». «Cómpralo» solo, no basta.' },
+        ],
+      },
+      {
+        id: 'cr-retencion',
+        titulo: '6. Mantener a la gente enganchada hasta el final',
+        minutos: 9,
+        bloques: [
+          { t: 'p', texto: 'TikTok le muestra tu video a más personas cuando la gente lo ve completo, lo repite, lo guarda y lo comparte. Por eso la retención es lo que más hace crecer un video.' },
+          { t: 'p', texto: 'Trucos para que nadie se vaya:' },
+          { t: 'lista', items: [
+            'Cambia algo cada dos o tres segundos: el plano, un acercamiento o un texto nuevo.',
+            'Promete algo al inicio y muéstralo al final: «quédate para ver el resultado».',
+            'Corta los silencios y los «eeeh»: cada segundo vacío es una persona que se va.',
+            'Pon subtítulos: mucha gente ve videos sin sonido.',
+            'Haz que el final empate con el inicio para que el video se repita solo.',
+          ] },
+          { t: 'p', texto: 'Mira en las estadísticas de cada video el segundo exacto en que la gente se va. Ahí está lo que tienes que cortar o cambiar en el próximo.' },
+          { t: 'tip', texto: 'Un video corto que se ve completo vale más que uno largo que se abandona a la mitad. En videos que venden, de 15 a 35 segundos suele ser lo mejor.' },
+        ],
+      },
+      {
+        id: 'cr-grabar',
+        titulo: '7. Grabar y editar con el celular',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'No necesitas cámara profesional. Con el celular y estos cuidados, tu video se ve mejor que el de la mayoría.' },
+          { t: 'lista', items: [
+            'Graba vertical, con la cámara de atrás si puedes: se ve mejor.',
+            'Luz de frente: junto a una ventana de día o con un aro de luz.',
+            'Sonido limpio: sin ruido de fondo, y cerca del celular o con micrófono.',
+            'Plano cercano del producto: que se vea la textura, el tamaño y cómo se usa.',
+            'Limpia el lente antes de grabar: parece obvio, pero cambia todo.',
+          ] },
+          { t: 'p', texto: 'Al editar, deja solo lo que suma, agrega subtítulos grandes y legibles, y no tapes el producto con textos ni con los botones de la pantalla.' },
+          { t: 'tip', texto: 'Graba varios planos del mismo momento: de frente, de cerca y desde arriba. Así al editar tienes con qué cambiar cada dos segundos.' },
+        ],
+      },
+      {
+        id: 'cr-formatos',
+        titulo: '8. Formatos que venden',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'No todos los productos se venden igual. Elige el formato según lo que mejor muestra el beneficio.' },
+          { t: 'lista', items: [
+            'Problema y solución: ideal para productos prácticos del hogar.',
+            'Abrir el paquete: genera emoción y muestra qué llega.',
+            'Tutorial: enseña a usarlo y el producto se vende solo.',
+            'Reseña honesta: lo bueno y lo que mejorarías; da mucha confianza.',
+            'Comparación: el producto frente a lo que la gente usa hoy.',
+            'Un día conmigo: el producto aparece de forma natural en tu rutina.',
+          ] },
+          { t: 'tip', texto: 'Cuando un formato te funcione con un producto, repítelo con variaciones. No tienes que inventar algo nuevo cada vez.' },
+        ],
+      },
+      {
+        id: 'cr-live',
+        titulo: '9. Vender en vivo',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'En una transmisión en vivo la gente pregunta y compra al mismo tiempo. Bien hecha, puede vender en una hora lo que un video vende en una semana.' },
+          { t: 'p', texto: 'Antes de salir en vivo:' },
+          { t: 'lista', items: [
+            'Ten los productos agregados a la vitrina de la transmisión.',
+            'Prepara el orden: qué muestras, en qué minuto y qué oferta das.',
+            'Buena luz, buen sonido, internet estable y el celular quieto.',
+            'Anuncia la hora en tus videos para que la gente llegue.',
+          ] },
+          { t: 'p', texto: 'Durante la transmisión:' },
+          { t: 'lista', items: [
+            'Saluda por su nombre a quien entra y responde las preguntas en voz alta.',
+            'Muestra el producto de cerca y en uso, no solo la caja.',
+            'Repite cada pocos minutos qué estás vendiendo, para los que acaban de llegar.',
+            'Usa ofertas reales por tiempo limitado y fija el producto en pantalla.',
+          ] },
+          { t: 'tip', texto: 'Las mismas políticas aplican en vivo: nada de promesas médicas, ni productos distintos a los de la vitrina, ni mandar a la gente a otra aplicación.' },
+        ],
+      },
+      {
+        id: 'cr-comunidad',
+        titulo: '10. Comentarios y comunidad',
+        minutos: 7,
+        bloques: [
+          { t: 'p', texto: 'Los comentarios son tu mejor fuente de ideas y una señal de que el video gusta. Respóndelos rápido, sobre todo en la primera hora.' },
+          { t: 'lista', items: [
+            'Responde las preguntas con un video nuevo: es contenido fácil y muy visto.',
+            'Haz preguntas al final del video para que la gente comente.',
+            'Agradece las reseñas y las fotos de quienes compraron.',
+            'Ante una crítica, responde con calma y con la solución.',
+          ] },
+          { t: 'tip', texto: 'Si varias personas preguntan lo mismo, la respuesta va en el próximo video y también en el guion de los siguientes.' },
+        ],
+      },
+      {
+        id: 'cr-metricas',
+        titulo: '11. Tus métricas: qué mirar para mejorar',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Las vistas solas engañan. Un video con muchas vistas puede no vender nada. Mira estas métricas en cada video:' },
+          { t: 'lista', items: [
+            'Retención: el porcentaje que ve el video completo y dónde se van.',
+            'Clics al producto: cuántas personas tocaron el enlace.',
+            'Ventas y comisión: lo que de verdad generó el video.',
+            'Ventas por cada mil vistas: dice si el video vende o solo entretiene.',
+            'Guardados y compartidos: la gente lo quiere volver a ver o mostrar.',
+          ] },
+          { t: 'p', texto: 'Compara tus videos entre sí. Lo que tienen en común los tres que más vendieron es lo que tienes que repetir.' },
+          { t: 'tip', texto: 'Publica con constancia. Un video al día durante un mes enseña más sobre tu audiencia que diez videos un solo día.' },
+        ],
+      },
+      {
+        id: 'cr-marcas',
+        titulo: '12. Trabajar con marcas',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Las marcas buscan creadores que cumplan, que cuiden el producto y que vendan. Trabajar bien con ellas te da muestras, mejores comisiones y pagos fijos.' },
+          { t: 'lista', items: [
+            'Lee el brief: qué producto, qué mensajes clave, qué no se puede decir y cuándo se entrega.',
+            'Prueba el producto de verdad antes de grabar.',
+            'Envía el video para revisión si la marca lo pide, y entrega a tiempo.',
+            'Comparte tus resultados: vistas, clics y ventas.',
+            'Acuerda por escrito la comisión, el pago fijo y si la marca puede usar tu video en anuncios.',
+          ] },
+          { t: 'tip', texto: 'Si la marca quiere promocionar tu video con publicidad, te pedirá un código de autorización. Así el anuncio sale desde tu cuenta y conserva tus «me gusta» y comentarios.' },
         ],
       },
     ],
@@ -732,11 +965,25 @@ export const EXAMEN_AMAZON: Pregunta[] = [
   { id: 'a10', texto: 'Para vender en Black Friday, ¿cuándo mandas el inventario?', opciones: ['El mismo viernes', 'Una semana antes', 'Con dos o tres meses de anticipación', 'En enero'], correcta: 2 },
 ];
 
+/** La evaluación del módulo de creadores. */
+export const EXAMEN_CREADORES: Pregunta[] = [
+  { id: 'c1', texto: '¿Cuánto tiempo tiene un video para atrapar a la persona antes de que pase al siguiente?', opciones: ['Unos 3 segundos', 'Un minuto', 'Lo que dure el video', 'No importa'], correcta: 0 },
+  { id: 'c2', texto: '¿Cuál de estas frases NO se puede decir en un video que vende una crema?', opciones: ['«Yo la uso hace dos semanas»', '«Cura las manchas para siempre, garantizado»', '«Mira la textura de cerca»', '«Hoy tiene un descuento en la tienda»'], correcta: 1 },
+  { id: 'c3', texto: 'Una marca te regaló el producto para que hagas un video. ¿Qué debes hacer?', opciones: ['No decir nada', 'Activar la etiqueta de contenido de marca', 'Borrar los comentarios', 'Decir que lo compraste'], correcta: 1 },
+  { id: 'c4', texto: '¿Qué está prohibido en TikTok Shop?', opciones: ['Responder comentarios con video', 'Mandar al cliente a comprar por WhatsApp más barato', 'Mostrar el producto de cerca', 'Hacer un en vivo'], correcta: 1 },
+  { id: 'c5', texto: '¿Cuál es el orden de un guion que vende?', opciones: ['Precio, logo, despedida', 'Gancho, problema, demostración, prueba y llamado a la acción', 'Saludo largo, historia, precio', 'Llamado a la acción, gancho, problema'], correcta: 1 },
+  { id: 'c6', texto: '¿Qué ayuda más a que la gente vea el video completo?', opciones: ['Silencios largos para que piensen', 'Cambiar de plano o de texto cada dos o tres segundos', 'Un saludo de 15 segundos', 'Música a todo volumen sin voz'], correcta: 1 },
+  { id: 'c7', texto: '¿Qué música conviene usar en un video que vende?', opciones: ['La canción de moda que sea', 'La de la biblioteca de música comercial de TikTok', 'Cualquier canción de internet', 'Ninguna, está prohibido usar música'], correcta: 1 },
+  { id: 'c8', texto: 'En un en vivo, ¿qué es lo correcto?', opciones: ['Vender productos que no están en la vitrina', 'Repetir cada pocos minutos qué vendes y mostrarlo de cerca', 'No responder preguntas', 'Inventar que quedan pocas unidades'], correcta: 1 },
+  { id: 'c9', texto: '¿Qué métrica dice si un video vende o solo entretiene?', opciones: ['Las vistas', 'Los seguidores', 'Las ventas por cada mil vistas', 'La duración'], correcta: 2 },
+  { id: 'c10', texto: 'La marca quiere promocionar tu video con publicidad y conservar tus «me gusta». ¿Qué te pide?', opciones: ['Tu contraseña', 'Un código de autorización del video', 'Que lo vuelvas a subir', 'Nada'], correcta: 1 },
+];
+
 /** Se aprueba con 8 de 10. */
 export const APROBAR_CON = 8;
 
 export const examenDe = (moduloId: string): Pregunta[] =>
-  moduloId === 'ruta-tiktok' ? EXAMEN_TIKTOK : moduloId === 'que-vender' ? EXAMEN : moduloId === 'amazon' ? EXAMEN_AMAZON : [];
+  moduloId === 'ruta-tiktok' ? EXAMEN_TIKTOK : moduloId === 'creadores' ? EXAMEN_CREADORES : moduloId === 'que-vender' ? EXAMEN : moduloId === 'amazon' ? EXAMEN_AMAZON : [];
 
 export const moduloDe = (id: string) => MODULOS.find((m) => m.id === id) ?? null;
 export const leccionDe = (m: Modulo, id: string) => m.lecciones.find((l) => l.id === id) ?? null;

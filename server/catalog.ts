@@ -224,7 +224,7 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
   // Academia Easycomex: los módulos «Qué vender» y Amazon, con sus certificados. El primer
   // módulo es gratis. Se desbloquea con la fila pagada en `payments`.
   academia: {
-    label: 'Academia Easycomex: módulos Qué vender y Amazon, con certificados',
+    label: 'Academia Easycomex: módulos Creadores, Qué vender y Amazon, con certificados',
     labelEn: 'Easycomex Academy: What to sell and Amazon modules, with certificates',
     usdCents: 2990,
     copEnv: 'PRICE_ACADEMIA_COP',

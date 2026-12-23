@@ -71,6 +71,20 @@ describe('lecciones interactivas', () => {
     }
   });
 
+  it('el resumen final nunca repite lo que no se puede decir', () => {
+    for (const l of MODULOS.flatMap((m) => m.lecciones)) {
+      const cierre = escenasDe(l).at(-1) as { puntos: string[] };
+      expect(cierre.puntos.length).toBeGreaterThan(0);
+      expect(cierre.puntos.join(' ')).not.toMatch(/«Cura|garantizado|WhatsApp|vapeador/);
+    }
+  });
+
+  it('el módulo de creadores trae políticas, ganchos, retención y en vivo', () => {
+    const m = MODULOS.find((x) => x.id === 'creadores')!;
+    expect(m.lecciones.map((l) => l.id)).toEqual(expect.arrayContaining(['cr-politicas', 'cr-promesas', 'cr-gancho', 'cr-retencion', 'cr-live']));
+    for (const l of m.lecciones) expect(actividadesDe(l.id).length).toBeGreaterThan(0);
+  });
+
   it('no corta frases en abreviaturas como EE. UU.', () => {
     const t = trozos('Hay tiendas en Norteamérica (EE. UU., Canadá y México) y en Europa. ' + 'x'.repeat(190) + '.');
     expect(t[0]).toContain('EE. UU., Canadá');
