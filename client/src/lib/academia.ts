@@ -20,6 +20,7 @@ export type Actividad =
       comisionPlataforma: number;
       comisionCreador: number;
       envio: number;
+      etiquetaEnvio?: string;
       pauta: number;
       meta: number;
     };

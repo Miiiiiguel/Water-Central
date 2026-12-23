@@ -16,6 +16,8 @@ export type Actividad =
       comisionPlataforma: number;
       comisionCreador: number;
       envio: number;
+      /** Cómo se llama el envío en ese canal (en Amazon, la tarifa de FBA). */
+      etiquetaEnvio?: string;
       pauta: number;
       /** Margen (en %) que hay que alcanzar moviendo precio y costo. */
       meta: number;
@@ -135,5 +137,55 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
   ],
   'qv-numeros': [
     { tipo: 'pregunta', pregunta: 'El análisis financiero no muestra punto de equilibrio. ¿Qué haces?', opciones: ['Lo lanzo igual', 'Ajusto precio, costo o cambio de producto', 'Subo la pauta sin cambiar nada más'], correcta: 1, explicacion: 'Si los números no dan, se cambian los supuestos antes de invertir.' },
+  ],
+
+  // ── Amazon ──
+  'am-por-que': [
+    { tipo: 'pregunta', pregunta: 'Una persona escribe «faja colombiana talla M» en el buscador. ¿Dónde está comprando?', opciones: ['En Amazon: compra por intención', 'En TikTok Shop: compra por impulso'], correcta: 0, explicacion: 'En Amazon el cliente ya sabe lo que quiere y lo busca; ahí gana quien aparece arriba.' },
+    vf('¿Verdadero o falso?',
+      ['En Amazon las reseñas pesan tanto como el precio.', true, 'El cliente compara productos lado a lado y las estrellas deciden.'],
+      ['Si vendes en TikTok Shop, no tiene sentido estar en Amazon.', false, 'Se complementan: quien te vio en un video te busca en Amazon.']),
+  ],
+  'am-cuenta': [
+    { tipo: 'ordenar', consigna: 'Ordena los pasos para empezar a vender en Amazon.', items: ['Iniciar el trámite de la marca en EE. UU.', 'Abrir la cuenta en Seller Central', 'Pasar la verificación de identidad', 'Inscribir la marca en Brand Registry'], explicacion: 'La marca tarda meses: arráncala primero. Brand Registry llega cuando ya tienes cuenta y marca en trámite.' },
+    { tipo: 'pregunta', pregunta: 'Vas a vender unas 300 unidades al mes y quieres anunciar. ¿Qué plan eliges?', opciones: ['Individual', 'Profesional'], correcta: 1, explicacion: 'Desde unas 40 unidades al mes el profesional sale más barato, y es el que permite anunciar.' },
+  ],
+  'am-fba': [
+    vf('¿FBA o FBM? Verdadero o falso',
+      ['Con FBA tu producto sale con el sello Prime.', true, 'Es la gran ventaja: Prime convierte mucho más.'],
+      ['Con FBM Amazon atiende tus devoluciones.', false, 'Con FBM tú guardas, despachas y atiendes.'],
+      ['En FBA conviene mandar el inventario de todo el año de una vez.', false, 'El almacenamiento castiga el inventario quieto: manda dos o tres meses.']),
+  ],
+  'am-numeros': [
+    { tipo: 'margen', consigna: 'Este producto pierde plata en Amazon. Mueve el precio y el costo hasta dejar al menos 20 % de margen después de comisión, tarifa FBA y publicidad.', precio: 18, costo: 6, comisionPlataforma: 15, comisionCreador: 0, envio: 5.5, etiquetaEnvio: 'Tarifa de logística FBA', pauta: 4, meta: 20 },
+  ],
+  'am-listing': [
+    { tipo: 'pregunta', pregunta: '¿Cuál título está mejor armado?', opciones: ['«MEJOR FAJA BARATA OFERTA ENVÍO GRATIS COLOMBIA»', '«Marca X Faja Colombiana Moldeadora de Cintura para Mujer, Control de Abdomen»', '«Faja»'], correcta: 1, explicacion: 'Marca, qué es y las palabras clave principales, escrito claro.' },
+    { tipo: 'ordenar', consigna: 'Ordena una viñeta que vende: de lo más importante a lo menos.', items: ['El beneficio', 'El porqué', 'El detalle técnico'], explicacion: 'Primero lo que gana el cliente; después cómo lo logras.' },
+  ],
+  'am-inventario': [
+    { tipo: 'ordenar', consigna: 'Ordena el camino del inventario hasta Amazon.', items: ['Crear el envío en Seller Central', 'Etiquetar cada unidad y cada caja', 'Despachar con tu agente de carga', 'Pasar la aduana de EE. UU.', 'Amazon recibe en su bodega'], explicacion: 'Amazon te dice a qué bodega va; tú etiquetas, importas y entregas.' },
+    { tipo: 'pregunta', pregunta: 'Vendes 100 unidades a la semana y te quedan 800. ¿Qué haces?', opciones: ['Pido reposición ya', 'Espero a que se acaben', 'Subo el precio para que no se agoten'], correcta: 0, explicacion: 'Te quedan unas 8 semanas: es el momento de pedir, porque reponer tarda de 6 a 10.' },
+  ],
+  'am-lanzamiento': [
+    vf('¿Permitido o prohibido? (verdadero = permitido)',
+      ['Inscribir el producto en Amazon Vine.', true, 'Es el programa oficial de reseñas de Amazon.'],
+      ['Regalar el producto a amigos a cambio de 5 estrellas.', false, 'Está prohibido y puede cerrar tu cuenta.'],
+      ['Mandar a tus seguidores de TikTok a tu listing.', true, 'El tráfico de afuera ayuda al lanzamiento.']),
+  ],
+  'am-ppc': [
+    { tipo: 'pregunta', pregunta: 'Gastaste 30 dólares en anuncios y vendiste 120 con ellos. ¿Cuál es tu ACoS?', opciones: ['4 %', '25 %', '30 %', '90 %'], correcta: 1, explicacion: '30 ÷ 120 = 25 %. Si tu margen antes de publicidad es mayor, ganas plata.' },
+    { tipo: 'ordenar', consigna: 'Ordena cómo arrancar la publicidad.', items: ['Campaña automática', 'Revisar qué búsquedas venden', 'Pasarlas a una campaña manual', 'Excluir las que gastan sin vender'], explicacion: 'Amazon descubre las búsquedas; tú te quedas con las que venden.' },
+  ],
+  'am-cuenta-sana': [
+    { tipo: 'pregunta', pregunta: 'Cinco reseñas dicen «la talla es más pequeña de lo que dice». ¿Qué haces?', opciones: ['Las ignoro', 'Aclaro la tabla de tallas en el listing o ajusto el producto', 'Pido que las borren'], correcta: 1, explicacion: 'Si varias dicen lo mismo, es un informe gratis: arregla la promesa o el producto.' },
+    vf('¿Verdadero o falso?', ['La tasa de defectos de pedidos debe estar por debajo del 1 %.', true, 'Por encima, Amazon puede suspender la cuenta.']),
+  ],
+  'am-fechas': [
+    { tipo: 'ordenar', consigna: 'Ordena estas fechas de venta según llegan en el año.', items: ['Prime Day', 'Black Friday', 'Cyber Monday', 'Navidad'], explicacion: 'Julio, último fin de semana de noviembre y diciembre.' },
+    { tipo: 'pregunta', pregunta: 'Es 1.º de octubre. ¿Llegas a Black Friday si apenas vas a fabricar?', opciones: ['Sí, sobra tiempo', 'Muy justo: fabricar, el flete y la recepción pueden tomar 6 a 10 semanas'], correcta: 1, explicacion: 'Para temporada alta hay que mandar el inventario con dos o tres meses de anticipación.' },
+  ],
+  'am-easycomex': [
+    { tipo: 'ordenar', consigna: 'Ordena la validación antes de abrir la cuenta.', items: ['Buscar el producto en Amazon con Marco Polo', 'Ver cuántas marcas se reparten las ventas', 'Sacar la partida y el arancel', 'Hacer el análisis financiero con el canal Amazon'], explicacion: 'De la demanda a los números: si dan en el escenario conservador, adelante.' },
   ],
 };

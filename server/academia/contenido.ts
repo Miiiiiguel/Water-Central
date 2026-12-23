@@ -9,6 +9,7 @@
 // siguiente es la certificación oficial de TikTok, que solo entrega TikTok
 // en su sitio (es el único enlace que sale de Easycomex).
 // Módulo 2 (pago): qué vender, decidido con datos, con su certificado.
+// Módulo 3 (pago, mismo desbloqueo): vender en Amazon EE. UU., con su certificado.
 
 export type Bloque =
   | { t: 'p'; texto: string }
@@ -25,7 +26,7 @@ export interface Leccion {
 }
 
 export interface Modulo {
-  id: 'ruta-tiktok' | 'que-vender';
+  id: 'ruta-tiktok' | 'que-vender' | 'amazon';
   titulo: string;
   descripcion: string;
   gratis: boolean;
@@ -468,6 +469,190 @@ export const MODULOS: Modulo[] = [
       },
     ],
   },
+  {
+    id: 'amazon',
+    titulo: 'Vender en Amazon EE. UU.: de la cuenta a las ventas',
+    descripcion: 'Todo el camino para vender en Amazon Estados Unidos desde Latinoamérica: abrir la cuenta, registrar la marca, elegir cómo despachar, hacer los números, armar un listing que vende, mandar el inventario, lanzar, anunciar y cuidar la cuenta. Con evaluación y certificado de Easycomex.',
+    gratis: false,
+    certifica: true,
+    certificado: 'Vender en Amazon EE. UU.: de la cuenta a las ventas',
+    lecciones: [
+      {
+        id: 'am-por-que',
+        titulo: '1. Por qué Amazon y en qué se diferencia de TikTok Shop',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'En TikTok Shop el cliente descubre tu producto mientras ve videos: compra por impulso. En Amazon el cliente llega buscando lo que ya sabe que quiere: compra por intención. Por eso los dos canales se complementan.' },
+          { t: 'p', texto: 'Lo que cambia al vender en Amazon:' },
+          { t: 'lista', items: [
+            'Búsqueda: ganas si apareces arriba cuando el cliente escribe lo que busca.',
+            'Confianza: las reseñas y la calificación pesan tanto como el precio.',
+            'Logística: Amazon puede guardar y despachar tus productos, con envío Prime.',
+            'Competencia: el cliente compara tu producto al lado de otros diez en la misma pantalla.',
+          ] },
+          { t: 'tip', texto: 'Un producto que ya vende en TikTok Shop tiene media batalla ganada en Amazon: la gente que lo vio en un video lo va a buscar ahí.' },
+        ],
+      },
+      {
+        id: 'am-cuenta',
+        titulo: '2. Abrir la cuenta de vendedor y registrar la marca',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Para vender en Amazon EE. UU. se abre una cuenta en Seller Central. Se puede abrir desde Latinoamérica con una empresa o como persona, pero vender en serio pide una empresa.' },
+          { t: 'p', texto: 'Lo que vas a necesitar:' },
+          { t: 'lista', items: [
+            'Documento de identidad y datos de la empresa: Amazon verifica la identidad con una videollamada o documentos.',
+            'Una tarjeta de crédito internacional para los cobros de Amazon.',
+            'Una cuenta para recibir pagos en dólares: Amazon paga cada dos semanas.',
+            'Plan: el individual cobra por cada unidad vendida; el profesional cobra una mensualidad fija y es el que permite anunciar. Si vas a vender más de 40 unidades al mes, conviene el profesional.',
+          ] },
+          { t: 'p', texto: 'Registra tu marca en Amazon Brand Registry. Pide una marca registrada o en trámite en la oficina de marcas de EE. UU. Con ella proteges tu listing de copias y desbloqueas el contenido mejorado, la tienda de marca y más formatos de publicidad.' },
+          { t: 'tip', texto: 'Empieza el trámite de la marca en EE. UU. desde el primer día: tarda meses y sin ella vendes con menos herramientas.' },
+        ],
+      },
+      {
+        id: 'am-fba',
+        titulo: '3. FBA o FBM: quién guarda y despacha',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Hay dos maneras de despachar en Amazon. Con FBA mandas tu inventario a las bodegas de Amazon y Amazon lo guarda, lo empaca, lo envía, atiende al cliente y maneja las devoluciones. Con FBM tú guardas y despachas cada pedido.' },
+          { t: 'lista', items: [
+            'FBA: tu producto sale con el sello Prime, que es lo que más convierte. Pagas una tarifa por unidad despachada y otra por almacenamiento.',
+            'FBM: no pagas tarifas de logística de Amazon, pero necesitas una bodega en EE. UU. que despache en uno o dos días.',
+            'Para una marca latina que empieza, FBA suele ser el camino: no necesitas operación propia en EE. UU.',
+          ] },
+          { t: 'tip', texto: 'El almacenamiento en FBA cuesta más de octubre a diciembre y castiga el inventario que lleva meses sin venderse: manda lo que vas a vender en los próximos dos o tres meses, no más.' },
+        ],
+      },
+      {
+        id: 'am-numeros',
+        titulo: '4. Los números en Amazon: comisiones y tarifas',
+        minutos: 12,
+        bloques: [
+          { t: 'p', texto: 'Antes de mandar una sola unidad, haz los números con todo lo que Amazon descuenta de cada venta:' },
+          { t: 'lista', items: [
+            'Comisión por venta: un porcentaje del precio que depende de la categoría; en la mayoría ronda el 15 %.',
+            'Tarifa de logística de FBA: un valor fijo por unidad que sube con el peso y el tamaño del paquete.',
+            'Almacenamiento mensual: según el volumen que ocupa tu inventario.',
+            'Publicidad: al principio, una parte importante de cada venta se va en anuncios.',
+            'Y lo que pagas antes de llegar: fabricación, flete internacional, arancel y envío a la bodega de Amazon.',
+          ] },
+          { t: 'tip', texto: 'Las tarifas de Amazon cambian cada año: revísalas en Seller Central antes de fijar el precio.' },
+          { t: 'accion', texto: 'Hacer los números con el canal Amazon', href: '/roi' },
+        ],
+      },
+      {
+        id: 'am-listing',
+        titulo: '5. El listing que vende: título, viñetas e imágenes',
+        minutos: 12,
+        bloques: [
+          { t: 'p', texto: 'El listing es tu vitrina. El cliente decide en segundos mirando la imagen principal, el título, el precio y las estrellas.' },
+          { t: 'lista', items: [
+            'Título: la marca, qué es el producto y sus palabras clave principales, en ese orden. Claro, no una lista de palabras.',
+            'Viñetas: cinco beneficios concretos. Empieza cada una con el beneficio y después explica el porqué.',
+            'Imágenes: la principal con fondo blanco y el producto ocupando casi todo; las demás mostrando el producto en uso, medidas, ingredientes y comparaciones.',
+            'Contenido mejorado (A+): con la marca registrada, agregas imágenes y textos de marca debajo; sube la conversión.',
+            'Palabras clave ocultas: en el campo de términos de búsqueda pon sinónimos y palabras en español que no caben en el título.',
+          ] },
+          { t: 'tip', texto: 'Escribe el listing en inglés para EE. UU., pero incluye palabras en español en los términos de búsqueda: muchos clientes latinos buscan así.' },
+        ],
+      },
+      {
+        id: 'am-inventario',
+        titulo: '6. Importar y mandar el inventario a Amazon',
+        minutos: 12,
+        bloques: [
+          { t: 'p', texto: 'Amazon no importa por ti: tú traes la mercancía a EE. UU. y la entregas en su bodega. Amazon no actúa como importador, así que necesitas un importador registrado, propio o de un agente de carga.' },
+          { t: 'lista', items: [
+            'Crea el envío en Seller Central: Amazon te dice a qué bodega mandarlo.',
+            'Etiqueta cada unidad con el código de Amazon (FNSKU) y cada caja con su etiqueta de envío.',
+            'Respeta las reglas de empaque: medidas y peso máximo por caja, bolsas con aviso de asfixia, protección para lo frágil.',
+            'Usa un agente de carga que entregue en bodegas de Amazon: conocen las citas y los requisitos.',
+            'Planea con tiempo: entre fabricar, el flete y la recepción de Amazon pueden pasar de 6 a 10 semanas.',
+          ] },
+          { t: 'tip', texto: 'Quedarte sin inventario te baja en las búsquedas y cuesta semanas recuperarte: pide reposición cuando te queden unas 8 semanas de ventas.' },
+          { t: 'accion', texto: 'Ver la partida y el arancel de mi producto', href: '/analizar' },
+        ],
+      },
+      {
+        id: 'am-lanzamiento',
+        titulo: '7. Lanzar el producto y conseguir las primeras reseñas',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Un producto nuevo no tiene ventas ni reseñas, y sin eso Amazon no lo muestra. El lanzamiento es para romper ese círculo en las primeras semanas.' },
+          { t: 'lista', items: [
+            'Reseñas: inscribe el producto en Amazon Vine (con marca registrada) para que reseñadores reciban muestras y opinen.',
+            'Precio de lanzamiento o cupón: un descuento visible ayuda a ganar las primeras ventas frente a competidores con reseñas.',
+            'Publicidad desde el día uno: los anuncios traen las primeras visitas mientras el producto no aparece solo.',
+            'Tráfico de afuera: tus videos de TikTok y tus redes pueden mandar compradores directo a tu listing.',
+          ] },
+          { t: 'tip', texto: 'Nunca pagues ni regales producto a cambio de reseñas fuera de los programas de Amazon: está prohibido y pueden cerrarte la cuenta.' },
+        ],
+      },
+      {
+        id: 'am-ppc',
+        titulo: '8. Publicidad en Amazon: campañas y ACoS',
+        minutos: 12,
+        bloques: [
+          { t: 'p', texto: 'En Amazon pagas por clic cuando alguien toca tu anuncio. Hay tres formatos principales:' },
+          { t: 'lista', items: [
+            'Productos patrocinados: tu producto aparece en los resultados de búsqueda y en las páginas de otros productos. Es por donde se empieza.',
+            'Marcas patrocinadas: un banner con tu logo y varios productos, o un video, arriba de los resultados (requiere marca registrada).',
+            'Display patrocinado: muestra tu producto a quienes vieron productos parecidos, dentro y fuera de Amazon.',
+          ] },
+          { t: 'p', texto: 'Empieza con una campaña automática para que Amazon descubra qué búsquedas traen ventas. Después pasa las mejores a una campaña manual con más presupuesto y excluye las que gastan sin vender.' },
+          { t: 'p', texto: 'La métrica clave es el ACoS: lo que gastas en anuncios dividido entre lo que venden esos anuncios. Si gastas 30 dólares y vendes 100, tu ACoS es 30 %. Debe quedar por debajo de tu margen antes de publicidad para ganar dinero.' },
+          { t: 'tip', texto: 'Al lanzar, un ACoS alto es normal: estás comprando ventas y posición. Lo que importa es que baje mes a mes.' },
+        ],
+      },
+      {
+        id: 'am-cuenta-sana',
+        titulo: '9. Reseñas, devoluciones y salud de la cuenta',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Amazon mide todo el tiempo cómo atiendes a sus clientes. Si los números se dañan, puede suspender tu listing o tu cuenta.' },
+          { t: 'lista', items: [
+            'Tasa de defectos de pedidos: reclamos, devoluciones de cargos y calificaciones negativas deben estar por debajo del 1 % de los pedidos.',
+            'Reseñas negativas: léelas como un informe gratis. Si varias dicen lo mismo, arregla el producto o aclara el listing.',
+            'Devoluciones: un producto que se devuelve mucho por «no era como lo esperaba» tiene un listing que promete de más.',
+            'Políticas: no copies marcas, no hagas afirmaciones médicas y ten los permisos que pide tu categoría.',
+          ] },
+          { t: 'tip', texto: 'Entra a la sección de salud de la cuenta en Seller Central una vez por semana: los problemas pequeños se arreglan fácil, los grandes no.' },
+        ],
+      },
+      {
+        id: 'am-fechas',
+        titulo: '10. Prime Day, Black Friday y la temporada alta',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'En Amazon hay fechas que concentran una parte enorme de las ventas del año:' },
+          { t: 'lista', items: [
+            'Prime Day: normalmente en julio, solo para miembros Prime. Las ofertas se inscriben con semanas de anticipación.',
+            'Black Friday y Cyber Monday: el último fin de semana de noviembre.',
+            'Temporada navideña: de noviembre a diciembre, la más alta del año.',
+          ] },
+          { t: 'p', texto: 'Para llegar con inventario a esas fechas hay que mandarlo con dos o tres meses de anticipación, porque en temporada alta Amazon recibe más lento y limita cuánto puedes guardar.' },
+          { t: 'tip', texto: 'Ten la publicidad lista y sube el presupuesto en esas fechas: hay más compradores, pero también más competencia por cada clic.' },
+        ],
+      },
+      {
+        id: 'am-easycomex',
+        titulo: '11. Del dato a la decisión con Easycomex',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Antes de abrir la cuenta, valida que tu producto tiene espacio en Amazon. Con Easycomex lo haces en minutos:' },
+          { t: 'lista', items: [
+            'Busca tu producto en Amazon con Marco Polo: ventas estimadas del mes, precio, calificación y las marcas que lideran.',
+            'Mira cuántas marcas se reparten las ventas: si una sola tiene casi todo, entrar es más difícil.',
+            'Saca la partida arancelaria y el arancel de EE. UU. leyendo la etiqueta de tu producto.',
+            'Haz el análisis financiero con el canal Amazon: comisión, publicidad y punto de equilibrio mes a mes.',
+          ] },
+          { t: 'tip', texto: 'Si los números funcionan en el escenario conservador, tienes un producto para Amazon.' },
+          { t: 'accion', texto: 'Buscar mi producto en Amazon con Marco Polo', href: '/#inteligencia' },
+        ],
+      },
+    ],
+  },
 ];
 
 /** La evaluación del módulo de TikTok Shop. */
@@ -498,10 +683,25 @@ export const EXAMEN: Pregunta[] = [
   { id: 'e10', texto: 'Si el análisis financiero no muestra punto de equilibrio, ¿qué haces?', opciones: ['Igual lo lanzo', 'Subo el precio, bajo el costo o cambio de producto', 'Aumento la publicidad sin cambiar nada más', 'Espero a que mejore solo'], correcta: 1 },
 ];
 
+/** La evaluación del módulo de Amazon. */
+export const EXAMEN_AMAZON: Pregunta[] = [
+  { id: 'a1', texto: '¿Cuál es la gran diferencia entre el cliente de Amazon y el de TikTok Shop?', opciones: ['No hay diferencia', 'En Amazon llega buscando lo que ya quiere; en TikTok Shop lo descubre viendo videos', 'En Amazon solo compran empresas', 'En TikTok Shop no se puede pagar con tarjeta'], correcta: 1 },
+  { id: 'a2', texto: '¿Qué te da registrar la marca en Amazon Brand Registry?', opciones: ['Envío gratis', 'Protección contra copias, contenido mejorado y más formatos de publicidad', 'Cero comisiones', 'Reseñas automáticas'], correcta: 1 },
+  { id: 'a3', texto: 'Con FBA…', opciones: ['Tú despachas cada pedido desde tu país', 'Amazon guarda, empaca, envía y atiende las devoluciones, y tu producto sale con Prime', 'No pagas ninguna tarifa', 'Solo puedes vender en julio'], correcta: 1 },
+  { id: 'a4', texto: '¿Cuánto inventario conviene mandar a FBA?', opciones: ['Todo lo que fabriques en el año', 'Lo que vas a vender en los próximos dos o tres meses', 'Una sola unidad', 'Nada hasta tener reseñas'], correcta: 1 },
+  { id: 'a5', texto: 'En la mayoría de categorías, la comisión por venta de Amazon ronda…', opciones: ['El 1 %', 'El 15 %', 'El 50 %', 'Cero'], correcta: 1 },
+  { id: 'a6', texto: '¿Cómo debe ser la imagen principal del listing?', opciones: ['Con fondo blanco y el producto ocupando casi todo', 'Con mucho texto y precios', 'Un collage de fotos', 'El logo de la marca solo'], correcta: 0 },
+  { id: 'a7', texto: '¿Quién importa la mercancía a EE. UU. cuando vendes con FBA?', opciones: ['Amazon', 'Tú, con un importador registrado propio o de tu agente de carga', 'El cliente final', 'Nadie: no pasa por aduana'], correcta: 1 },
+  { id: 'a8', texto: '¿Cuál es una forma permitida de conseguir las primeras reseñas?', opciones: ['Pagar a personas por reseñas de 5 estrellas', 'Regalar producto a cambio de reseñas', 'Inscribir el producto en Amazon Vine', 'Escribirlas uno mismo'], correcta: 2 },
+  { id: 'a9', texto: 'Gastas 40 dólares en anuncios y esos anuncios venden 200. ¿Cuál es tu ACoS?', opciones: ['5 %', '20 %', '40 %', '200 %'], correcta: 1 },
+  { id: 'a10', texto: 'Para vender en Black Friday, ¿cuándo mandas el inventario?', opciones: ['El mismo viernes', 'Una semana antes', 'Con dos o tres meses de anticipación', 'En enero'], correcta: 2 },
+];
+
 /** Se aprueba con 8 de 10. */
 export const APROBAR_CON = 8;
 
-export const examenDe = (moduloId: string): Pregunta[] => (moduloId === 'ruta-tiktok' ? EXAMEN_TIKTOK : moduloId === 'que-vender' ? EXAMEN : []);
+export const examenDe = (moduloId: string): Pregunta[] =>
+  moduloId === 'ruta-tiktok' ? EXAMEN_TIKTOK : moduloId === 'que-vender' ? EXAMEN : moduloId === 'amazon' ? EXAMEN_AMAZON : [];
 
 export const moduloDe = (id: string) => MODULOS.find((m) => m.id === id) ?? null;
 export const leccionDe = (m: Modulo, id: string) => m.lecciones.find((l) => l.id === id) ?? null;

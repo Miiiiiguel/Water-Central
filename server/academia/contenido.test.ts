@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { APROBAR_CON, EXAMEN, EXAMEN_TIKTOK, MODULOS, corregir } from './contenido';
+import { APROBAR_CON, EXAMEN, EXAMEN_AMAZON, EXAMEN_TIKTOK, MODULOS, corregir, examenDe } from './contenido';
 import { codigoValido, nuevoCodigo } from './almacen';
 import { vistaModulos } from './route';
 
 describe('academia', () => {
   it('cada pregunta tiene su respuesta entre las opciones y los ids no se repiten', () => {
-    for (const ex of [EXAMEN, EXAMEN_TIKTOK]) {
+    for (const m of MODULOS) expect(examenDe(m.id).length).toBe(m.certifica ? 10 : 0);
+    for (const ex of [EXAMEN, EXAMEN_TIKTOK, EXAMEN_AMAZON]) {
       for (const p of ex) expect(p.opciones[p.correcta]).toBeDefined();
       expect(new Set(ex.map((p) => p.id)).size).toBe(ex.length);
       expect(ex.length).toBeGreaterThanOrEqual(APROBAR_CON);

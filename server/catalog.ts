@@ -221,11 +221,11 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
     copEnv: 'PRICE_REPORTE_PRONOSTICO_COP',
     stripePriceEnv: 'STRIPE_PRICE_REPORTE_PRONOSTICO',
   },
-  // Academia Easycomex: el módulo «Qué vender» y su certificado. El primer
+  // Academia Easycomex: los módulos «Qué vender» y Amazon, con sus certificados. El primer
   // módulo es gratis. Se desbloquea con la fila pagada en `payments`.
   academia: {
-    label: 'Academia Easycomex: módulo Qué vender y certificado',
-    labelEn: 'Easycomex Academy: What to sell module and certificate',
+    label: 'Academia Easycomex: módulos Qué vender y Amazon, con certificados',
+    labelEn: 'Easycomex Academy: What to sell and Amazon modules, with certificates',
     usdCents: 2990,
     copEnv: 'PRICE_ACADEMIA_COP',
     stripePriceEnv: 'STRIPE_PRICE_ACADEMIA',

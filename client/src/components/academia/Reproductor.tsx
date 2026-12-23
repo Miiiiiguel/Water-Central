@@ -400,8 +400,8 @@ function Margen({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'margen' }>; 
 
   const filas: [string, number][] = [
     ['Costo del producto puesto en EE. UU.', -costo],
-    [`Comisiones (plataforma ${a.comisionPlataforma} % + creador ${a.comisionCreador} %)`, -comisiones],
-    ['Envío al cliente', -a.envio],
+    [a.comisionCreador ? `Comisiones (plataforma ${a.comisionPlataforma} % + creador ${a.comisionCreador} %)` : `Comisión por venta (${a.comisionPlataforma} %)`, -comisiones],
+    [a.etiquetaEnvio ?? 'Envío al cliente', -a.envio],
     ['Publicidad por unidad', -a.pauta],
   ];
 
