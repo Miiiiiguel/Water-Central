@@ -56,6 +56,100 @@ export function escenariosDe(textos: (string | null)[]): (IdEscenario | null)[] 
   });
 }
 
+// ── Fotos propias (generadas para Easycomex, sin derechos de terceros) ──
+
+const FOTOS: { n: number; re: RegExp; id: IdEscenario }[] = [
+  { n: 5, re: /en vivo|transmisi|live/i, id: 'feed' },
+  { n: 21, re: /comentario|comunidad|respond/i, id: 'feed' },
+  { n: 20, re: /\bmarcas\b|brief|colabor|afiliad|creadores/i, id: 'feed' },
+  { n: 19, re: /grab|luz|plano|edit|c[áa]mara|tr[íi]pode/i, id: 'feed' },
+  { n: 0, re: /creador|creadora|gancho|guion|contenido|habla/i, id: 'feed' },
+  { n: 1, re: /demostr|tutorial|mostrar el producto|en uso/i, id: 'feed' },
+  { n: 2, re: /video|vistas|retenci|org[áa]nic|seguidor|para ti/i, id: 'feed' },
+  { n: 4, re: /abrir|paquete|unboxing|lleg[óa]|cliente/i, id: 'resenas' },
+  { n: 11, re: /rese[ñn]a|estrella|calificaci|opini/i, id: 'resenas' },
+  { n: 18, re: /anuncio|publicidad|campa[ñn]a|puja|presupuesto|ACoS|pauta/i, id: 'anuncios' },
+  { n: 17, re: /busca|b[úu]squeda|palabra clave|t[íi]tulo|listing/i, id: 'busqueda' },
+  { n: 15, re: /\bIA\b|inteligencia artificial|autom[áa]tic|algoritmo/i, id: 'ia' },
+  { n: 14, re: /marca|empaque|registr|proteg|dise[ñn]/i, id: 'marca' },
+  { n: 7, re: /bodega|FBA|inventario|almac|reposici/i, id: 'envio' },
+  { n: 23, re: /pedido|despach|empac|env[íi]o/i, id: 'envio' },
+  { n: 8, re: /flete|import|aduana|arancel|contenedor|carga/i, id: 'envio' },
+  { n: 9, re: /precio|margen|costo|comisi|utilidad|ganancia|tarifa|IVA|n[úu]meros/i, id: 'dinero' },
+  { n: 12, re: /fecha|temporada|Black Friday|Prime Day|Navidad|Buen Fin|11\.11/i, id: 'calendario' },
+  { n: 13, re: /pa[íi]s|mundo|regi[óo]n|export|internacional|Europa|M[ée]xico|Brasil|Jap[óo]n/i, id: 'mundo' },
+  { n: 10, re: /an[áa]lisis|demanda|competencia|mercado|equipo/i, id: 'datos' },
+  { n: 6, re: /dato|m[ée]trica|medir|ventas|ranking|resultado|crec/i, id: 'datos' },
+  { n: 22, re: /caf[ée]|alimento|origen|finca/i, id: 'tienda' },
+  { n: 3, re: /producto|cat[áa]logo|tienda|vitrina/i, id: 'tienda' },
+  { n: 16, re: /idea|plan|estrategia|objetivo|paso/i, id: 'idea' },
+];
+
+export const urlFoto = (n: number) => `/academia/fotos/${String(n).padStart(2, '0')}.webp`;
+
+export interface Visual {
+  id: IdEscenario;
+  /** Si la escena va con foto en vez de animación. */
+  foto: number | null;
+}
+
+/**
+ * Lo que se ve en cada escena: fotos y animaciones alternadas (la portada
+ * siempre con foto), sin repetir foto en la misma lección ni la misma
+ * animación dos veces seguidas.
+ */
+export function visualesDe(textos: (string | null)[]): (Visual | null)[] {
+  const ids = escenariosDe(textos);
+  const usadas = new Set<number>();
+  let orden = 0;
+  return textos.map((t, k) => {
+    const id = ids[k];
+    if (t === null || id === null) return null;
+    const conFoto = k === 0 || orden % 2 === 1;
+    orden++;
+    if (!conFoto) return { id, foto: null };
+    const f = FOTOS.find((x) => !usadas.has(x.n) && x.re.test(t)) ?? FOTOS.find((x) => !usadas.has(x.n) && x.id === id);
+    if (!f) return { id, foto: null };
+    usadas.add(f.n);
+    return { id: f.id, foto: f.n };
+  });
+}
+
+const EMOJI: Record<IdEscenario, string> = {
+  feed: '🎬', tienda: '🛍️', busqueda: '🔎', anuncios: '📈', envio: '📦', dinero: '💰', datos: '📊',
+  resenas: '⭐', calendario: '📅', mundo: '🌎', marca: '🛡️', ia: '✨', idea: '💡',
+};
+
+/** Una foto con movimiento lento de cámara y un detalle animado encima. */
+export function Foto({ n, id, avance, bajita = false }: { n: number; id: IdEscenario; avance: number; bajita?: boolean }) {
+  const deIzquierda = n % 2 === 0;
+  return (
+    <div className={`relative mx-auto w-full max-w-[340px] overflow-hidden rounded-[28px] border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.4)] ${bajita ? 'h-[150px]' : 'h-[220px]'}`}>
+      <motion.img
+        src={urlFoto(n)}
+        alt=""
+        draggable={false}
+        className="absolute inset-0 h-full w-full object-cover"
+        initial={{ scale: 1.18, x: deIzquierda ? -14 : 14, opacity: 0 }}
+        animate={{ scale: 1.04, x: 0, opacity: 1 }}
+        transition={{ duration: 9, ease: 'easeOut', opacity: { duration: 0.6 } }}
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10" />
+      <motion.span
+        initial={{ scale: 0, rotate: -20 }}
+        animate={{ scale: 1, rotate: 0 }}
+        transition={{ delay: 0.5, type: 'spring', stiffness: 220, damping: 12 }}
+        className="absolute bottom-3 left-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-white/90 text-xl shadow-lg"
+      >
+        {EMOJI[id]}
+      </motion.span>
+      <div className="absolute bottom-4 left-16 right-4 h-1.5 overflow-hidden rounded-full bg-white/30">
+        <div className="h-full rounded-full bg-orange-400 transition-[width] duration-300" style={{ width: `${Math.round(avance * 100)}%` }} />
+      </div>
+    </div>
+  );
+}
+
 /** Un marco de «pantalla» donde vive la ilustración. */
 function Marco({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (

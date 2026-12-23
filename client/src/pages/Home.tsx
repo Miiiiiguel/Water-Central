@@ -38,8 +38,8 @@ function ServiciosAdicionales() {
       </h2>
       <p className="mx-auto mt-3 max-w-2xl text-base text-indigo-200 md:text-lg">
         {es
-          ? 'Fletes internacionales, inteligencia de mercado, ruta exportadora y el equipo que te acompaña a vender en Estados Unidos.'
-          : 'International freight, market intelligence, an export roadmap and the team that helps you sell in the US.'}
+          ? 'Fletes internacionales, inteligencia de mercado, ruta exportadora y el equipo que te acompaña a vender en el mundo.'
+          : 'International freight, market intelligence, an export roadmap and the team that helps you sell worldwide.'}
       </p>
     </section>
   );

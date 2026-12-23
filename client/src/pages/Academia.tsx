@@ -3,7 +3,7 @@ import { Link, useRoute } from 'wouter';
 import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { escenarioPara, type IdEscenario } from '@/components/academia/escenarios';
+import { escenarioPara, urlFoto, visualesDe, type IdEscenario } from '@/components/academia/escenarios';
 import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen, avanceVideo, enviarRepaso, esActividad, logrosDe, ultimoVideo, type Escena, type Logro } from '@/lib/academia';
 import { checkoutMessage, fetchCatalog, startCheckout } from '@/lib/checkout';
 import { trackInitiateCheckout } from '@/lib/analytics';
@@ -145,8 +145,12 @@ function FilaLeccion({
           aria-label={es ? 'Ver lección interactiva' : 'Watch interactive lesson'}
           className={`tap-scale-sm relative flex h-[58px] w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br text-white shadow-md ${PORTADAS[escenarioPara(l.titulo)][1]}`}
         >
-          <span className="flex flex-col items-center gap-0.5">
-            <span className="text-[16px] leading-none">{PORTADAS[escenarioPara(l.titulo)][0]}</span>
+          {(() => {
+            const f = visualesDe([l.titulo])[0]?.foto;
+            return f != null ? <img src={urlFoto(f)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-80" /> : null;
+          })()}
+          <span className="relative flex flex-col items-center gap-0.5">
+            <span className="text-[16px] leading-none drop-shadow">{PORTADAS[escenarioPara(l.titulo)][0]}</span>
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/90 text-primary">
               <Play size={10} className="ml-0.5" fill="currentColor" />
             </span>

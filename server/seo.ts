@@ -16,7 +16,7 @@ import { appUrl } from './email';
 // las vueltas de Stripe y Wompi. Una sola verdad sobre dónde vive la app.
 
 /** Rutas que vale la pena indexar. El resto son privadas o de paso. */
-export const PUBLIC_ROUTES = ['/', '/roi', '/ruta', '/diagnostico', '/privacidad', '/terminos'] as const;
+export const PUBLIC_ROUTES = ['/', '/roi', '/ruta', '/diagnostico', '/academia', '/privacidad', '/terminos'] as const;
 
 /**
  * Privadas o sin sentido en un buscador: el dashboard pide sesión,
@@ -54,9 +54,14 @@ export function sitemapXml(base: string, lastmod = new Date().toISOString().slic
  */
 export const PAGE_META: Record<string, { title: string; description: string }> = {
   '/': {
-    title: 'Easycomex | Vende tu marca en Estados Unidos',
+    title: 'Easycomex | Vende tu marca en el mundo',
     description:
-      'Sacamos marcas latinoamericanas de su mercado local y las ponemos a vender en Amazon, TikTok Shop y Shopify. Logística puerta a puerta a 220 destinos y Prep Center en Estados Unidos.',
+      'Sacamos marcas latinoamericanas de su mercado local y las ponemos a vender en el mundo con Amazon, TikTok Shop y Shopify. Logística puerta a puerta a 220 destinos, en Estados Unidos, Europa, México y Asia.',
+  },
+  '/academia': {
+    title: 'Academia Easycomex | Aprende a vender en el mundo y certifícate',
+    description:
+      'Lecciones en video interactivo, en español: TikTok para marcas (gratis), creadores de contenido, qué vender con datos y Amazon en cualquier país. Con evaluación y certificado de Easycomex.',
   },
   '/roi': {
     title: 'Análisis financiero para vender en otros países | Easycomex',

@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, GraduationCap, Lightbulb, Music, Pause, Play, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { avanceVideo, esActividad, guardarAvanceVideo, obtenerTiempos, obtenerVoz, type Actividad, type Escena, type EscenaVoz, type ProductoMini } from '@/lib/academia';
 import { CifraGrande, Confeti, Ilustracion, Presentador, bajarMusica, cifraDe, detenerMusica, iniciarMusica, prepararSonidos, silenciarSonidos, sonido } from './efectos';
-import { Escenario, escenariosDe, type IdEscenario } from './escenarios';
+import { Escenario, Foto, urlFoto, visualesDe, type Visual } from './escenarios';
 
 // El «video» interactivo de una lección: escenas animadas con voz en off,
 // texto que se ilumina mientras se narra y retos que detienen la
@@ -70,12 +70,13 @@ function Mas({ n }: { n: number }) {
 
 // ── Escenas narradas ──
 
-function VistaVoz({ e, avance, numero, escenario }: { e: EscenaVoz; avance: number; numero: number; escenario: IdEscenario }) {
+function VistaVoz({ e, avance, numero, visual }: { e: EscenaVoz; avance: number; numero: number; visual: Visual }) {
+  const imagen = visual.foto !== null ? <Foto n={visual.foto} id={visual.id} avance={avance} /> : <Escenario id={visual.id} avance={avance} />;
   if (e.tipo === 'portada') {
     return (
       <div className="flex min-h-full flex-col py-3 items-center justify-center px-7 text-center text-white">
         <div className="relative mb-7 w-full">
-          <Escenario id={escenario} avance={avance} />
+          {imagen}
           <motion.div
             initial={{ scale: 0, rotate: -30 }}
             animate={{ scale: 1, rotate: -8 }}
@@ -108,7 +109,7 @@ function VistaVoz({ e, avance, numero, escenario }: { e: EscenaVoz; avance: numb
     return (
       <div className="flex min-h-full flex-col justify-center gap-5 px-6 py-3">
         <div className="relative">
-          <Escenario id={escenario} avance={avance} />
+          {imagen}
           {cifra && (
             <div className="absolute -bottom-5 -right-1 rotate-[-6deg] rounded-2xl bg-[#1c1438]/90 px-3 py-1 shadow-xl ring-2 ring-orange-400/70">
               <CifraGrande cifra={cifra} />
@@ -135,6 +136,11 @@ function VistaVoz({ e, avance, numero, escenario }: { e: EscenaVoz; avance: numb
     const n = e.items.length;
     return (
       <div className="flex min-h-full flex-col py-3 justify-center gap-3 px-6">
+        {visual.foto !== null && (
+          <div className="mb-1">
+            <Foto n={visual.foto} id={visual.id} avance={avance} bajita />
+          </div>
+        )}
         {e.titulo && (
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-1 text-xl font-black leading-tight text-white">
             {e.titulo}
@@ -170,9 +176,22 @@ function VistaVoz({ e, avance, numero, escenario }: { e: EscenaVoz; avance: numb
   if (e.tipo === 'tip') {
     return (
       <div className="flex min-h-full flex-col py-3 items-center justify-center px-7 text-center">
-        <motion.div animate={{ rotate: [0, -8, 8, 0], scale: [1, 1.1, 1] }} transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 1.4 }}>
-          <Lightbulb size={64} className="text-yellow-300 drop-shadow-[0_0_24px_rgba(253,224,71,0.7)]" />
-        </motion.div>
+        {visual.foto !== null ? (
+          <div className="relative mb-2 w-full">
+            <Foto n={visual.foto} id={visual.id} avance={avance} bajita />
+            <motion.div
+              className="absolute -right-2 -top-4 rounded-full bg-yellow-300 p-2.5 shadow-[0_0_24px_rgba(253,224,71,0.7)]"
+              animate={{ rotate: [0, -8, 8, 0], scale: [1, 1.1, 1] }}
+              transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 1.4 }}
+            >
+              <Lightbulb size={26} className="text-[#3b2a00]" />
+            </motion.div>
+          </div>
+        ) : (
+          <motion.div animate={{ rotate: [0, -8, 8, 0], scale: [1, 1.1, 1] }} transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 1.4 }}>
+            <Lightbulb size={64} className="text-yellow-300 drop-shadow-[0_0_24px_rgba(253,224,71,0.7)]" />
+          </motion.div>
+        )}
         <p className="mt-5 text-xs font-black uppercase tracking-[0.3em] text-yellow-200">Consejo</p>
         <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-3 text-[22px] font-black leading-snug text-white">
           {e.texto}
@@ -895,7 +914,7 @@ export default function Reproductor({
   const [cuenta, setCuenta] = useState<number | null>(null);
   const [avance, setAvance] = useState(0);
   const escenarios = useMemo(
-    () => escenariosDe(escenas.map((x) => (x.tipo === 'portada' ? x.titulo : x.tipo === 'idea' ? x.texto : null))),
+    () => visualesDe(escenas.map((x) => (x.tipo === 'portada' ? x.titulo : x.tipo === 'idea' || x.tipo === 'tip' ? x.texto : x.tipo === 'lista' ? `${x.titulo ?? ''} ${x.items.join(' ')}` : null))),
     [escenas]
   );
   const [conMusica, setConMusica] = useState(() => {
@@ -1036,6 +1055,8 @@ export default function Reproductor({
       a.play().catch(() => vivo && sinAudio());
     });
     // Mientras tanto, deja lista la voz de la próxima escena narrada.
+    // Deja listas las fotos de las dos escenas que siguen.
+    for (const v of escenarios.slice(i + 1, i + 3)) if (v?.foto != null) new Image().src = urlFoto(v.foto);
     // Deja listas las dos próximas narraciones (voz y tiempos).
     for (const prox of escenas.slice(i + 1).filter((x) => 'audio' in x && x.audio).slice(0, 2) as { audio: string }[]) {
       void obtenerVoz(token, prox.audio);
@@ -1293,7 +1314,7 @@ export default function Reproductor({
                 </div>
               ) : (
                 <motion.div className="h-full" initial={{ scale: 1 }} animate={{ scale: 1.035 }} transition={{ duration: 12, ease: 'linear' }}>
-                  <VistaVoz e={e as EscenaVoz} avance={avance} numero={numero} escenario={escenarios[i] ?? 'idea'} />
+                  <VistaVoz e={e as EscenaVoz} avance={avance} numero={numero} visual={escenarios[i] ?? { id: 'idea', foto: null }} />
                 </motion.div>
               )}
             </motion.div>
