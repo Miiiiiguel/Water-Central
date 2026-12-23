@@ -139,14 +139,14 @@
    "nombre": "Bebidas",
    "nombreEn": "Beverages",
    "nodo": 16310231,
-   "productos": 205
+   "productos": 207
   },
   {
    "id": "abarrotes",
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 132
+   "productos": 133
   },
   {
    "id": "salud",
@@ -167,7 +167,7 @@
    "nombre": "Deportes y aire libre",
    "nombreEn": "Sports & outdoors",
    "nodo": 3375251,
-   "productos": 100
+   "productos": 250
   },
   {
    "id": "manualidades",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 6844,
+ "productos": 6997,
  "actualizado": "2026-12-23",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
