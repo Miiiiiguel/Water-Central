@@ -55,9 +55,39 @@ export type EscenaVoz = (
 ) & { voz: string; audio: string };
 
 /** Una escena del «video» interactivo de la lección. */
-export type Escena = EscenaVoz | Actividad;
+export type Escena = EscenaVoz | (Actividad & { voz?: string; audio?: string });
 
-export const esActividad = (e: Escena): e is Actividad => !('audio' in e);
+const TIPOS_VOZ = new Set(['portada', 'idea', 'lista', 'tip', 'cierre']);
+export const esActividad = (e: Escena): e is Actividad & { voz?: string; audio?: string } => !TIPOS_VOZ.has(e.tipo);
+
+// Dónde quedó cada video, en este dispositivo: para «seguir viendo».
+const CLAVE_VIDEO = 'easycomex-academia-videos';
+type AvanceVideos = Record<string, { escena: number; total: number; fecha: number }>;
+function leerAvances(): AvanceVideos {
+  try {
+    return JSON.parse(localStorage.getItem(CLAVE_VIDEO) ?? '{}') as AvanceVideos;
+  } catch {
+    return {};
+  }
+}
+export function avanceVideo(leccion: string): { escena: number; total: number } | null {
+  return leerAvances()[leccion] ?? null;
+}
+export function guardarAvanceVideo(leccion: string, escena: number, total: number) {
+  try {
+    const t = leerAvances();
+    if (escena <= 0 || escena >= total - 1) delete t[leccion];
+    else t[leccion] = { escena, total, fecha: Date.now() };
+    localStorage.setItem(CLAVE_VIDEO, JSON.stringify(t));
+  } catch {
+    // Sin almacenamiento (modo privado): no pasa nada.
+  }
+}
+/** La lección que se vio más recientemente sin terminar. */
+export function ultimoVideo(): string | null {
+  const t = leerAvances();
+  return Object.entries(t).sort((a, b) => b[1].fecha - a[1].fecha)[0]?.[0] ?? null;
+}
 
 export interface Leccion {
   id: string;

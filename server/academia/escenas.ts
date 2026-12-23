@@ -14,7 +14,17 @@ export type EscenaVoz =
   | { tipo: 'cierre'; puntos: string[]; accion: { texto: string; href: string } | null };
 
 /** `voz`: lo que se narra; `audio`: su clave para pedir el audio. */
-export type Escena = (EscenaVoz & { voz: string; audio: string }) | Actividad;
+export type Escena = (EscenaVoz & { voz: string; audio: string }) | (Actividad & { voz?: string; audio?: string });
+
+export const TIPOS_VOZ = new Set(['portada', 'idea', 'lista', 'tip', 'cierre']);
+export const esReto = (e: Escena) => !TIPOS_VOZ.has(e.tipo);
+
+/** La voz también lee la consigna de cada reto (no las respuestas). */
+function retoNarrado(a: Actividad): Escena {
+  const texto = a.tipo === 'pregunta' ? a.pregunta : a.consigna;
+  const v = paraVoz(`Reto. ${texto}`);
+  return { ...a, voz: v, audio: claveAudio(v) };
+}
 
 export const claveAudio = (texto: string) => createHash('sha1').update(texto).digest('hex').slice(0, 20);
 
@@ -89,7 +99,7 @@ export function escenasDe(l: Leccion): Escena[] {
 
   // Las actividades van repartidas: la primera a mitad de la lección y el
   // resto justo antes del cierre.
-  const acts = actividadesDe(l.id);
+  const acts = actividadesDe(l.id).map(retoNarrado);
   const mitad = Math.max(1, Math.ceil(contenido.length / 2));
   const cuerpo = acts.length > 1 ? [...contenido.slice(0, mitad), acts[0], ...contenido.slice(mitad), ...acts.slice(1)] : [...contenido, ...acts];
 
@@ -114,7 +124,7 @@ export function narraciones(): Map<string, { texto: string; gratis: boolean }> {
   for (const m of MODULOS) {
     for (const l of m.lecciones) {
       for (const e of escenasDe(l)) {
-        if ('audio' in e) {
+        if (e.audio && e.voz) {
           const previo = indice.get(e.audio);
           indice.set(e.audio, { texto: e.voz, gratis: m.gratis || Boolean(previo?.gratis) });
         }

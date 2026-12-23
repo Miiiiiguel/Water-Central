@@ -3,7 +3,7 @@ import { Link, useRoute } from 'wouter';
 import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen, esActividad } from '@/lib/academia';
+import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen, avanceVideo, esActividad, ultimoVideo } from '@/lib/academia';
 import { checkoutMessage, fetchCatalog, startCheckout } from '@/lib/checkout';
 import { trackInitiateCheckout } from '@/lib/analytics';
 import { isNative, openExternal } from '@/lib/native';
@@ -94,6 +94,7 @@ function FilaLeccion({
   puedeMarcar: boolean;
   es: boolean;
 }) {
+  const avance = l.escenas ? avanceVideo(l.id) : null;
   return (
     <li className="border-t border-gray-100 first:border-t-0">
       <div className="flex items-center gap-2">
@@ -109,7 +110,13 @@ function FilaLeccion({
           <span className={`block text-sm font-bold ${m.bloqueado ? 'text-gray-500' : 'text-primary'}`}>{l.titulo}</span>
           <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
             <Clock size={11} /> {l.minutos} min
+            {!hecha && avance && <span className="ml-1 font-bold text-accent">· vas en {Math.round((avance.escena / avance.total) * 100)} %</span>}
           </span>
+          {!hecha && avance && (
+            <span className="mt-1.5 block h-1 w-28 overflow-hidden rounded-full bg-gray-100">
+              <span className="block h-full rounded-full bg-accent" style={{ width: `${(avance.escena / avance.total) * 100}%` }} />
+            </span>
+          )}
         </span>
         {!m.bloqueado && <ChevronDown size={18} className={`shrink-0 text-muted-foreground transition-transform ${abierta ? 'rotate-180' : ''}`} />}
       </button>
@@ -446,6 +453,21 @@ export default function Academia() {
   };
 
   const total = datos?.modulos.reduce((s, m) => s + m.lecciones.length, 0) ?? 0;
+  // «Seguir viendo»: el último video a medias, o la primera lección sin hacer.
+  const continuar = (() => {
+    if (!datos || viendo) return null;
+    const abiertos = datos.modulos.filter((m) => !m.bloqueado);
+    const ultimo = ultimoVideo();
+    for (const m of abiertos) {
+      const l = m.lecciones.find((x) => x.id === ultimo && x.escenas && !hechas.has(x.id));
+      if (l) return { m, l, avance: avanceVideo(l.id) };
+    }
+    for (const m of abiertos) {
+      const l = m.lecciones.find((x) => x.escenas && !hechas.has(x.id));
+      if (l) return { m, l, avance: null };
+    }
+    return null;
+  })();
   const hechasTotal = datos?.modulos.reduce((s, m) => s + m.lecciones.filter((l) => hechas.has(l.id)).length, 0) ?? 0;
 
   return (
@@ -504,6 +526,31 @@ export default function Academia() {
           <p className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
             <Loader2 className="animate-spin" size={18} /> {es ? 'Cargando…' : 'Loading…'}
           </p>
+        )}
+
+        {continuar && (
+          <button
+            type="button"
+            onClick={() => ver(continuar.m, continuar.l)}
+            className="tap-scale-sm group mb-6 flex w-full items-center gap-4 overflow-hidden rounded-3xl bg-gradient-to-br from-[#1e1b4b] via-[#312e81] to-[#c2410c] p-4 text-left text-white shadow-lg md:p-5"
+          >
+            <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
+              <Play size={28} className="ml-1" fill="currentColor" />
+              <span className="absolute inset-0 animate-ping rounded-2xl border-2 border-white/30" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px] font-black uppercase tracking-[0.2em] text-orange-300">
+                {continuar.avance ? (es ? 'Seguir viendo' : 'Keep watching') : es ? 'Tu próxima lección' : 'Your next lesson'}
+              </span>
+              <span className="mt-0.5 block truncate text-base font-black">{continuar.l.titulo}</span>
+              <span className="block truncate text-xs text-indigo-100">{continuar.m.titulo}</span>
+              {continuar.avance && (
+                <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-white/20">
+                  <span className="block h-full rounded-full bg-orange-400" style={{ width: `${(continuar.avance.escena / continuar.avance.total) * 100}%` }} />
+                </span>
+              )}
+            </span>
+          </button>
         )}
 
         <div className="space-y-6 pb-12">
@@ -654,6 +701,7 @@ export default function Academia() {
       {viendo && viendo.l.escenas && (
         <Reproductor
           key={viendo.l.id}
+          leccionId={viendo.l.id}
           titulo={viendo.l.titulo}
           numero={viendo.m.lecciones.findIndex((x) => x.id === viendo.l.id) + 1}
           escenas={viendo.l.escenas}

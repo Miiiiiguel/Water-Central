@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MODULOS } from './contenido';
 import { ACTIVIDADES, actividadesDe, type Actividad } from './actividades';
-import { escenasDe, narraciones, paraVoz, trozos } from './escenas';
+import { escenasDe, esReto, narraciones, paraVoz, trozos } from './escenas';
 import { racha } from './route';
 
 describe('lecciones interactivas', () => {
@@ -11,7 +11,7 @@ describe('lecciones interactivas', () => {
         const e = escenasDe(l);
         expect(e[0].tipo).toBe('portada');
         expect(e[e.length - 1].tipo).toBe('cierre');
-        expect(e.some((x) => !('audio' in x))).toBe(true);
+        expect(e.some(esReto)).toBe(true);
       }
     }
   });

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, GraduationCap, Lightbulb, Pause, Play, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, X } from 'lucide-react';
-import { esActividad, obtenerVoz, type Actividad, type Escena, type EscenaVoz, type ProductoMini } from '@/lib/academia';
+import { avanceVideo, esActividad, guardarAvanceVideo, obtenerVoz, type Actividad, type Escena, type EscenaVoz, type ProductoMini } from '@/lib/academia';
+import { CifraGrande, Confeti, Ilustracion, Presentador, cifraDe, prepararSonidos, silenciarSonidos, sonido } from './efectos';
 
 // El «video» interactivo de una lección: escenas animadas con voz en off,
 // texto que se ilumina mientras se narra y retos que detienen la
@@ -22,6 +23,7 @@ function elAudio(): HTMLAudioElement {
   return audio;
 }
 export function desbloquearAudio() {
+  prepararSonidos();
   const a = elAudio();
   a.src = SILENCIO;
   void a.play().catch(() => {});
@@ -102,14 +104,23 @@ function VistaVoz({ e, avance, numero }: { e: EscenaVoz; avance: number; numero:
   if (e.tipo === 'idea') {
     const ps = palabras(e.texto);
     const vistas = Math.ceil(Math.min(1, avance * 1.08) * ps.length);
+    const cifra = cifraDe(e.texto);
+    const larga = e.texto.length > 150;
     return (
-      <div className="flex min-h-full items-center px-7 py-3">
-        <p className="text-[27px] font-black leading-[1.22] tracking-tight">
-          {ps.map((p, i) => (
-            <span key={i} className={`transition-colors duration-200 ${i < vistas ? 'text-white' : 'text-white/20'}`}>
-              {p}{' '}
-            </span>
-          ))}
+      <div className="flex min-h-full flex-col justify-center gap-5 px-7 py-3">
+        {cifra ? <CifraGrande cifra={cifra} /> : <Ilustracion texto={e.texto} />}
+        <p className={`${larga ? 'text-[23px]' : 'text-[27px]'} font-black leading-[1.22] tracking-tight`}>
+          {ps.map((p, i) => {
+            const numero = /\d|US\$|%/.test(p);
+            return (
+              <span
+                key={i}
+                className={`transition-colors duration-200 ${i < vistas ? (numero ? 'text-orange-300' : 'text-white') : 'text-white/20'}`}
+              >
+                {p}{' '}
+              </span>
+            );
+          })}
         </p>
       </div>
     );
@@ -134,8 +145,8 @@ function VistaVoz({ e, avance, numero }: { e: EscenaVoz; avance: number; numero:
               transition={{ type: 'spring', stiffness: 200, damping: 22 }}
               className="flex gap-3 rounded-2xl bg-white/10 p-4 text-white backdrop-blur"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs font-black">{i + 1}</span>
-              <p className="text-[15px] leading-snug">
+              <Ilustracion texto={it} size="sm" />
+              <p className="self-center text-[15px] leading-snug">
                 {resto.length ? (
                   <>
                     <b className="font-black">{cabeza}:</b> {resto.join(': ')}
@@ -179,7 +190,7 @@ function Pregunta({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'pregunta' 
       <p className="mt-3 text-[22px] font-black leading-snug">{a.pregunta}</p>
       <div className="mt-6 grid gap-2.5">
         {a.opciones.map((o, i) => {
-          const estado = elegida === null ? '' : i === a.correcta ? 'bg-green-500 border-green-400' : i === elegida ? 'bg-red-500/80 border-red-400' : 'opacity-50';
+          const estado = elegida === null ? 'border-white/20 bg-white/10' : i === a.correcta ? 'border-green-300 bg-green-500' : i === elegida ? 'border-red-300 bg-red-500/80' : 'border-white/20 bg-white/10 opacity-50';
           return (
             <motion.button
               key={i}
@@ -191,7 +202,7 @@ function Pregunta({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'pregunta' 
                 setElegida(i);
                 alTerminar(i === a.correcta ? 10 : 0);
               }}
-              className={`rounded-2xl border border-white/20 bg-white/10 px-4 py-3.5 text-left text-[15px] font-bold backdrop-blur ${estado}`}
+              className={`rounded-2xl border px-4 py-3.5 text-left text-[15px] font-bold backdrop-blur ${estado}`}
             >
               {o}
             </motion.button>
@@ -840,6 +851,7 @@ function VistaActividad({ a, alTerminar }: { a: Actividad; alTerminar: AlTermina
 // ── El reproductor ──
 
 export default function Reproductor({
+  leccionId,
   titulo,
   numero,
   escenas,
@@ -850,6 +862,7 @@ export default function Reproductor({
   onSiguiente,
   onCerrar,
 }: {
+  leccionId: string;
   titulo: string;
   numero: number;
   escenas: Escena[];
@@ -860,7 +873,18 @@ export default function Reproductor({
   onSiguiente: () => void;
   onCerrar: () => void;
 }) {
-  const [i, setI] = useState(0);
+  // Si la dejó a medias en este dispositivo, sigue donde quedó.
+  const [retomada] = useState(() => {
+    const v = avanceVideo(leccionId);
+    return v && v.total === escenas.length && v.escena > 0 && v.escena < escenas.length - 1 ? v.escena : 0;
+  });
+  const [i, setI] = useState(retomada);
+  const [avisoRetomar, setAvisoRetomar] = useState(retomada > 0);
+  const [dir, setDir] = useState(1);
+  const [hablando, setHablando] = useState(false);
+  const [combo, setCombo] = useState(0);
+  const [fiesta, setFiesta] = useState(0);
+  const [cuenta, setCuenta] = useState<number | null>(null);
   const [avance, setAvance] = useState(0);
   const [pausado, setPausado] = useState(false);
   const [silencio, setSilencio] = useState(false);
@@ -882,17 +906,58 @@ export default function Reproductor({
     (n: number) => {
       const k = Math.max(0, Math.min(escenas.length - 1, n));
       elAudio().pause();
-      setI(k);
+      setI((actual) => {
+        setDir(k >= actual ? 1 : -1);
+        return k;
+      });
       setAvance(0);
+      setAvisoRetomar(false);
     },
     [escenas.length]
   );
 
+  useEffect(() => guardarAvanceVideo(leccionId, i, escenas.length), [leccionId, i, escenas.length]);
+  useEffect(() => {
+    if (!avisoRetomar) return;
+    const t = setTimeout(() => setAvisoRetomar(false), 4500);
+    return () => clearTimeout(t);
+  }, [avisoRetomar]);
+
+  // El indicador de voz sigue al audio de verdad.
+  useEffect(() => {
+    const a = elAudio();
+    const on = () => setHablando(a.src !== SILENCIO);
+    const off = () => setHablando(false);
+    a.addEventListener('playing', on);
+    a.addEventListener('pause', off);
+    a.addEventListener('ended', off);
+    return () => {
+      a.removeEventListener('playing', on);
+      a.removeEventListener('pause', off);
+      a.removeEventListener('ended', off);
+    };
+  }, []);
+
   // Audio o reloj de la escena narrada.
   useEffect(() => {
     if (actividad) {
-      elAudio().pause();
-      return;
+      // En los retos la voz lee la consigna una vez, sin avanzar sola.
+      const a = elAudio();
+      a.pause();
+      const clave = (e as { audio?: string }).audio;
+      let vivo = true;
+      if (clave && !hechas.has(i)) {
+        void obtenerVoz(token, clave).then((url) => {
+          if (!vivo || !url || pausadoRef.current) return;
+          a.src = url;
+          a.playbackRate = velRef.current;
+          a.muted = silencioRef.current;
+          void a.play().catch(() => {});
+        });
+      }
+      return () => {
+        vivo = false;
+      };
     }
     const ev = e as EscenaVoz;
     let vivo = true;
@@ -929,7 +994,7 @@ export default function Reproductor({
       a.play().catch(() => vivo && sinAudio());
     });
     // Mientras tanto, deja lista la voz de la próxima escena narrada.
-    const prox = escenas.slice(i + 1).find((x) => !esActividad(x)) as EscenaVoz | undefined;
+    const prox = escenas.slice(i + 1).find((x) => 'audio' in x && x.audio) as { audio: string } | undefined;
     if (prox) void obtenerVoz(token, prox.audio);
     return () => {
       vivo = false;
@@ -955,6 +1020,7 @@ export default function Reproductor({
   useEffect(() => {
     silencioRef.current = silencio;
     elAudio().muted = silencio;
+    silenciarSonidos(silencio);
   }, [silencio]);
 
   // Al cerrar, que no siga sonando.
@@ -975,14 +1041,25 @@ export default function Reproductor({
     return () => window.removeEventListener('keydown', k);
   }, [i, actividad, hecha, ir, onCerrar]);
 
+  // Retos seguidos bien hechos: combo, con puntos extra desde el segundo.
   const alTerminarReto = useCallback(
     (n: number) => {
       if (hechas.has(i)) return;
+      elAudio().pause();
       setHechas(new Set(hechas).add(i));
-      setPuntos((p) => p + n);
+      if (n > 0) {
+        const c = combo + 1;
+        setCombo(c);
+        setPuntos((p) => p + n + (c >= 2 ? 5 : 0));
+        sonido(c >= 2 ? 'combo' : 'bien');
+        setFiesta((f) => f + 1);
+      } else {
+        setCombo(0);
+        sonido('mal');
+      }
       setAvance(1);
     },
-    [i, hechas]
+    [i, hechas, combo]
   );
 
   const terminar = async () => {
@@ -999,13 +1076,51 @@ export default function Reproductor({
 
   const cierre = e.tipo === 'cierre' ? (e as Extract<EscenaVoz, { tipo: 'cierre' }>) : null;
   useEffect(() => {
-    if (cierre && conSesion) void terminar();
+    if (!cierre) return;
+    sonido('fin');
+    setFiesta((f) => f + 1);
+    if (conSesion) void terminar();
+    if (hayOtra) setCuenta(8);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cierre]);
 
+  // Como en una plataforma de video: la siguiente lección arranca sola.
+  useEffect(() => {
+    if (cuenta === null) return;
+    if (cuenta <= 0) {
+      onSiguiente();
+      return;
+    }
+    const t = setTimeout(() => setCuenta((c) => (c === null ? null : c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cuenta, onSiguiente]);
+
+  // Deslizar con el dedo entre escenas.
+  const toque = useRef<{ x: number; y: number } | null>(null);
+  const alTocar = (ev: React.TouchEvent) => {
+    const t = ev.target as HTMLElement;
+    if (t.closest('input,textarea')) return (toque.current = null);
+    toque.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+  };
+  const alSoltar = (ev: React.TouchEvent) => {
+    if (!toque.current) return;
+    const dx = ev.changedTouches[0].clientX - toque.current.x;
+    const dy = ev.changedTouches[0].clientY - toque.current.y;
+    toque.current = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx < 0 && (!actividad || hecha) && i < escenas.length - 1) ir(i + 1);
+    if (dx > 0 && i > 0) ir(i - 1);
+  };
+
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/95 print:hidden">
-      <div className={`relative h-full w-full overflow-hidden bg-gradient-to-br ${actividad ? 'from-[#0f172a] via-[#1e1b4b] to-[#0f172a]' : fondo} transition-colors duration-700 sm:h-[min(860px,94vh)] sm:w-[min(480px,94vw)] sm:rounded-[32px] sm:shadow-2xl`}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/95 print:hidden" onTouchStart={alTocar} onTouchEnd={alSoltar}>
+      <div
+        // Este marco nunca se desplaza (al tocar un botón el navegador a veces lo corre).
+        onScroll={(ev) => {
+          ev.currentTarget.scrollTop = 0;
+          ev.currentTarget.scrollLeft = 0;
+        }}
+        className={`relative h-full w-full overflow-clip bg-gradient-to-br ${actividad ? 'from-[#0f172a] via-[#1e1b4b] to-[#0f172a]' : fondo} transition-colors duration-700 sm:h-[min(860px,94vh)] sm:w-[min(480px,94vw)] sm:rounded-[32px] sm:shadow-2xl`}>
         {/* Brillos de fondo */}
         <motion.div
           className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl"
@@ -1046,10 +1161,11 @@ export default function Reproductor({
           <AnimatePresence mode="wait">
             <motion.div
               key={i}
-              initial={{ opacity: 0, y: 24, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -24, scale: 0.98 }}
-              transition={{ duration: 0.35 }}
+              custom={dir}
+              initial={{ opacity: 0, x: 60 * dir, scale: 0.97 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: -60 * dir, scale: 0.97 }}
+              transition={{ duration: 0.32, ease: 'easeOut' }}
               className="relative h-full overflow-y-auto"
             >
               {actividad ? (
@@ -1061,6 +1177,7 @@ export default function Reproductor({
                   </motion.div>
                   <p className="mt-4 text-[28px] font-black">¡Lección completada!</p>
                   <p className="mt-1 text-lg font-black text-orange-300">+{puntos + 20} puntos</p>
+                  {hechas.size > 0 && <p className="mt-0.5 text-xs text-white/70">{hechas.size} {hechas.size === 1 ? 'reto' : 'retos'} en esta lección</p>}
                   {cierre.puntos.length > 0 && (
                     <ul className="mt-5 w-full space-y-2 text-left text-sm">
                       {cierre.puntos.map((p, k) => (
@@ -1072,8 +1189,22 @@ export default function Reproductor({
                   )}
                   <div className="mt-6 grid w-full gap-2.5">
                     {hayOtra && (
-                      <button type="button" onClick={onSiguiente} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-orange-500 py-3.5 text-base font-black">
-                        Siguiente lección <ArrowRight size={18} />
+                      <button
+                        type="button"
+                        onClick={onSiguiente}
+                        className="relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl bg-orange-500 py-3.5 text-base font-black"
+                      >
+                        {cuenta !== null && (
+                          <motion.span className="absolute inset-y-0 left-0 bg-white/25" initial={{ width: '0%' }} animate={{ width: '100%' }} transition={{ duration: 8, ease: 'linear' }} />
+                        )}
+                        <span className="relative inline-flex items-center gap-2">
+                          {cuenta !== null ? `Siguiente lección en ${cuenta}` : 'Siguiente lección'} <ArrowRight size={18} />
+                        </span>
+                      </button>
+                    )}
+                    {cuenta !== null && (
+                      <button type="button" onClick={() => setCuenta(null)} className="text-xs font-bold text-white/70 underline">
+                        Quedarme aquí
                       </button>
                     )}
                     {cierre.accion && (
@@ -1103,6 +1234,44 @@ export default function Reproductor({
             </motion.div>
           </AnimatePresence>
         </div>
+
+        {fiesta > 0 && <Confeti key={fiesta} cantidad={cierre ? 60 : 28} />}
+
+        <AnimatePresence>
+          {combo >= 2 && actividad && hecha && (
+            <motion.div
+              key={`combo-${combo}`}
+              initial={{ scale: 0, rotate: -12 }}
+              animate={{ scale: 1, rotate: 0 }}
+              exit={{ opacity: 0 }}
+              className="pointer-events-none absolute left-1/2 top-24 z-30 -translate-x-1/2 rounded-full bg-gradient-to-r from-orange-500 to-red-500 px-4 py-1.5 text-sm font-black text-white shadow-lg"
+            >
+              🔥 Combo ×{combo} · +5
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {!cierre && !actividad && (
+          <div className="absolute bottom-[76px] left-4 z-20">
+            <Presentador hablando={hablando && !pausado} />
+          </div>
+        )}
+
+        <AnimatePresence>
+          {avisoRetomar && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-x-4 top-[72px] z-30 flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-2.5 text-primary shadow-xl"
+            >
+              <span className="text-sm font-bold">Seguimos donde quedaste</span>
+              <button type="button" onClick={() => ir(0)} className="text-xs font-black text-accent underline">
+                Empezar de nuevo
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Toques a los lados para saltar (solo en escenas narradas) */}
         {!actividad && !cierre && (
