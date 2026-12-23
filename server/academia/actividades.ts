@@ -3,7 +3,7 @@
 // práctica (dan puntos, no certificado), así que sus respuestas sí viajan
 // al navegador; las de la evaluación final no.
 
-/** Un producto real de Amazon EE. UU., para los retos con datos de verdad. */
+/** Un producto real de Amazon (tienda de EE. UU.), para los retos con datos de verdad. */
 export interface ProductoMini {
   titulo: string;
   marca: string | null;
@@ -78,7 +78,7 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
     { tipo: 'pregunta', pregunta: '¿Dónde defines a quién le muestras el anuncio y cuánto vas a gastar?', opciones: ['En la campaña', 'En el grupo de anuncios', 'En el anuncio'], correcta: 1, explicacion: 'La segmentación, el presupuesto y la puja se definen en el grupo de anuncios.' },
   ],
   'tt-marca': [
-    { tipo: 'pregunta', pregunta: 'Vas a lanzar tu marca en EE. UU. y quieres que te vea la mayor cantidad de gente posible. ¿Qué objetivo eliges?', opciones: ['Alcance', 'Ventas', 'Clientes potenciales'], correcta: 0, explicacion: 'Alcance busca el mayor número de personas distintas con tu presupuesto.' },
+    { tipo: 'pregunta', pregunta: 'Vas a lanzar tu marca en un país nuevo y quieres que te vea la mayor cantidad de gente posible. ¿Qué objetivo eliges?', opciones: ['Alcance', 'Ventas', 'Clientes potenciales'], correcta: 0, explicacion: 'Alcance busca el mayor número de personas distintas con tu presupuesto.' },
     vf('¿Verdadero o falso?',
       ['El CPM es lo que pagas por cada mil impresiones.', true, 'CPM = costo por mil impresiones.'],
       ['La frecuencia es cuántas personas distintas vieron tu anuncio.', false, 'Eso es el alcance. La frecuencia es cuántas veces lo vio cada persona.']),
@@ -123,13 +123,13 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
   'tt-seguridad': [
     vf('¿Verdadero o falso?',
       ['Un suplemento puede decir que cura enfermedades si vende mucho.', false, 'Las promesas de salud sin respaldo van contra las políticas (y contra la FDA).'],
-      ['Los videos pagados con creadores deben identificarse como publicidad.', true, 'Es una regla de TikTok y de EE. UU.']),
+      ['Los videos pagados con creadores deben identificarse como publicidad.', true, 'Es una regla de TikTok y de la ley de publicidad de la mayoría de países.']),
   ],
   'tt-organico': [
     { tipo: 'pregunta', pregunta: '¿A qué videos conviene ponerles publicidad con Spark Ads?', opciones: ['A los que ya funcionaron solos', 'A los que nadie vio', 'A todos por igual'], correcta: 0, explicacion: 'Así pagas por algo que ya probaste.' },
   ],
   'tt-avanzado': [
-    { tipo: 'pregunta', pregunta: 'Faltan 6 semanas para Black Friday. ¿Qué haces primero?', opciones: ['Preparo inventario en EE. UU. y la promoción', 'Espero a ver qué pasa', 'Bajo el precio hoy'], correcta: 0, explicacion: 'Sin inventario a tiempo, la demanda de esas fechas se pierde.' },
+    { tipo: 'pregunta', pregunta: 'Faltan 6 semanas para Black Friday. ¿Qué haces primero?', opciones: ['Preparo inventario en el país de venta y la promoción', 'Espero a ver qué pasa', 'Bajo el precio hoy'], correcta: 0, explicacion: 'Sin inventario a tiempo, la demanda de esas fechas se pierde.' },
   ],
   'tt-leads-avanzado': [
     { tipo: 'pregunta', pregunta: '¿Qué métrica importa más en una campaña de clientes potenciales?', opciones: ['Costo por formulario', 'Costo por cliente que compra', 'Cantidad de comentarios'], correcta: 1, explicacion: 'Un formulario barato que nunca compra sale caro.' },
@@ -177,7 +177,7 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
       ['Si vendes en TikTok Shop, no tiene sentido estar en Amazon.', false, 'Se complementan: quien te vio en un video te busca en Amazon.']),
   ],
   'am-cuenta': [
-    { tipo: 'ordenar', consigna: 'Ordena los pasos para empezar a vender en Amazon.', items: ['Iniciar el trámite de la marca en EE. UU.', 'Abrir la cuenta en Seller Central', 'Pasar la verificación de identidad', 'Inscribir la marca en Brand Registry'], explicacion: 'La marca tarda meses: arráncala primero. Brand Registry llega cuando ya tienes cuenta y marca en trámite.' },
+    { tipo: 'ordenar', consigna: 'Ordena los pasos para empezar a vender en Amazon.', items: ['Iniciar el trámite de la marca en el país de destino', 'Abrir la cuenta en Seller Central', 'Pasar la verificación de identidad', 'Inscribir la marca en Brand Registry'], explicacion: 'La marca tarda meses: arráncala primero. Brand Registry llega cuando ya tienes cuenta y marca en trámite.' },
     { tipo: 'pregunta', pregunta: 'Vas a vender unas 300 unidades al mes y quieres anunciar. ¿Qué plan eliges?', opciones: ['Individual', 'Profesional'], correcta: 1, explicacion: 'Desde unas 40 unidades al mes el profesional sale más barato, y es el que permite anunciar.' },
   ],
   'am-fba': [
@@ -185,6 +185,13 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
       ['Con FBA tu producto sale con el sello Prime.', true, 'Es la gran ventaja: Prime convierte mucho más.'],
       ['Con FBM Amazon atiende tus devoluciones.', false, 'Con FBM tú guardas, despachas y atiendes.'],
       ['En FBA conviene mandar el inventario de todo el año de una vez.', false, 'El almacenamiento castiga el inventario quieto: manda dos o tres meses.']),
+  ],
+  'am-mercado': [
+    vf('¿Verdadero o falso?',
+      ['Amazon tiene una sola tienda para todo el mundo.', false, 'Tiene más de 20 tiendas, una por país, agrupadas en regiones.'],
+      ['Con la cuenta de Norteamérica vendes en EE. UU., Canadá y México.', true, 'Una cuenta por región; después puedes sumar otras.'],
+      ['En Europa, si guardas inventario en un país, normalmente debes registrarte para el IVA allí.', true, 'Es de lo primero que hay que resolver antes de mandar mercancía a Europa.']),
+    { tipo: 'pregunta', pregunta: '¿Cuál de estos factores NO decide en qué tienda de Amazon empezar?', opciones: ['El tamaño del mercado', 'El idioma y la cercanía', 'El flete y los aranceles', 'El color de tu logo'], correcta: 3, explicacion: 'Mercado, idioma, flete, aranceles e impuestos deciden; el logo no.' },
   ],
   'am-glosario': [
     {
@@ -214,7 +221,7 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
   ],
   'am-inventario': [
     { tipo: 'reposicion', consigna: 'Vendes 120 unidades a la semana y reponer tarda 8 semanas. Elige cuándo pedir el próximo lote para no quedarte sin inventario… ni llenar la bodega de más.', ventasSemana: 120, semanasReposicion: 8, stock: 1800, pedido: 1500 },
-    { tipo: 'ordenar', consigna: 'Ordena el camino del inventario hasta Amazon.', items: ['Crear el envío en Seller Central', 'Etiquetar cada unidad y cada caja', 'Despachar con tu agente de carga', 'Pasar la aduana de EE. UU.', 'Amazon recibe en su bodega'], explicacion: 'Amazon te dice a qué bodega va; tú etiquetas, importas y entregas.' },
+    { tipo: 'ordenar', consigna: 'Ordena el camino del inventario hasta Amazon.', items: ['Crear el envío en Seller Central', 'Etiquetar cada unidad y cada caja', 'Despachar con tu agente de carga', 'Pasar la aduana del país de destino', 'Amazon recibe en su bodega'], explicacion: 'Amazon te dice a qué bodega va; tú etiquetas, importas y entregas.' },
     { tipo: 'pregunta', pregunta: 'Vendes 100 unidades a la semana y te quedan 800. ¿Qué haces?', opciones: ['Pido reposición ya', 'Espero a que se acaben', 'Subo el precio para que no se agoten'], correcta: 0, explicacion: 'Te quedan unas 8 semanas: es el momento de pedir, porque reponer tarda de 6 a 10.' },
   ],
   'am-lanzamiento': [

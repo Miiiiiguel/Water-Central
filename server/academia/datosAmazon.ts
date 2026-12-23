@@ -53,7 +53,7 @@ function duelo(): Actividad | null {
     .filter((r): r is NonNullable<typeof r> => r !== null)
     .slice(0, 3);
   if (rondas.length < 2) return null;
-  return { tipo: 'duelo', consigna: 'Productos reales de Amazon EE. UU. ¿Cuál vende más al mes?', rondas };
+  return { tipo: 'duelo', consigna: 'Productos reales de la tienda de Amazon más grande (EE. UU.). ¿Cuál vende más al mes?', rondas };
 }
 
 function mercado(): Actividad | null {
@@ -71,7 +71,7 @@ function mercado(): Actividad | null {
   if (categorias.length < 3) return null;
   return {
     tipo: 'mercado',
-    consigna: 'Elige una categoría y mira el top real de Amazon EE. UU. ¿Hay espacio para una marca nueva?',
+    consigna: 'Elige una categoría y mira el top real de Amazon EE. UU., el mercado de referencia. ¿Hay espacio para una marca nueva?',
     categorias,
   };
 }

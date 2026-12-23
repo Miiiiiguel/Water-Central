@@ -424,8 +424,8 @@ export default function Academia() {
       plan: 'academia',
       title: es ? 'Academia Easycomex: Qué vender + Amazon, con certificados' : 'Easycomex Academy: What to sell + Amazon, with certificates',
       features: es
-        ? ['Módulo «Qué vender»: 6 lecciones prácticas con las herramientas de Easycomex', 'Módulo «Vender en Amazon EE. UU.»: 11 lecciones, de la cuenta a las ventas', 'Lecciones en video interactivo, con evaluación al final de cada módulo', 'Un certificado de Easycomex por módulo, con código verificable', 'Acceso para siempre']
-        : ['“What to sell” module: 6 hands-on lessons with Easycomex tools', '“Selling on Amazon US” module: 11 lessons, from account to sales', 'Interactive video lessons, with an assessment at the end of each module', 'One Easycomex certificate per module, with a verifiable code', 'Lifetime access'],
+        ? ['Módulo «Qué vender»: 6 lecciones prácticas con las herramientas de Easycomex', 'Módulo «Vender en Amazon en el mundo»: 13 lecciones, del país a las ventas', 'Lecciones en video interactivo, con evaluación al final de cada módulo', 'Un certificado de Easycomex por módulo, con código verificable', 'Acceso para siempre']
+        : ['“What to sell” module: 6 hands-on lessons with Easycomex tools', '“Selling on Amazon worldwide” module: 13 lessons, from marketplace to sales', 'Interactive video lessons, with an assessment at the end of each module', 'One Easycomex certificate per module, with a verifiable code', 'Lifetime access'],
       priceLabel: precio ?? 'US$29.90',
     });
   };
@@ -480,12 +480,12 @@ export default function Academia() {
             <GraduationCap size={14} /> {es ? 'Academia Easycomex' : 'Easycomex Academy'}
           </span>
           <h1 className="mx-auto max-w-[22ch] text-3xl font-black leading-[1.08] text-primary sm:text-4xl md:text-5xl">
-            {es ? 'Aprende a vender en EE. UU. y certifícate' : 'Learn to sell in the US and get certified'}
+            {es ? 'Aprende a vender en el mundo y certifícate' : 'Learn to sell worldwide and get certified'}
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">
             {es
-              ? 'El programa completo de TikTok para marcas, gratis y en español: los mismos temas de la academia oficial de TikTok, con ejemplos para marcas latinas. Más dos módulos prácticos: decidir qué vender con datos reales y vender en Amazon EE. UU. Cada módulo trae su certificado de Easycomex.'
-              : 'The complete TikTok for brands program, free: the same topics as TikTok’s official academy, with examples for Latin American brands. Plus two hands-on modules: deciding what to sell with real data and selling on Amazon US. Each module comes with an Easycomex certificate.'}
+              ? 'El programa completo de TikTok para marcas, gratis y en español: los mismos temas de la academia oficial de TikTok, para vender en cualquier país. Más dos módulos prácticos: decidir qué vender con datos reales y vender en las tiendas de Amazon del mundo. Cada módulo trae su certificado de Easycomex.'
+              : 'The complete TikTok for brands program, free: the same topics as TikTok’s official academy, to sell in any country. Plus two hands-on modules: deciding what to sell with real data and selling on Amazon stores worldwide. Each module comes with an Easycomex certificate.'}
           </p>
           {user && datos?.progreso && (
             <div className="mt-6 flex justify-center gap-2">

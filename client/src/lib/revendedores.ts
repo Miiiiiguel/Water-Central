@@ -218,8 +218,8 @@ export const PORTAFOLIO: ItemPortafolio[] = [
     grupo: 'servicios',
     nombre: { es: 'Academia Easycomex: Qué vender + Amazon', en: 'Easycomex Academy: What to sell + Amazon' },
     descripcion: {
-      es: 'Módulos prácticos para elegir qué vender con datos y vender en Amazon EE. UU., con evaluación y certificado verificable.',
-      en: 'Hands-on modules to choose what to sell with data and sell on Amazon US, with an assessment and a verifiable certificate.',
+      es: 'Módulos prácticos para elegir qué vender con datos y vender en Amazon en cualquier país, con evaluación y certificado verificable.',
+      en: 'Hands-on modules to choose what to sell with data and sell on Amazon in any country, with an assessment and a verifiable certificate.',
     },
     ruta: '/academia',
     respaldo: 'USD 29.90',

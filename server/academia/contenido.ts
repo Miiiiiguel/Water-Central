@@ -4,12 +4,13 @@
 // Easycomex: los botones de las lecciones llevan solo a herramientas de la
 // app, nunca a otro sitio.
 //
-// Módulo 1 (gratis): TikTok Shop desde cero para marcas latinas. Al
+// La academia es para vender en cualquier país, no solo en EE. UU.
+// Módulo 1 (gratis): TikTok Shop desde cero para marcas. Al
 // aprobar su evaluación, Easycomex entrega su certificado, y el paso
 // siguiente es la certificación oficial de TikTok, que solo entrega TikTok
 // en su sitio (es el único enlace que sale de Easycomex).
 // Módulo 2 (pago): qué vender, decidido con datos, con su certificado.
-// Módulo 3 (pago, mismo desbloqueo): vender en Amazon EE. UU., con su certificado.
+// Módulo 3 (pago, mismo desbloqueo): vender en Amazon en cualquier país, con su certificado.
 
 export type Bloque =
   | { t: 'p'; texto: string }
@@ -55,7 +56,7 @@ export const MODULOS: Modulo[] = [
   {
     id: 'ruta-tiktok',
     titulo: 'TikTok para marcas: el programa completo',
-    descripcion: 'Los mismos cursos y temas de la academia oficial de TikTok, en el mismo orden, explicados en español por Easycomex y con ejemplos para marcas latinas que venden en EE. UU.: lo básico, cada objetivo de publicidad, creatividad, seguridad de marca, crecimiento orgánico, estrategias avanzadas, soluciones con IA y la preparación para la certificación oficial.',
+    descripcion: 'Los mismos cursos y temas de la academia oficial de TikTok, en el mismo orden, explicados en español por Easycomex y con ejemplos para marcas que venden en cualquier país donde está TikTok Shop: lo básico, cada objetivo de publicidad, creatividad, seguridad de marca, crecimiento orgánico, estrategias avanzadas, soluciones con IA y la preparación para la certificación oficial.',
     gratis: true,
     certifica: true,
     certificado: 'TikTok para marcas: ventas y publicidad',
@@ -108,7 +109,7 @@ export const MODULOS: Modulo[] = [
             'Compra reservada: para lanzamientos grandes se puede reservar alcance y frecuencia por adelantado, con precio fijo.',
           ] },
           { t: 'p', texto: 'Cómo se mide: alcance, frecuencia, costo por mil impresiones (CPM), tasa de reproducción completa y, en campañas grandes, estudios de recordación de marca que comparan a quien vio el anuncio con quien no.' },
-          { t: 'tip', texto: 'Para una marca latina que llega a EE. UU., cuenta tu origen: «café de una finca familiar en Huila» es un diferencial que se recuerda.' },
+          { t: 'tip', texto: 'Cuando llegas a otro país, cuenta tu origen: «café de una finca familiar en Huila» es un diferencial que se recuerda en cualquier mercado.' },
         ],
       },
       {
@@ -170,7 +171,7 @@ export const MODULOS: Modulo[] = [
         bloques: [
           { t: 'p', texto: 'TikTok Shop es la tienda dentro de la app: el cliente ve el video, toca el producto y compra sin salir de TikTok. Se vende en tres lugares: videos con el producto etiquetado, transmisiones en vivo y la vitrina de la tienda.' },
           { t: 'lista', items: [
-            'Para vender en EE. UU. necesitas una empresa habilitada para el programa, una cuenta bancaria para recibir pagos e inventario en EE. UU. para despachar en pocos días.',
+            'TikTok Shop funciona en varios países de América, Europa y Asia (entre ellos EE. UU., México, Brasil, Reino Unido y España). En cada uno necesitas una empresa habilitada para el programa, una cuenta para recibir pagos e inventario en ese país para despachar en pocos días.',
             'Catálogo: fotos limpias, el producto en uso, título con las palabras que el cliente busca y precio dentro del rango de los que más venden.',
             'Creadores afiliados: hacen videos de tu producto y cobran comisión solo por venta. Envíales muestras: es lo que más acelera las primeras ventas.',
             'Publicidad: las campañas automáticas de TikTok Shop (GMV Max) usan tus videos y los de tus afiliados y optimizan por ventas en la tienda; tú pones el presupuesto y el retorno que buscas.',
@@ -270,7 +271,7 @@ export const MODULOS: Modulo[] = [
             'Puedes ocultar o filtrar comentarios con palabras clave.',
             'Los contenidos pagados con creadores deben identificarse como publicidad.',
           ] },
-          { t: 'tip', texto: 'Si vendes alimentos o cosméticos en EE. UU., revisa también lo que exige la FDA: lo que dices en el anuncio debe coincidir con la etiqueta.' },
+          { t: 'tip', texto: 'Si vendes alimentos o cosméticos, revisa lo que exige la autoridad sanitaria del país (la FDA en EE. UU., COFEPRIS en México, las normas de la Unión Europea…): lo que dices en el anuncio debe coincidir con la etiqueta.' },
         ],
       },
       {
@@ -297,7 +298,7 @@ export const MODULOS: Modulo[] = [
             'Escala sobre lo probado: más presupuesto a los videos y creadores que ya venden.',
             'Arma un programa de afiliados con comisiones escalonadas para los creadores que más venden.',
             'Combina videos, transmisiones en vivo y publicidad: cada uno alimenta a los otros.',
-            'Prepara inventario y promociones para las fechas fuertes de EE. UU.: Black Friday, Cyber Monday, Navidad y regreso a clases.',
+            'Prepara inventario y promociones para las fechas fuertes del país donde vendes: Black Friday y Navidad en casi todos, El Buen Fin en México, el 11.11 en Asia, regreso a clases…',
             'Cuida la calificación de la tienda: envíos a tiempo y buenas reseñas mejoran la visibilidad.',
           ] },
           { t: 'tip', texto: 'Crecer exige más inventario por adelantado: revisa tu flujo de caja mes a mes.' },
@@ -369,20 +370,20 @@ export const MODULOS: Modulo[] = [
   {
     id: 'que-vender',
     titulo: 'Qué vender: decide con datos, no con intuición',
-    descripcion: 'Cómo encontrar un producto que ya se está vendiendo en EE. UU., validar la demanda, estudiar a la competencia y llegar a números antes de invertir. Con evaluación y certificado de Easycomex.',
+    descripcion: 'Cómo encontrar un producto que ya se está vendiendo en el país donde quieres vender, validar la demanda, estudiar a la competencia y llegar a números antes de invertir. Con evaluación y certificado de Easycomex.',
     gratis: false,
     certifica: true,
-    certificado: 'Qué vender en EE. UU.: decisiones con datos',
+    certificado: 'Qué vender en otros países: decisiones con datos',
     lecciones: [
       {
         id: 'qv-datos',
         titulo: 'Por qué decidir con datos',
         minutos: 8,
         bloques: [
-          { t: 'p', texto: 'El error más caro al exportar es fabricar primero y preguntar después. La mayoría de marcas que no venden en EE. UU. no tienen un mal producto: eligieron uno sin demanda comprobada o con un margen que no aguanta las comisiones, el flete y el arancel.' },
+          { t: 'p', texto: 'El error más caro al exportar es fabricar primero y preguntar después. La mayoría de marcas que no logran vender afuera no tienen un mal producto: eligieron uno sin demanda comprobada o con un margen que no aguanta las comisiones, el flete y el arancel.' },
           { t: 'p', texto: 'Decidir con datos es responder cuatro preguntas antes de invertir:' },
           { t: 'lista', items: [
-            '¿Ya se vende algo parecido en EE. UU.? (demanda)',
+            '¿Ya se vende algo parecido en el país de destino? (demanda)',
             '¿Cuánto vende y a qué precio? (tamaño y precio de referencia)',
             '¿Quién lo vende y cómo lo promociona? (competencia y contenido)',
             '¿Me deja dinero con todos los costos? (números)',
@@ -395,7 +396,7 @@ export const MODULOS: Modulo[] = [
         titulo: 'Encontrar productos en tendencia en TikTok Shop',
         minutos: 10,
         bloques: [
-          { t: 'p', texto: 'La inteligencia de mercado de Easycomex te muestra los productos que más venden en TikTok Shop de EE. UU.: ventas del último mes, ingresos, precio, crecimiento y los creadores que los mueven.' },
+          { t: 'p', texto: 'La inteligencia de mercado de Easycomex te muestra los productos que más venden en TikTok Shop y en Amazon (hoy con datos de EE. UU., el mercado más grande, como referencia): ventas del último mes, ingresos, precio, crecimiento y los creadores que los mueven.' },
           { t: 'lista', items: [
             'Busca tu categoría en palabras simples (ej.: «shampoo», «fajas», «café»).',
             'Ordena por ventas, no por vistas: muchas vistas sin ventas es entretenimiento, no demanda.',
@@ -444,7 +445,7 @@ export const MODULOS: Modulo[] = [
           { t: 'lista', items: [
             'Margen: el precio de venta debe ser al menos 3 a 4 veces el costo de fabricarlo.',
             'Peso y tamaño: lo liviano y pequeño viaja barato; lo pesado se come el margen en flete.',
-            'Arancel: busca la partida arancelaria y la tarifa de EE. UU. (Easycomex la sugiere leyendo la etiqueta).',
+            'Arancel: busca la partida arancelaria y la tarifa del país de destino (Easycomex la sugiere leyendo la etiqueta).',
             'Regulación: alimentos, cosméticos y suplementos pasan por la FDA; revisa requisitos antes de producir.',
             'Diferencia: ¿por qué te comprarían a ti? Origen, ingrediente, diseño o precio.',
           ] },
@@ -456,7 +457,7 @@ export const MODULOS: Modulo[] = [
         titulo: 'Del dato a la decisión: los números',
         minutos: 12,
         bloques: [
-          { t: 'p', texto: 'Con el precio de referencia, el costo, el canal y el arancel ya puedes hacer los números. El análisis financiero de Easycomex calcula mes a mes cuánto cuesta cada unidad puesta en EE. UU., cuánto deja y desde cuándo recuperas la inversión.' },
+          { t: 'p', texto: 'Con el precio de referencia, el costo, el canal y el arancel ya puedes hacer los números. El análisis financiero de Easycomex calcula mes a mes cuánto cuesta cada unidad puesta en el país de destino, cuánto deja y desde cuándo recuperas la inversión.' },
           { t: 'lista', items: [
             'Elige el canal (TikTok Shop, Amazon o tu página): cada uno cobra una comisión distinta.',
             'Pon un presupuesto de publicidad realista: cada canal requiere una inversión diferente en pauta.',
@@ -471,11 +472,11 @@ export const MODULOS: Modulo[] = [
   },
   {
     id: 'amazon',
-    titulo: 'Vender en Amazon EE. UU.: de la cuenta a las ventas',
-    descripcion: 'Todo el camino para vender en Amazon Estados Unidos desde Latinoamérica: abrir la cuenta, registrar la marca, elegir cómo despachar, hacer los números, armar un listing que vende, mandar el inventario, lanzar, anunciar y cuidar la cuenta. Con evaluación y certificado de Easycomex.',
+    titulo: 'Vender en Amazon en el mundo: de la cuenta a las ventas',
+    descripcion: 'Todo el camino para vender en las tiendas de Amazon de cualquier país (EE. UU., México, Brasil, Europa, Japón y más): elegir el mercado, abrir la cuenta, registrar la marca, elegir cómo despachar, hacer los números, armar un listing que vende, mandar el inventario, lanzar, anunciar y cuidar la cuenta. Con evaluación y certificado de Easycomex.',
     gratis: false,
     certifica: true,
-    certificado: 'Vender en Amazon EE. UU.: de la cuenta a las ventas',
+    certificado: 'Vender en Amazon en el mundo: de la cuenta a las ventas',
     lecciones: [
       {
         id: 'am-por-que',
@@ -494,8 +495,25 @@ export const MODULOS: Modulo[] = [
         ],
       },
       {
+        id: 'am-mercado',
+        titulo: '2. Elegir el país: en qué tienda de Amazon empezar',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Amazon tiene tiendas en más de 20 países y cada una es un mercado distinto, con sus clientes, su idioma, sus impuestos y su competencia. No hace falta estar en todas: empieza por una, valida y después crece.' },
+          { t: 'p', texto: 'Para elegir el primer país, compara:' },
+          { t: 'lista', items: [
+            'Tamaño: EE. UU. es la tienda más grande; en Europa, Alemania y Reino Unido; en Asia, Japón; en Latinoamérica crecen México y Brasil.',
+            'Idioma y cercanía: vender en un idioma que dominas y en un país cercano baja costos y errores.',
+            'Flete y aranceles: un tratado de libre comercio o un envío corto pueden darte la ventaja de precio.',
+            'Impuestos y requisitos: en Europa, guardar inventario en un país suele obligarte a registrarte para el IVA allí; cada país tiene sus normas sanitarias y de etiquetado.',
+            'Competencia: con Easycomex mira qué tan repartidas están las ventas de tu categoría antes de entrar.',
+          ] },
+          { t: 'tip', texto: 'Cuando el primer país funcione, Amazon tiene herramientas para llevar tus listings a las otras tiendas de la misma región sin empezar de cero.' },
+        ],
+      },
+      {
         id: 'am-glosario',
-        titulo: '2. Las palabras de Amazon',
+        titulo: '3. Las palabras de Amazon',
         minutos: 6,
         bloques: [
           { t: 'p', texto: 'Amazon tiene su propio idioma. Estas son las palabras que vas a ver todos los días en Seller Central:' },
@@ -512,10 +530,10 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-cuenta',
-        titulo: '3. Abrir la cuenta de vendedor y registrar la marca',
+        titulo: '4. Abrir la cuenta de vendedor y registrar la marca',
         minutos: 10,
         bloques: [
-          { t: 'p', texto: 'Para vender en Amazon EE. UU. se abre una cuenta en Seller Central. Se puede abrir desde Latinoamérica con una empresa o como persona, pero vender en serio pide una empresa.' },
+          { t: 'p', texto: 'Amazon tiene tiendas en más de 20 países. Se vende con una cuenta de Seller Central por región: con la de Norteamérica vendes en EE. UU., Canadá y México; con la de Europa, en España, Alemania, Francia, Italia, Reino Unido y otros. Después puedes sumar más regiones. Se puede abrir desde cualquier país, con una empresa o como persona, pero vender en serio pide una empresa.' },
           { t: 'p', texto: 'Lo que vas a necesitar:' },
           { t: 'lista', items: [
             'Documento de identidad y datos de la empresa: Amazon verifica la identidad con una videollamada o documentos.',
@@ -523,27 +541,27 @@ export const MODULOS: Modulo[] = [
             'Una cuenta para recibir pagos en dólares: Amazon paga cada dos semanas.',
             'Plan: el individual cobra por cada unidad vendida; el profesional cobra una mensualidad fija y es el que permite anunciar. Si vas a vender más de 40 unidades al mes, conviene el profesional.',
           ] },
-          { t: 'p', texto: 'Registra tu marca en Amazon Brand Registry. Pide una marca registrada o en trámite en la oficina de marcas de EE. UU. Con ella proteges tu listing de copias y desbloqueas el contenido mejorado, la tienda de marca y más formatos de publicidad.' },
-          { t: 'tip', texto: 'Empieza el trámite de la marca en EE. UU. desde el primer día: tarda meses y sin ella vendes con menos herramientas.' },
+          { t: 'p', texto: 'Registra tu marca en Amazon Brand Registry. Pide una marca registrada o en trámite en la oficina de marcas del país o región donde vendes (por ejemplo, EE. UU., la Unión Europea, México o Brasil). Con ella proteges tu listing de copias y desbloqueas el contenido mejorado, la tienda de marca y más formatos de publicidad.' },
+          { t: 'tip', texto: 'Empieza el trámite de la marca en tu mercado de destino desde el primer día: tarda meses y sin ella vendes con menos herramientas.' },
         ],
       },
       {
         id: 'am-fba',
-        titulo: '4. FBA o FBM: quién guarda y despacha',
+        titulo: '5. FBA o FBM: quién guarda y despacha',
         minutos: 10,
         bloques: [
           { t: 'p', texto: 'Hay dos maneras de despachar en Amazon. Con FBA mandas tu inventario a las bodegas de Amazon y Amazon lo guarda, lo empaca, lo envía, atiende al cliente y maneja las devoluciones. Con FBM tú guardas y despachas cada pedido.' },
           { t: 'lista', items: [
             'FBA: tu producto sale con el sello Prime, que es lo que más convierte. Pagas una tarifa por unidad despachada y otra por almacenamiento.',
-            'FBM: no pagas tarifas de logística de Amazon, pero necesitas una bodega en EE. UU. que despache en uno o dos días.',
-            'Para una marca latina que empieza, FBA suele ser el camino: no necesitas operación propia en EE. UU.',
+            'FBM: no pagas tarifas de logística de Amazon, pero necesitas una bodega en el país de venta que despache en uno o dos días.',
+            'Para una marca que empieza en otro país, FBA suele ser el camino: no necesitas operación propia allá.',
           ] },
           { t: 'tip', texto: 'El almacenamiento en FBA cuesta más de octubre a diciembre y castiga el inventario que lleva meses sin venderse: manda lo que vas a vender en los próximos dos o tres meses, no más.' },
         ],
       },
       {
         id: 'am-numeros',
-        titulo: '5. Los números en Amazon: comisiones y tarifas',
+        titulo: '6. Los números en Amazon: comisiones y tarifas',
         minutos: 12,
         bloques: [
           { t: 'p', texto: 'Antes de mandar una sola unidad, haz los números con todo lo que Amazon descuenta de cada venta:' },
@@ -560,7 +578,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-listing',
-        titulo: '6. El listing que vende: título, viñetas e imágenes',
+        titulo: '7. El listing que vende: título, viñetas e imágenes',
         minutos: 12,
         bloques: [
           { t: 'p', texto: 'El listing es tu vitrina. El cliente decide en segundos mirando la imagen principal, el título, el precio y las estrellas.' },
@@ -571,15 +589,15 @@ export const MODULOS: Modulo[] = [
             'Contenido mejorado (A+): con la marca registrada, agregas imágenes y textos de marca debajo; sube la conversión.',
             'Palabras clave ocultas: en el campo de términos de búsqueda pon sinónimos y palabras en español que no caben en el título.',
           ] },
-          { t: 'tip', texto: 'Escribe el listing en inglés para EE. UU., pero incluye palabras en español en los términos de búsqueda: muchos clientes latinos buscan así.' },
+          { t: 'tip', texto: 'Escribe el listing en el idioma de cada tienda (inglés en EE. UU., alemán en Alemania, portugués en Brasil…), no con traductor automático. En EE. UU. suma palabras en español en los términos de búsqueda: muchos clientes buscan así.' },
         ],
       },
       {
         id: 'am-inventario',
-        titulo: '7. Importar y mandar el inventario a Amazon',
+        titulo: '8. Importar y mandar el inventario a Amazon',
         minutos: 12,
         bloques: [
-          { t: 'p', texto: 'Amazon no importa por ti: tú traes la mercancía a EE. UU. y la entregas en su bodega. Amazon no actúa como importador, así que necesitas un importador registrado, propio o de un agente de carga.' },
+          { t: 'p', texto: 'Amazon no importa por ti: tú traes la mercancía al país de destino y la entregas en su bodega. Amazon no actúa como importador, así que necesitas un importador registrado, propio o de un agente de carga.' },
           { t: 'lista', items: [
             'Crea el envío en Seller Central: Amazon te dice a qué bodega mandarlo.',
             'Etiqueta cada unidad con el código de Amazon (FNSKU) y cada caja con su etiqueta de envío.',
@@ -593,7 +611,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-lanzamiento',
-        titulo: '8. Lanzar el producto y conseguir las primeras reseñas',
+        titulo: '9. Lanzar el producto y conseguir las primeras reseñas',
         minutos: 10,
         bloques: [
           { t: 'p', texto: 'Un producto nuevo no tiene ventas ni reseñas, y sin eso Amazon no lo muestra. El lanzamiento es para romper ese círculo en las primeras semanas.' },
@@ -608,7 +626,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-ppc',
-        titulo: '9. Publicidad en Amazon: campañas y ACoS',
+        titulo: '10. Publicidad en Amazon: campañas y ACoS',
         minutos: 12,
         bloques: [
           { t: 'p', texto: 'En Amazon pagas por clic cuando alguien toca tu anuncio. Hay tres formatos principales:' },
@@ -624,7 +642,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-cuenta-sana',
-        titulo: '10. Reseñas, devoluciones y salud de la cuenta',
+        titulo: '11. Reseñas, devoluciones y salud de la cuenta',
         minutos: 10,
         bloques: [
           { t: 'p', texto: 'Amazon mide todo el tiempo cómo atiendes a sus clientes. Si los números se dañan, puede suspender tu listing o tu cuenta.' },
@@ -639,7 +657,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-fechas',
-        titulo: '11. Prime Day, Black Friday y la temporada alta',
+        titulo: '12. Prime Day, Black Friday y la temporada alta',
         minutos: 8,
         bloques: [
           { t: 'p', texto: 'En Amazon hay fechas que concentran una parte enorme de las ventas del año:' },
@@ -654,14 +672,14 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-easycomex',
-        titulo: '12. Del dato a la decisión con Easycomex',
+        titulo: '13. Del dato a la decisión con Easycomex',
         minutos: 10,
         bloques: [
           { t: 'p', texto: 'Antes de abrir la cuenta, valida que tu producto tiene espacio en Amazon. Con Easycomex lo haces en minutos:' },
           { t: 'lista', items: [
             'Busca tu producto en Amazon con Marco Polo: ventas estimadas del mes, precio, calificación y las marcas que lideran.',
             'Mira cuántas marcas se reparten las ventas: si una sola tiene casi todo, entrar es más difícil.',
-            'Saca la partida arancelaria y el arancel de EE. UU. leyendo la etiqueta de tu producto.',
+            'Saca la partida arancelaria y el arancel del país de destino leyendo la etiqueta de tu producto.',
             'Haz el análisis financiero con el canal Amazon: comisión, publicidad y punto de equilibrio mes a mes.',
           ] },
           { t: 'tip', texto: 'Si los números funcionan en el escenario conservador, tienes un producto para Amazon.' },
@@ -688,7 +706,7 @@ export const EXAMEN_TIKTOK: Pregunta[] = [
 
 /** La evaluación del módulo «Qué vender». */
 export const EXAMEN: Pregunta[] = [
-  { id: 'e1', texto: '¿Cuál es la mejor señal de que un producto tiene demanda en EE. UU.?', opciones: ['Que nadie lo vende todavía', 'Que ya se vende mucho y lo puedes hacer distinto o mejor', 'Que tiene muchas vistas en un video', 'Que a tu familia le gusta'], correcta: 1 },
+  { id: 'e1', texto: '¿Cuál es la mejor señal de que un producto tiene demanda en el país donde quieres vender?', opciones: ['Que nadie lo vende todavía', 'Que ya se vende mucho y lo puedes hacer distinto o mejor', 'Que tiene muchas vistas en un video', 'Que a tu familia le gusta'], correcta: 1 },
   { id: 'e2', texto: 'En TikTok Shop, ¿qué conviene mirar primero para medir demanda?', opciones: ['Las vistas de los videos', 'Los seguidores de la marca', 'Las ventas y su crecimiento', 'La cantidad de comentarios'], correcta: 2 },
   { id: 'e3', texto: '¿Para qué sirve anotar el precio de los 5 productos más vendidos?', opciones: ['Para copiarlo exacto', 'Para conocer el rango de precio que acepta el cliente', 'No sirve para nada', 'Para calcular el arancel'], correcta: 1 },
   { id: 'e4', texto: 'Si un producto vende en TikTok Shop y también en Amazon…', opciones: ['Es una moda de una semana', 'La demanda es más sólida', 'Ya no hay espacio para nadie más', 'Solo sirve para Amazon'], correcta: 1 },
@@ -696,7 +714,7 @@ export const EXAMEN: Pregunta[] = [
   { id: 'e6', texto: 'Al estudiar los videos de la competencia, lo correcto es…', opciones: ['Descargar el video y publicarlo igual', 'Copiar la estructura (gancho, orden, llamado a la acción) y adaptarla', 'Ignorarlos', 'Hacer lo contrario'], correcta: 1 },
   { id: 'e7', texto: 'Como regla general, el precio de venta debería ser…', opciones: ['Igual al costo', 'El doble del costo', 'De 3 a 4 veces el costo de fabricarlo', 'Menor que el de la competencia siempre'], correcta: 2 },
   { id: 'e8', texto: '¿Por qué importa el peso del producto?', opciones: ['No importa', 'Porque el flete puede comerse el margen', 'Porque Amazon no acepta productos livianos', 'Solo por el empaque'], correcta: 1 },
-  { id: 'e9', texto: 'Un cosmético o un alimento que vas a vender en EE. UU.…', opciones: ['No necesita nada especial', 'Debe revisar los requisitos de la FDA antes de producir', 'Solo necesita el registro de la marca', 'Paga cero arancel siempre'], correcta: 1 },
+  { id: 'e9', texto: 'Un cosmético o un alimento que vas a vender en otro país…', opciones: ['No necesita nada especial', 'Debe revisar los requisitos de la autoridad sanitaria de ese país antes de producir', 'Solo necesita el registro de la marca', 'Paga cero arancel siempre'], correcta: 1 },
   { id: 'e10', texto: 'Si el análisis financiero no muestra punto de equilibrio, ¿qué haces?', opciones: ['Igual lo lanzo', 'Subo el precio, bajo el costo o cambio de producto', 'Aumento la publicidad sin cambiar nada más', 'Espero a que mejore solo'], correcta: 1 },
 ];
 
@@ -708,7 +726,7 @@ export const EXAMEN_AMAZON: Pregunta[] = [
   { id: 'a4', texto: '¿Cuánto inventario conviene mandar a FBA?', opciones: ['Todo lo que fabriques en el año', 'Lo que vas a vender en los próximos dos o tres meses', 'Una sola unidad', 'Nada hasta tener reseñas'], correcta: 1 },
   { id: 'a5', texto: 'En la mayoría de categorías, la comisión por venta de Amazon ronda…', opciones: ['El 1 %', 'El 15 %', 'El 50 %', 'Cero'], correcta: 1 },
   { id: 'a6', texto: '¿Cómo debe ser la imagen principal del listing?', opciones: ['Con fondo blanco y el producto ocupando casi todo', 'Con mucho texto y precios', 'Un collage de fotos', 'El logo de la marca solo'], correcta: 0 },
-  { id: 'a7', texto: '¿Quién importa la mercancía a EE. UU. cuando vendes con FBA?', opciones: ['Amazon', 'Tú, con un importador registrado propio o de tu agente de carga', 'El cliente final', 'Nadie: no pasa por aduana'], correcta: 1 },
+  { id: 'a7', texto: '¿Quién importa la mercancía al país de destino cuando vendes con FBA?', opciones: ['Amazon', 'Tú, con un importador registrado propio o de tu agente de carga', 'El cliente final', 'Nadie: no pasa por aduana'], correcta: 1 },
   { id: 'a8', texto: '¿Cuál es una forma permitida de conseguir las primeras reseñas?', opciones: ['Pagar a personas por reseñas de 5 estrellas', 'Regalar producto a cambio de reseñas', 'Inscribir el producto en Amazon Vine', 'Escribirlas uno mismo'], correcta: 2 },
   { id: 'a9', texto: 'Gastas 40 dólares en anuncios y esos anuncios venden 200. ¿Cuál es tu ACoS?', opciones: ['5 %', '20 %', '40 %', '200 %'], correcta: 1 },
   { id: 'a10', texto: 'Para vender en Black Friday, ¿cuándo mandas el inventario?', opciones: ['El mismo viernes', 'Una semana antes', 'Con dos o tres meses de anticipación', 'En enero'], correcta: 2 },
