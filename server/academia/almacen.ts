@@ -103,8 +103,8 @@ export async function leerAudio(admin: SupabaseClient, ruta: string): Promise<Bu
   return Buffer.from(await data.arrayBuffer());
 }
 
-export async function guardarAudio(admin: SupabaseClient, ruta: string, mp3: Buffer) {
+export async function guardarAudio(admin: SupabaseClient, ruta: string, mp3: Buffer, contentType = 'audio/mpeg') {
   await conBucket(admin);
-  const { error } = await admin.storage.from(BUCKET).upload(ruta, mp3, { upsert: true, contentType: 'audio/mpeg' });
+  const { error } = await admin.storage.from(BUCKET).upload(ruta, mp3, { upsert: true, contentType });
   if (error) throw new Error(`No se pudo guardar el audio: ${error.message}`);
 }

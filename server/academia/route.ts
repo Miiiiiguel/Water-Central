@@ -84,6 +84,7 @@ academiaRouter.get('/academia', async (req, res) => {
           intentosHoy: Object.fromEntries(MODULOS.map((m) => [m.id, intentosHoy(progreso, m.id)])),
           puntos: Object.values(progreso.puntos).reduce((s, n) => s + n, 0),
           racha: racha(progreso.dias),
+          hoy: progreso.dias.includes(hoy()),
         }
       : null,
     aprobarCon: APROBAR_CON,
@@ -113,9 +114,38 @@ academiaRouter.post('/academia/leccion', requireUser(), async (req, res) => {
       if (!p.dias.includes(hoy())) p.dias = [...p.dias, hoy()].slice(-120);
     }
     await guardarProgreso(admin, user.id, p);
-    res.json({ hechas: p.hechas, puntos: Object.values(p.puntos).reduce((s, n) => s + n, 0), racha: racha(p.dias) });
+    res.json(resumen(p));
   } catch (err) {
     console.error('[academia] no se pudo guardar el avance:', (err as Error).message);
+    res.status(503).json({ error: 'no_guardado' });
+  }
+});
+
+const resumen = (p: Progreso) => ({
+  hechas: p.hechas,
+  puntos: Object.values(p.puntos).reduce((s, n) => s + n, 0),
+  racha: racha(p.dias),
+  hoy: p.dias.includes(hoy()),
+});
+
+// Repaso rápido: preguntas de las lecciones ya vistas. Suma hasta 50
+// puntos al día y cuenta para la racha.
+const repasoSchema = z.object({ aciertos: z.number().int().min(0).max(20), total: z.number().int().min(1).max(20) });
+academiaRouter.post('/academia/repaso', requireUser(), async (req, res) => {
+  const parsed = repasoSchema.safeParse(req.body);
+  if (!parsed.success || parsed.data.aciertos > parsed.data.total) return res.status(400).json({ error: 'datos_invalidos' });
+  const admin = getSupabaseAdmin();
+  if (!admin) return res.status(503).json({ error: 'sin_almacen' });
+  try {
+    const user = res.locals.auth!.user;
+    const p = await leerProgreso(admin, user.id);
+    const clave = `repaso-${hoy()}`;
+    p.puntos[clave] = Math.min(50, Math.max(p.puntos[clave] ?? 0, parsed.data.aciertos * 10));
+    if (parsed.data.aciertos > 0 && !p.dias.includes(hoy())) p.dias = [...p.dias, hoy()].slice(-120);
+    await guardarProgreso(admin, user.id, p);
+    res.json(resumen(p));
+  } catch (err) {
+    console.error('[academia] no se pudo guardar el repaso:', (err as Error).message);
     res.status(503).json({ error: 'no_guardado' });
   }
 });
@@ -178,6 +208,45 @@ academiaRouter.get('/academia/certificado/:codigo', async (req, res) => {
 const VOZ_ID = () => process.env.ACADEMIA_VOZ_ID || process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL';
 const enCurso = new Map<string, Promise<Buffer>>();
 
+/** Segundo en que empieza cada palabra, a partir de los tiempos por letra. */
+export function iniciosDePalabra(letras: string[], inicios: number[]): number[] {
+  const out: number[] = [];
+  let enPalabra = false;
+  letras.forEach((c, k) => {
+    const espacio = /\s/.test(c);
+    if (!espacio && !enPalabra) out.push(Math.round(inicios[k] * 1000) / 1000);
+    enPalabra = !espacio;
+  });
+  return out;
+}
+
+/** La voz y, si se puede, cuándo empieza cada palabra (para subtítulos exactos). */
+async function generarVozConTiempos(texto: string): Promise<{ mp3: Buffer; palabras: number[] | null }> {
+  try {
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(VOZ_ID())}/with-timestamps?output_format=mp3_44100_64`, {
+      method: 'POST',
+      headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY!, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: texto,
+        model_id: process.env.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2',
+        voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.25 },
+      }),
+      signal: AbortSignal.timeout(40000),
+    });
+    if (r.ok) {
+      const j = (await r.json()) as { audio_base64?: string; alignment?: { characters?: string[]; character_start_times_seconds?: number[] } };
+      if (j.audio_base64) {
+        const a = j.alignment;
+        const palabras = a?.characters && a.character_start_times_seconds ? iniciosDePalabra(a.characters, a.character_start_times_seconds) : null;
+        return { mp3: Buffer.from(j.audio_base64, 'base64'), palabras };
+      }
+    }
+  } catch {
+    // Si falla con tiempos, se pide la voz sola.
+  }
+  return { mp3: await generarVoz(texto), palabras: null };
+}
+
 async function generarVoz(texto: string): Promise<Buffer> {
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(VOZ_ID())}?output_format=mp3_44100_64`, {
     method: 'POST',
@@ -206,8 +275,11 @@ academiaRouter.get('/academia/voz/:clave', async (req, res) => {
     if (!mp3) {
       let p = enCurso.get(ruta);
       if (!p) {
-        p = generarVoz(n.texto).then(async (b) => {
+        p = generarVozConTiempos(n.texto).then(async ({ mp3: b, palabras }) => {
           await guardarAudio(admin, ruta, b).catch((e) => console.error('[academia] no se guardó el audio:', (e as Error).message));
+          if (palabras) {
+            await guardarAudio(admin, ruta.replace(/\.mp3$/, '.json'), Buffer.from(JSON.stringify(palabras)), 'application/json').catch(() => {});
+          }
           return b;
         });
         enCurso.set(ruta, p);
@@ -222,4 +294,18 @@ academiaRouter.get('/academia/voz/:clave', async (req, res) => {
     console.error('[academia] no se pudo generar la voz:', (err as Error).message);
     res.status(502).json({ error: 'sin_voz' });
   }
+});
+
+// Cuándo empieza cada palabra de una narración (si se generó con tiempos).
+academiaRouter.get('/academia/voz/:clave/tiempos', async (req, res) => {
+  const clave = String(req.params.clave);
+  const n = narraciones().get(clave);
+  if (!n) return res.status(404).json({ error: 'no_existe' });
+  if (!n.gratis && !(await desbloqueada(await getUserFromRequest(req)))) return res.status(402).json({ error: 'bloqueado' });
+  const admin = getSupabaseAdmin();
+  if (!admin) return res.status(503).json({ error: 'sin_almacen' });
+  const j = await leerAudio(admin, `voz/${VOZ_ID()}/${clave}.json`);
+  if (!j) return res.status(404).json({ error: 'sin_tiempos' });
+  res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+  res.type('application/json').send(j);
 });

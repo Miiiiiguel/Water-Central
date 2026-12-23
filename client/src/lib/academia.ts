@@ -128,7 +128,7 @@ export interface Certificado {
 export interface Academia {
   modulos: Modulo[];
   desbloqueada: boolean;
-  progreso: { hechas: string[]; intentosHoy: Record<string, number>; puntos: number; racha: number } | null;
+  progreso: { hechas: string[]; intentosHoy: Record<string, number>; puntos: number; racha: number; hoy?: boolean } | null;
   aprobarCon: number;
   maxIntentosDia: number;
   /** El certificado de cada módulo aprobado, por id de módulo. */
@@ -157,7 +157,7 @@ export async function marcarLeccion(
   leccion: string,
   hecha: boolean,
   puntos?: number
-): Promise<{ hechas: string[]; puntos: number; racha: number }> {
+): Promise<{ hechas: string[]; puntos: number; racha: number; hoy: boolean }> {
   const r = await fetch('/api/academia/leccion', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...auth(token) },
@@ -165,7 +165,7 @@ export async function marcarLeccion(
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.message ?? 'No se pudo guardar tu avance. Intenta de nuevo.');
-  return { hechas: j.hechas, puntos: j.puntos ?? 0, racha: j.racha ?? 0 };
+  return { hechas: j.hechas, puntos: j.puntos ?? 0, racha: j.racha ?? 0, hoy: Boolean(j.hoy) };
 }
 
 // La voz en off: el audio se pide con la sesión (el del módulo de pago
@@ -219,4 +219,57 @@ export function linkedinUrl(c: Certificado): string {
     certId: c.codigo,
   });
   return `https://www.linkedin.com/profile/add?${q.toString()}`;
+}
+
+/** Cuándo empieza cada palabra de la narración (si el audio se generó con tiempos). */
+const tiempos = new Map<string, Promise<number[] | null>>();
+export function obtenerTiempos(token: string | null, clave: string): Promise<number[] | null> {
+  let p = tiempos.get(clave);
+  if (!p) {
+    p = fetch(`/api/academia/voz/${clave}/tiempos`, { headers: auth(token) })
+      .then(async (r) => (r.ok ? ((await r.json()) as number[]) : null))
+      .catch(() => null);
+    tiempos.set(clave, p);
+  }
+  return p;
+}
+
+export async function enviarRepaso(token: string, aciertos: number, total: number): Promise<{ hechas: string[]; puntos: number; racha: number; hoy: boolean }> {
+  const r = await fetch('/api/academia/repaso', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...auth(token) },
+    body: JSON.stringify({ aciertos, total }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('No se pudo guardar tu repaso.');
+  return { hechas: j.hechas, puntos: j.puntos ?? 0, racha: j.racha ?? 0, hoy: Boolean(j.hoy) };
+}
+
+// ── Logros ──
+
+export interface Logro {
+  id: string;
+  emoji: string;
+  titulo: string;
+  detalle: string;
+  logrado: boolean;
+}
+
+export function logrosDe(d: Academia): Logro[] {
+  const hechas = new Set(d.progreso?.hechas ?? []);
+  const puntos = d.progreso?.puntos ?? 0;
+  const racha = d.progreso?.racha ?? 0;
+  const modulos = d.modulos.filter((m) => m.lecciones.length && m.lecciones.every((l) => hechas.has(l.id))).length;
+  const certificados = Object.keys(d.certificados ?? {}).length;
+  return [
+    { id: 'primera', emoji: '🎬', titulo: 'Primera lección', detalle: 'Terminaste tu primera lección', logrado: hechas.size >= 1 },
+    { id: 'cinco', emoji: '📚', titulo: 'Cinco lecciones', detalle: 'Terminaste 5 lecciones', logrado: hechas.size >= 5 },
+    { id: 'racha3', emoji: '🔥', titulo: 'En racha', detalle: '3 días seguidos aprendiendo', logrado: racha >= 3 },
+    { id: 'racha7', emoji: '⚡', titulo: 'Imparable', detalle: '7 días seguidos aprendiendo', logrado: racha >= 7 },
+    { id: 'p100', emoji: '⭐', titulo: '100 puntos', detalle: 'Sumaste 100 puntos', logrado: puntos >= 100 },
+    { id: 'p500', emoji: '🌟', titulo: '500 puntos', detalle: 'Sumaste 500 puntos', logrado: puntos >= 500 },
+    { id: 'modulo', emoji: '🏅', titulo: 'Módulo completo', detalle: 'Terminaste todas las lecciones de un módulo', logrado: modulos >= 1 },
+    { id: 'cert', emoji: '🎓', titulo: 'Certificado', detalle: 'Aprobaste una evaluación', logrado: certificados >= 1 },
+    { id: 'global', emoji: '🌎', titulo: 'Exportador global', detalle: 'Certificado en los tres módulos', logrado: certificados >= 3 },
+  ];
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MODULOS } from './contenido';
 import { ACTIVIDADES, actividadesDe, type Actividad } from './actividades';
 import { escenasDe, esReto, narraciones, paraVoz, trozos } from './escenas';
-import { racha } from './route';
+import { iniciosDePalabra, racha } from './route';
 
 describe('lecciones interactivas', () => {
   it('toda lección empieza en portada, termina en cierre y trae al menos un reto', () => {
@@ -69,6 +69,12 @@ describe('lecciones interactivas', () => {
       expect(v.texto.length).toBeLessThan(700);
       expect(v.texto).not.toMatch(/EE\. ?UU\./);
     }
+  });
+
+  it('saca cuándo empieza cada palabra de los tiempos por letra', () => {
+    const letras = [...'Hola  mundo ya'];
+    const inicios = letras.map((_, k) => k * 0.1);
+    expect(iniciosDePalabra(letras, inicios)).toEqual([0, 0.6, 1.2]);
   });
 
   it('la racha cuenta días seguidos hasta hoy o ayer', () => {

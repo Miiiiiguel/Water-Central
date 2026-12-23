@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, GraduationCap, Lightbulb, Pause, Play, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, X } from 'lucide-react';
-import { avanceVideo, esActividad, guardarAvanceVideo, obtenerVoz, type Actividad, type Escena, type EscenaVoz, type ProductoMini } from '@/lib/academia';
+import { avanceVideo, esActividad, guardarAvanceVideo, obtenerTiempos, obtenerVoz, type Actividad, type Escena, type EscenaVoz, type ProductoMini } from '@/lib/academia';
 import { CifraGrande, Confeti, Ilustracion, Presentador, cifraDe, prepararSonidos, silenciarSonidos, sonido } from './efectos';
 
 // El «video» interactivo de una lección: escenas animadas con voz en off,
@@ -861,7 +861,9 @@ export default function Reproductor({
   onTerminar,
   onSiguiente,
   onCerrar,
+  bonoFinal = 20,
 }: {
+  bonoFinal?: number;
   leccionId: string;
   titulo: string;
   numero: number;
@@ -916,7 +918,9 @@ export default function Reproductor({
     [escenas.length]
   );
 
-  useEffect(() => guardarAvanceVideo(leccionId, i, escenas.length), [leccionId, i, escenas.length]);
+  useEffect(() => {
+    if (!leccionId.startsWith('repaso')) guardarAvanceVideo(leccionId, i, escenas.length);
+  }, [leccionId, i, escenas.length]);
   useEffect(() => {
     if (!avisoRetomar) return;
     const t = setTimeout(() => setAvisoRetomar(false), 4500);
@@ -981,9 +985,30 @@ export default function Reproductor({
         }
       }, 100);
     };
-    const alTiempo = () => a.duration && setAvance(Math.min(1, a.currentTime / a.duration));
+    // Con los tiempos de cada palabra, el texto se ilumina justo cuando se dice.
+    let marcas: number[] | null = null;
+    const alTiempo = () => {
+      if (!a.duration) return;
+      if (marcas && marcas.length) {
+        let k = 0;
+        while (k < marcas.length && marcas[k] <= a.currentTime + 0.05) k++;
+        setAvance(Math.min(0.999, k / marcas.length));
+      } else setAvance(Math.min(1, a.currentTime / a.duration));
+    };
     a.addEventListener('timeupdate', alTiempo);
     a.addEventListener('ended', terminar);
+    if (!ev.audio) {
+      sinAudio();
+      return () => {
+        vivo = false;
+        if (reloj) clearInterval(reloj);
+        a.removeEventListener('timeupdate', alTiempo);
+        a.removeEventListener('ended', terminar);
+      };
+    }
+    void obtenerTiempos(token, ev.audio).then((t) => {
+      marcas = t;
+    });
     void obtenerVoz(token, ev.audio).then((url) => {
       if (!vivo) return;
       if (!url) return sinAudio();
@@ -994,8 +1019,11 @@ export default function Reproductor({
       a.play().catch(() => vivo && sinAudio());
     });
     // Mientras tanto, deja lista la voz de la próxima escena narrada.
-    const prox = escenas.slice(i + 1).find((x) => 'audio' in x && x.audio) as { audio: string } | undefined;
-    if (prox) void obtenerVoz(token, prox.audio);
+    // Deja listas las dos próximas narraciones (voz y tiempos).
+    for (const prox of escenas.slice(i + 1).filter((x) => 'audio' in x && x.audio).slice(0, 2) as { audio: string }[]) {
+      void obtenerVoz(token, prox.audio);
+      void obtenerTiempos(token, prox.audio);
+    }
     return () => {
       vivo = false;
       if (reloj) clearInterval(reloj);
@@ -1067,7 +1095,7 @@ export default function Reproductor({
     terminarEnviado.current = true;
     setGuardando(true);
     try {
-      await onTerminar(puntos + 20);
+      await onTerminar(puntos + bonoFinal);
       setGuardado(true);
     } finally {
       setGuardando(false);
@@ -1175,8 +1203,8 @@ export default function Reproductor({
                   <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 180, damping: 12 }}>
                     <Trophy size={60} className="text-yellow-300 drop-shadow-[0_0_30px_rgba(253,224,71,0.7)]" />
                   </motion.div>
-                  <p className="mt-4 text-[28px] font-black">¡Lección completada!</p>
-                  <p className="mt-1 text-lg font-black text-orange-300">+{puntos + 20} puntos</p>
+                  <p className="mt-4 text-[28px] font-black">{leccionId.startsWith('repaso') ? '¡Repaso terminado!' : '¡Lección completada!'}</p>
+                  <p className="mt-1 text-lg font-black text-orange-300">+{puntos + bonoFinal} puntos</p>
                   {hechas.size > 0 && <p className="mt-0.5 text-xs text-white/70">{hechas.size} {hechas.size === 1 ? 'reto' : 'retos'} en esta lección</p>}
                   {cierre.puntos.length > 0 && (
                     <ul className="mt-5 w-full space-y-2 text-left text-sm">

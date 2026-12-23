@@ -3,7 +3,7 @@ import { Link, useRoute } from 'wouter';
 import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen, avanceVideo, esActividad, ultimoVideo } from '@/lib/academia';
+import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen, avanceVideo, enviarRepaso, esActividad, logrosDe, ultimoVideo, type Escena, type Logro } from '@/lib/academia';
 import { checkoutMessage, fetchCatalog, startCheckout } from '@/lib/checkout';
 import { trackInitiateCheckout } from '@/lib/analytics';
 import { isNative, openExternal } from '@/lib/native';
@@ -349,6 +349,12 @@ export default function Academia() {
   const [comprando, setComprando] = useState(false);
   const [errorPago, setErrorPago] = useState<string | null>(null);
   const [viendo, setViendo] = useState<{ m: Modulo; l: Leccion } | null>(null);
+  const [logroNuevo, setLogroNuevo] = useState<Logro | null>(null);
+  useEffect(() => {
+    if (!logroNuevo || viendo) return;
+    const t = setTimeout(() => setLogroNuevo(null), 5000);
+    return () => clearTimeout(t);
+  }, [logroNuevo, viendo]);
 
   const token = getAccessToken();
 
@@ -389,7 +395,7 @@ export default function Academia() {
     setGuardando(l.id);
     try {
       const r = await marcarLeccion(token, m.id, l.id, !hechas.has(l.id));
-      setDatos((d) => (d ? { ...d, progreso: { ...r, intentosHoy: d.progreso?.intentosHoy ?? {} } } : d));
+      actualizar(r);
       // Al marcarla, pasa sola a la siguiente lección del módulo.
       if (!hechas.has(l.id)) {
         const i = m.lecciones.findIndex((x) => x.id === l.id);
@@ -404,11 +410,50 @@ export default function Academia() {
   };
 
   // El reproductor: termina una lección (la marca hecha con sus puntos).
+  // Al subir el avance, avisa los logros nuevos.
+  const actualizar = (r: { hechas: string[]; puntos: number; racha: number; hoy: boolean }) =>
+    setDatos((d) => {
+      if (!d) return d;
+      const nuevo = { ...d, progreso: { ...r, intentosHoy: d.progreso?.intentosHoy ?? {} } };
+      const antes = new Set(logrosDe(d).filter((x) => x.logrado).map((x) => x.id));
+      const ganados = logrosDe(nuevo).filter((x) => x.logrado && !antes.has(x.id));
+      if (ganados.length) setLogroNuevo(ganados[0]);
+      return nuevo;
+    });
   const terminarVideo = async (m: Modulo, l: Leccion, puntos: number) => {
     if (!token) return;
     try {
-      const r = await marcarLeccion(token, m.id, l.id, true, puntos);
-      setDatos((d) => (d ? { ...d, progreso: { ...r, intentosHoy: d.progreso?.intentosHoy ?? {} } } : d));
+      actualizar(await marcarLeccion(token, m.id, l.id, true, puntos));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  // Repaso rápido: 5 preguntas al azar de las lecciones ya hechas.
+  const armarRepaso = (): Escena[] | null => {
+    if (!datos) return null;
+    const retos = datos.modulos
+      .filter((m) => !m.bloqueado)
+      .flatMap((m) => m.lecciones.filter((l) => hechas.has(l.id)).flatMap((l) => l.escenas ?? []))
+      .filter((e) => e.tipo === 'pregunta' || e.tipo === 'vf');
+    if (retos.length < 3) return null;
+    const elegidos = [...retos].sort(() => Math.random() - 0.5).slice(0, 5);
+    return [
+      { tipo: 'portada', titulo: 'Repaso rápido', subtitulo: `${elegidos.length} retos de lo que ya viste · hasta 50 puntos`, voz: '', audio: '' },
+      ...elegidos,
+      { tipo: 'cierre', puntos: [], accion: null, voz: '', audio: '' },
+    ];
+  };
+  const [repaso, setRepaso] = useState<Escena[] | null>(null);
+  const empezarRepaso = () => {
+    desbloquearAudio();
+    setRepaso(armarRepaso());
+  };
+  const terminarRepaso = async (puntos: number) => {
+    if (!token || !repaso) return;
+    const total = repaso.length - 2;
+    try {
+      actualizar(await enviarRepaso(token, Math.min(total, Math.round(puntos / 10)), total));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -488,7 +533,15 @@ export default function Academia() {
               : 'The complete TikTok for brands program, free: the same topics as TikTok’s official academy, to sell in any country. Plus two hands-on modules: deciding what to sell with real data and selling on Amazon stores worldwide. Each module comes with an Easycomex certificate.'}
           </p>
           {user && datos?.progreso && (
-            <div className="mt-6 flex justify-center gap-2">
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-black ${
+                  datos.progreso.hoy ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-muted-foreground'
+                }`}
+              >
+                {datos.progreso.hoy ? <Check size={14} /> : <Clock size={14} />}{' '}
+                {datos.progreso.hoy ? (es ? 'Meta de hoy cumplida' : 'Today’s goal done') : es ? 'Meta de hoy: 1 lección' : 'Today’s goal: 1 lesson'}
+              </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3.5 py-1.5 text-sm font-black text-accent">
                 <Sparkles size={14} /> {datos.progreso.puntos} {es ? 'puntos' : 'points'}
               </span>
@@ -526,6 +579,31 @@ export default function Academia() {
           <p className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
             <Loader2 className="animate-spin" size={18} /> {es ? 'Cargando…' : 'Loading…'}
           </p>
+        )}
+
+        {user && datos?.progreso && (
+          <section className="mb-6 rounded-3xl border border-gray-100 bg-white p-4 md:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-black uppercase tracking-wider text-primary">{es ? 'Tus logros' : 'Your badges'}</h2>
+              {armarRepaso() && (
+                <button type="button" onClick={empezarRepaso} className="tap-scale-sm inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-xs font-black text-white">
+                  ⚡ {es ? 'Repaso rápido' : 'Quick review'}
+                </button>
+              )}
+            </div>
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+              {logrosDe(datos).map((x) => (
+                <div
+                  key={x.id}
+                  title={x.detalle}
+                  className={`flex w-[84px] shrink-0 flex-col items-center rounded-2xl p-2.5 text-center ${x.logrado ? 'bg-orange-50' : 'bg-gray-50 opacity-50 grayscale'}`}
+                >
+                  <span className="text-2xl">{x.emoji}</span>
+                  <span className="mt-1 text-[11px] font-bold leading-tight text-primary">{x.titulo}</span>
+                </div>
+              ))}
+            </div>
+          </section>
         )}
 
         {continuar && (
@@ -716,6 +794,34 @@ export default function Academia() {
           }}
           onCerrar={() => setViendo(null)}
         />
+      )}
+
+      {repaso && (
+        <Reproductor
+          key="repaso"
+          leccionId="repaso"
+          titulo={es ? 'Repaso rápido' : 'Quick review'}
+          numero={0}
+          escenas={repaso}
+          token={token}
+          conSesion={Boolean(token)}
+          hayOtra={false}
+          bonoFinal={0}
+          onTerminar={terminarRepaso}
+          onSiguiente={() => setRepaso(null)}
+          onCerrar={() => setRepaso(null)}
+        />
+      )}
+
+      {logroNuevo && !viendo && !repaso && (
+        <div className="fixed inset-x-4 bottom-24 z-[60] mx-auto flex max-w-sm items-center gap-3 rounded-2xl bg-primary p-4 text-white shadow-2xl md:bottom-8">
+          <span className="text-3xl">{logroNuevo.emoji}</span>
+          <span>
+            <span className="block text-[11px] font-black uppercase tracking-wider text-orange-300">{es ? '¡Nuevo logro!' : 'New badge!'}</span>
+            <span className="block text-sm font-black">{logroNuevo.titulo}</span>
+            <span className="block text-xs text-indigo-100">{logroNuevo.detalle}</span>
+          </span>
+        </div>
       )}
 
       <CheckoutSheet
