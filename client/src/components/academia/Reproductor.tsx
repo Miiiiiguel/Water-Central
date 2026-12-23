@@ -1,0 +1,776 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'wouter';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, GraduationCap, Lightbulb, Pause, Play, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import { esActividad, obtenerVoz, type Actividad, type Escena, type EscenaVoz } from '@/lib/academia';
+
+// El «video» interactivo de una lección: escenas animadas con voz en off,
+// texto que se ilumina mientras se narra y retos que detienen la
+// reproducción hasta que la persona responde. Pantalla vertical, como un
+// video corto, con barras de avance arriba y toques a los lados para saltar.
+
+// iPhone solo deja sonar un audio que arrancó con un toque. El botón que
+// abre la lección llama a desbloquearAudio() en ese mismo toque, y después
+// se reutiliza el mismo elemento.
+let audio: HTMLAudioElement | null = null;
+const SILENCIO = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function elAudio(): HTMLAudioElement {
+  if (!audio) {
+    audio = new Audio();
+    audio.preload = 'auto';
+  }
+  return audio;
+}
+export function desbloquearAudio() {
+  const a = elAudio();
+  a.src = SILENCIO;
+  void a.play().catch(() => {});
+}
+
+const FONDOS = [
+  'from-[#1e1b4b] via-[#312e81] to-[#0f0a2e]',
+  'from-[#7c2d12] via-[#c2410c] to-[#431407]',
+  'from-[#064e3b] via-[#047857] to-[#022c22]',
+  'from-[#1e3a8a] via-[#2563eb] to-[#0b1a45]',
+  'from-[#581c87] via-[#9333ea] to-[#2e1065]',
+];
+
+const palabras = (t: string) => t.split(/\s+/).filter(Boolean);
+/** Cuánto dura una escena sin audio (lectura cómoda). */
+const duracionSinAudio = (voz: string) => Math.max(3500, palabras(voz).length * 380);
+
+function Puntos({ n }: { n: number }) {
+  return (
+    <motion.span
+      key={n}
+      initial={{ scale: 1.4 }}
+      animate={{ scale: 1 }}
+      className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-xs font-black text-white backdrop-blur"
+    >
+      <Sparkles size={12} className="text-orange-300" /> {n} pts
+    </motion.span>
+  );
+}
+
+function Mas({ n }: { n: number }) {
+  return (
+    <motion.span
+      initial={{ opacity: 0, y: 10, scale: 0.8 }}
+      animate={{ opacity: 1, y: -6, scale: 1 }}
+      exit={{ opacity: 0 }}
+      className="pointer-events-none absolute right-4 top-2 rounded-full bg-green-500 px-3 py-1 text-sm font-black text-white shadow-lg"
+    >
+      +{n}
+    </motion.span>
+  );
+}
+
+// ── Escenas narradas ──
+
+function VistaVoz({ e, avance, numero }: { e: EscenaVoz; avance: number; numero: number }) {
+  if (e.tipo === 'portada') {
+    return (
+      <div className="flex min-h-full flex-col py-3 items-center justify-center px-7 text-center text-white">
+        <motion.div
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 160, damping: 14 }}
+          className="relative mb-8 flex h-24 w-24 items-center justify-center rounded-[28px] bg-gradient-to-br from-orange-400 to-orange-600 shadow-[0_0_60px_rgba(249,115,22,0.6)]"
+        >
+          <GraduationCap size={46} />
+          <motion.span
+            className="absolute inset-0 rounded-[28px] border-2 border-orange-300"
+            animate={{ scale: [1, 1.35], opacity: [0.8, 0] }}
+            transition={{ duration: 1.6, repeat: Infinity }}
+          />
+        </motion.div>
+        <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">
+          Lección {numero}
+        </motion.p>
+        <motion.h2 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-3 text-[32px] font-black leading-[1.05]">
+          {e.titulo}
+        </motion.h2>
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-4 text-sm font-semibold text-white/70">
+          {e.subtitulo}
+        </motion.p>
+        <p className="absolute bottom-24 font-logo text-lg tracking-tight">
+          <span className="text-orange-400">easy</span>comex
+        </p>
+      </div>
+    );
+  }
+  if (e.tipo === 'idea') {
+    const ps = palabras(e.texto);
+    const vistas = Math.ceil(Math.min(1, avance * 1.08) * ps.length);
+    return (
+      <div className="flex min-h-full items-center px-7 py-3">
+        <p className="text-[27px] font-black leading-[1.22] tracking-tight">
+          {ps.map((p, i) => (
+            <span key={i} className={`transition-colors duration-200 ${i < vistas ? 'text-white' : 'text-white/20'}`}>
+              {p}{' '}
+            </span>
+          ))}
+        </p>
+      </div>
+    );
+  }
+  if (e.tipo === 'lista') {
+    const n = e.items.length;
+    return (
+      <div className="flex min-h-full flex-col py-3 justify-center gap-3 px-6">
+        {e.titulo && (
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-1 text-xl font-black leading-tight text-white">
+            {e.titulo}
+          </motion.p>
+        )}
+        {e.items.map((it, i) => {
+          const visible = avance >= i / (n + 0.4);
+          const [cabeza, ...resto] = it.split(': ');
+          return (
+            <motion.div
+              key={i}
+              initial={false}
+              animate={visible ? { opacity: 1, x: 0 } : { opacity: 0, x: 40 }}
+              transition={{ type: 'spring', stiffness: 200, damping: 22 }}
+              className="flex gap-3 rounded-2xl bg-white/10 p-4 text-white backdrop-blur"
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs font-black">{i + 1}</span>
+              <p className="text-[15px] leading-snug">
+                {resto.length ? (
+                  <>
+                    <b className="font-black">{cabeza}:</b> {resto.join(': ')}
+                  </>
+                ) : (
+                  it
+                )}
+              </p>
+            </motion.div>
+          );
+        })}
+      </div>
+    );
+  }
+  if (e.tipo === 'tip') {
+    return (
+      <div className="flex min-h-full flex-col py-3 items-center justify-center px-7 text-center">
+        <motion.div animate={{ rotate: [0, -8, 8, 0], scale: [1, 1.1, 1] }} transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 1.4 }}>
+          <Lightbulb size={64} className="text-yellow-300 drop-shadow-[0_0_24px_rgba(253,224,71,0.7)]" />
+        </motion.div>
+        <p className="mt-5 text-xs font-black uppercase tracking-[0.3em] text-yellow-200">Consejo</p>
+        <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-3 text-[22px] font-black leading-snug text-white">
+          {e.texto}
+        </motion.p>
+      </div>
+    );
+  }
+  return null;
+}
+
+// ── Retos ──
+
+type AlTerminar = (puntos: number) => void;
+
+function Pregunta({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'pregunta' }>; alTerminar: AlTerminar }) {
+  const [elegida, setElegida] = useState<number | null>(null);
+  const ok = elegida === a.correcta;
+  return (
+    <div className="relative flex min-h-full flex-col py-3 justify-center px-6 text-white">
+      <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">Reto</p>
+      <p className="mt-3 text-[22px] font-black leading-snug">{a.pregunta}</p>
+      <div className="mt-6 grid gap-2.5">
+        {a.opciones.map((o, i) => {
+          const estado = elegida === null ? '' : i === a.correcta ? 'bg-green-500 border-green-400' : i === elegida ? 'bg-red-500/80 border-red-400' : 'opacity-50';
+          return (
+            <motion.button
+              key={i}
+              type="button"
+              disabled={elegida !== null}
+              whileTap={{ scale: 0.97 }}
+              animate={elegida === i && !ok ? { x: [0, -8, 8, -5, 5, 0] } : {}}
+              onClick={() => {
+                setElegida(i);
+                alTerminar(i === a.correcta ? 10 : 0);
+              }}
+              className={`rounded-2xl border border-white/20 bg-white/10 px-4 py-3.5 text-left text-[15px] font-bold backdrop-blur ${estado}`}
+            >
+              {o}
+            </motion.button>
+          );
+        })}
+      </div>
+      <AnimatePresence>{elegida !== null && ok && <Mas n={10} />}</AnimatePresence>
+      {elegida !== null && (
+        <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-4 rounded-2xl bg-black/30 p-3.5 text-sm leading-snug">
+          <b>{ok ? '¡Bien! ' : 'Casi. '}</b>
+          {a.explicacion}
+        </motion.p>
+      )}
+    </div>
+  );
+}
+
+function barajar<T>(xs: T[], semilla: number): T[] {
+  const a = [...xs];
+  let s = semilla;
+  for (let i = a.length - 1; i > 0; i--) {
+    s = (s * 9301 + 49297) % 233280;
+    const j = Math.floor((s / 233280) * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  // Nunca empezar ya ordenado.
+  return a.every((x, i) => x === xs[i]) ? [...a.slice(1), a[0]] : a;
+}
+
+function Ordenar({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'ordenar' }>; alTerminar: AlTerminar }) {
+  const mezcla = useMemo(() => barajar(a.items, a.items.join('').length), [a]);
+  const [elegidos, setElegidos] = useState<string[]>([]);
+  const [intento, setIntento] = useState(0);
+  const [resultado, setResultado] = useState<'bien' | 'mal' | 'visto' | null>(null);
+  const completo = elegidos.length === a.items.length;
+
+  const revisar = () => {
+    const bien = elegidos.every((x, i) => x === a.items[i]);
+    if (bien) {
+      setResultado('bien');
+      alTerminar(intento === 0 ? 10 : 5);
+    } else if (intento >= 1) {
+      setResultado('visto');
+      setElegidos(a.items);
+      alTerminar(0);
+    } else {
+      setResultado('mal');
+      setIntento(1);
+    }
+  };
+
+  return (
+    <div className="relative flex min-h-full flex-col py-3 justify-center px-6 text-white">
+      <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">Reto · ordena</p>
+      <p className="mt-3 text-xl font-black leading-snug">{a.consigna}</p>
+      <div className="mt-5 grid gap-2">
+        {a.items.map((_, i) => {
+          const x = elegidos[i];
+          const mal = resultado === 'mal' && x && x !== a.items[i];
+          return (
+            <div
+              key={i}
+              className={`flex min-h-[46px] items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-[15px] font-bold ${
+                x ? (mal ? 'border-red-400 bg-red-500/30' : resultado === 'bien' || resultado === 'visto' ? 'border-green-400 bg-green-500/30' : 'border-white/30 bg-white/15') : 'border-dashed border-white/25'
+              }`}
+            >
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-black">{i + 1}</span>
+              {x ?? <span className="text-white/40">Toca abajo en orden…</span>}
+            </div>
+          );
+        })}
+      </div>
+      {!resultado || resultado === 'mal' ? (
+        <>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {mezcla
+              .filter((x) => !elegidos.includes(x))
+              .map((x) => (
+                <motion.button
+                  key={x}
+                  layout
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => {
+                    setResultado(null);
+                    setElegidos((e) => [...e, x]);
+                  }}
+                  className="rounded-full bg-orange-500 px-3.5 py-2 text-sm font-bold"
+                >
+                  {x}
+                </motion.button>
+              ))}
+          </div>
+          <div className="mt-4 flex gap-2">
+            {elegidos.length > 0 && (
+              <button type="button" onClick={() => { setElegidos([]); setResultado(null); }} className="inline-flex items-center gap-1.5 rounded-full border border-white/30 px-4 py-2 text-sm font-bold">
+                <RotateCcw size={14} /> Borrar
+              </button>
+            )}
+            {completo && (
+              <button type="button" onClick={revisar} className="rounded-full bg-white px-5 py-2 text-sm font-black text-primary">
+                Revisar
+              </button>
+            )}
+          </div>
+          {resultado === 'mal' && <p className="mt-3 text-sm font-bold text-red-200">Hay pasos fuera de lugar. Borra e inténtalo otra vez.</p>}
+        </>
+      ) : (
+        <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-4 rounded-2xl bg-black/30 p-3.5 text-sm leading-snug">
+          <b>{resultado === 'bien' ? '¡Perfecto! ' : 'Este es el orden. '}</b>
+          {a.explicacion}
+        </motion.p>
+      )}
+      <AnimatePresence>{resultado === 'bien' && <Mas n={intento === 0 ? 10 : 5} />}</AnimatePresence>
+    </div>
+  );
+}
+
+function VerdaderoFalso({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'vf' }>; alTerminar: AlTerminar }) {
+  const [i, setI] = useState(0);
+  const [resp, setResp] = useState<boolean | null>(null);
+  const [aciertos, setAciertos] = useState(0);
+  const t = a.tarjetas[i];
+  const terminado = i >= a.tarjetas.length;
+
+  const responder = (v: boolean) => {
+    setResp(v);
+    if (v === t.verdadero) setAciertos((n) => n + 1);
+  };
+  const siguiente = () => {
+    const n = i + 1;
+    setI(n);
+    setResp(null);
+    if (n >= a.tarjetas.length) alTerminar(aciertos * 5);
+  };
+
+  return (
+    <div className="relative flex min-h-full flex-col py-3 justify-center px-6 text-white">
+      <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">
+        Reto · {terminado ? 'listo' : `${i + 1} de ${a.tarjetas.length}`}
+      </p>
+      <p className="mt-2 text-lg font-black">{a.consigna}</p>
+      <AnimatePresence mode="wait">
+        {!terminado ? (
+          <motion.div
+            key={i}
+            initial={{ opacity: 0, rotate: 4, y: 30 }}
+            animate={{ opacity: 1, rotate: 0, y: 0 }}
+            exit={{ opacity: 0, x: resp === null ? 0 : resp ? 260 : -260, rotate: resp ? 14 : -14 }}
+            className="mt-5 rounded-3xl bg-white p-6 text-primary shadow-2xl"
+          >
+            <p className="text-xl font-black leading-snug">{t.texto}</p>
+            {resp !== null && (
+              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`mt-4 text-sm font-semibold ${resp === t.verdadero ? 'text-green-700' : 'text-red-600'}`}>
+                {resp === t.verdadero ? '¡Correcto! ' : `Es ${t.verdadero ? 'verdadero' : 'falso'}. `}
+                {t.porque}
+              </motion.p>
+            )}
+          </motion.div>
+        ) : (
+          <motion.div key="fin" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="mt-6 rounded-3xl bg-black/30 p-6 text-center">
+            <p className="text-4xl font-black">
+              {aciertos}/{a.tarjetas.length}
+            </p>
+            <p className="mt-1 text-sm text-white/80">respuestas correctas</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {!terminado &&
+        (resp === null ? (
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <motion.button whileTap={{ scale: 0.95 }} type="button" onClick={() => responder(false)} className="rounded-2xl bg-red-500 py-4 text-base font-black">
+              ✗ Falso
+            </motion.button>
+            <motion.button whileTap={{ scale: 0.95 }} type="button" onClick={() => responder(true)} className="rounded-2xl bg-green-500 py-4 text-base font-black">
+              ✓ Verdadero
+            </motion.button>
+          </div>
+        ) : (
+          <button type="button" onClick={siguiente} className="mt-5 rounded-2xl bg-white py-3.5 text-base font-black text-primary">
+            {i + 1 < a.tarjetas.length ? 'Siguiente tarjeta' : 'Ver resultado'}
+          </button>
+        ))}
+      <AnimatePresence>{terminado && aciertos > 0 && <Mas n={aciertos * 5} />}</AnimatePresence>
+    </div>
+  );
+}
+
+const usd = (n: number) => `${n < 0 ? '-' : ''}US$${Math.abs(n).toFixed(2)}`;
+
+function Margen({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'margen' }>; alTerminar: AlTerminar }) {
+  const [precio, setPrecio] = useState(a.precio);
+  const [costo, setCosto] = useState(a.costo);
+  const [logrado, setLogrado] = useState(false);
+  const comisiones = precio * ((a.comisionPlataforma + a.comisionCreador) / 100);
+  const utilidad = precio - costo - comisiones - a.envio - a.pauta;
+  const margen = precio > 0 ? (utilidad / precio) * 100 : 0;
+  const cumple = margen >= a.meta;
+
+  useEffect(() => {
+    if (cumple && !logrado) {
+      setLogrado(true);
+      alTerminar(10);
+    }
+  }, [cumple, logrado, alTerminar]);
+
+  const filas: [string, number][] = [
+    ['Costo del producto puesto en EE. UU.', -costo],
+    [`Comisiones (plataforma ${a.comisionPlataforma} % + creador ${a.comisionCreador} %)`, -comisiones],
+    ['Envío al cliente', -a.envio],
+    ['Publicidad por unidad', -a.pauta],
+  ];
+
+  return (
+    <div className="relative flex min-h-full flex-col py-3 justify-center px-6 text-white">
+      <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">Reto · simulador</p>
+      <p className="mt-2 text-[17px] font-black leading-snug">{a.consigna}</p>
+      <div className="mt-4 space-y-3 rounded-3xl bg-white/10 p-4 backdrop-blur">
+        <label className="block text-sm font-bold">
+          Precio de venta: <span className="text-orange-300">{usd(precio)}</span>
+          <input type="range" min={5} max={60} step={0.5} value={precio} onChange={(e) => setPrecio(Number(e.target.value))} className="mt-1 w-full accent-orange-500" />
+        </label>
+        <label className="block text-sm font-bold">
+          Costo por unidad: <span className="text-orange-300">{usd(costo)}</span>
+          <input type="range" min={1} max={30} step={0.5} value={costo} onChange={(e) => setCosto(Number(e.target.value))} className="mt-1 w-full accent-orange-500" />
+        </label>
+        <div className="space-y-1 border-t border-white/15 pt-3 text-xs text-white/80">
+          {filas.map(([k, v]) => (
+            <p key={k} className="flex justify-between gap-3">
+              <span>{k}</span>
+              <span className="font-bold">{usd(v)}</span>
+            </p>
+          ))}
+        </div>
+        <div className={`flex items-center justify-between rounded-2xl px-3.5 py-3 ${cumple ? 'bg-green-500' : utilidad < 0 ? 'bg-red-500/80' : 'bg-orange-500/80'}`}>
+          <span className="text-sm font-black">Te queda por unidad</span>
+          <span className="text-lg font-black">
+            {usd(utilidad)} · {margen.toFixed(0)} %
+          </span>
+        </div>
+      </div>
+      <p className="mt-3 text-sm font-semibold text-white/80">
+        {cumple ? '¡Lo lograste! Así se ve un producto que deja plata.' : `Meta: al menos ${a.meta} % de margen.`}
+      </p>
+      <AnimatePresence>{logrado && <Mas n={10} />}</AnimatePresence>
+    </div>
+  );
+}
+
+function VistaActividad({ a, alTerminar }: { a: Actividad; alTerminar: AlTerminar }) {
+  if (a.tipo === 'pregunta') return <Pregunta a={a} alTerminar={alTerminar} />;
+  if (a.tipo === 'ordenar') return <Ordenar a={a} alTerminar={alTerminar} />;
+  if (a.tipo === 'vf') return <VerdaderoFalso a={a} alTerminar={alTerminar} />;
+  return <Margen a={a} alTerminar={alTerminar} />;
+}
+
+// ── El reproductor ──
+
+export default function Reproductor({
+  titulo,
+  numero,
+  escenas,
+  token,
+  conSesion,
+  hayOtra,
+  onTerminar,
+  onSiguiente,
+  onCerrar,
+}: {
+  titulo: string;
+  numero: number;
+  escenas: Escena[];
+  token: string | null;
+  conSesion: boolean;
+  hayOtra: boolean;
+  onTerminar: (puntos: number) => Promise<void> | void;
+  onSiguiente: () => void;
+  onCerrar: () => void;
+}) {
+  const [i, setI] = useState(0);
+  const [avance, setAvance] = useState(0);
+  const [pausado, setPausado] = useState(false);
+  const [silencio, setSilencio] = useState(false);
+  const [velocidad, setVelocidad] = useState(1);
+  const [puntos, setPuntos] = useState(0);
+  const [hechas, setHechas] = useState<Set<number>>(new Set());
+  const [guardando, setGuardando] = useState(false);
+  const [guardado, setGuardado] = useState(false);
+  const e = escenas[i];
+  const actividad = esActividad(e);
+  const hecha = hechas.has(i);
+  const fondo = FONDOS[i % FONDOS.length];
+  const terminarEnviado = useRef(false);
+  const pausadoRef = useRef(pausado);
+  const velRef = useRef(velocidad);
+  const silencioRef = useRef(silencio);
+
+  const ir = useCallback(
+    (n: number) => {
+      const k = Math.max(0, Math.min(escenas.length - 1, n));
+      elAudio().pause();
+      setI(k);
+      setAvance(0);
+    },
+    [escenas.length]
+  );
+
+  // Audio o reloj de la escena narrada.
+  useEffect(() => {
+    if (actividad) {
+      elAudio().pause();
+      return;
+    }
+    const ev = e as EscenaVoz;
+    let vivo = true;
+    let reloj: ReturnType<typeof setInterval> | null = null;
+    const a = elAudio();
+    const terminar = () => {
+      if (!vivo) return;
+      setAvance(1);
+      if (ev.tipo !== 'cierre') setTimeout(() => vivo && ir(i + 1), 450);
+    };
+    const sinAudio = () => {
+      const total = duracionSinAudio(ev.voz);
+      let t = 0;
+      reloj = setInterval(() => {
+        if (pausadoRef.current) return;
+        t += 100 * velRef.current;
+        setAvance(Math.min(1, t / total));
+        if (t >= total) {
+          if (reloj) clearInterval(reloj);
+          terminar();
+        }
+      }, 100);
+    };
+    const alTiempo = () => a.duration && setAvance(Math.min(1, a.currentTime / a.duration));
+    a.addEventListener('timeupdate', alTiempo);
+    a.addEventListener('ended', terminar);
+    void obtenerVoz(token, ev.audio).then((url) => {
+      if (!vivo) return;
+      if (!url) return sinAudio();
+      a.src = url;
+      a.playbackRate = velRef.current;
+      a.muted = silencioRef.current;
+      if (pausadoRef.current) return;
+      a.play().catch(() => vivo && sinAudio());
+    });
+    // Mientras tanto, deja lista la voz de la próxima escena narrada.
+    const prox = escenas.slice(i + 1).find((x) => !esActividad(x)) as EscenaVoz | undefined;
+    if (prox) void obtenerVoz(token, prox.audio);
+    return () => {
+      vivo = false;
+      if (reloj) clearInterval(reloj);
+      a.removeEventListener('timeupdate', alTiempo);
+      a.removeEventListener('ended', terminar);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i]);
+
+  useEffect(() => {
+    pausadoRef.current = pausado;
+    const a = elAudio();
+    if (actividad || !a.src || a.src === SILENCIO) return;
+    if (pausado) a.pause();
+    else if (avance < 1) void a.play().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pausado]);
+  useEffect(() => {
+    velRef.current = velocidad;
+    elAudio().playbackRate = velocidad;
+  }, [velocidad]);
+  useEffect(() => {
+    silencioRef.current = silencio;
+    elAudio().muted = silencio;
+  }, [silencio]);
+
+  // Al cerrar, que no siga sonando.
+  useEffect(() => () => elAudio().pause(), []);
+
+  // Teclado en computador.
+  useEffect(() => {
+    const k = (ev: KeyboardEvent) => {
+      if (ev.key === 'ArrowRight' && (!actividad || hecha)) ir(i + 1);
+      if (ev.key === 'ArrowLeft') ir(i - 1);
+      if (ev.key === ' ') {
+        ev.preventDefault();
+        setPausado((p) => !p);
+      }
+      if (ev.key === 'Escape') onCerrar();
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [i, actividad, hecha, ir, onCerrar]);
+
+  const alTerminarReto = useCallback(
+    (n: number) => {
+      if (hechas.has(i)) return;
+      setHechas(new Set(hechas).add(i));
+      setPuntos((p) => p + n);
+      setAvance(1);
+    },
+    [i, hechas]
+  );
+
+  const terminar = async () => {
+    if (terminarEnviado.current) return;
+    terminarEnviado.current = true;
+    setGuardando(true);
+    try {
+      await onTerminar(puntos + 20);
+      setGuardado(true);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const cierre = e.tipo === 'cierre' ? (e as Extract<EscenaVoz, { tipo: 'cierre' }>) : null;
+  useEffect(() => {
+    if (cierre && conSesion) void terminar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cierre]);
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/95 print:hidden">
+      <div className={`relative h-full w-full overflow-hidden bg-gradient-to-br ${actividad ? 'from-[#0f172a] via-[#1e1b4b] to-[#0f172a]' : fondo} transition-colors duration-700 sm:h-[min(860px,94vh)] sm:w-[min(480px,94vw)] sm:rounded-[32px] sm:shadow-2xl`}>
+        {/* Brillos de fondo */}
+        <motion.div
+          className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl"
+          animate={{ x: [0, 40, 0], y: [0, 30, 0] }}
+          transition={{ duration: 9, repeat: Infinity }}
+        />
+        <motion.div
+          className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-orange-500/20 blur-3xl"
+          animate={{ x: [0, -30, 0], y: [0, -40, 0] }}
+          transition={{ duration: 11, repeat: Infinity }}
+        />
+
+        {/* Avance por escenas */}
+        <div className="absolute inset-x-0 top-0 z-20 px-3 pt-[max(10px,env(safe-area-inset-top))]">
+          <div className="flex gap-1">
+            {escenas.map((x, k) => (
+              <div key={k} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+                <div
+                  className={`h-full rounded-full ${esActividad(x) ? 'bg-orange-400' : 'bg-white'}`}
+                  style={{ width: `${k < i ? 100 : k === i ? avance * 100 : 0}%`, transition: k === i ? 'width 120ms linear' : 'none' }}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-xs font-bold text-white/80">{titulo}</p>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Puntos n={puntos} />
+              <button type="button" aria-label="Cerrar" onClick={onCerrar} className="rounded-full bg-white/15 p-1.5 text-white">
+                <X size={18} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Escena */}
+        <div className="absolute inset-0 pb-20 pt-20">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 24, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -24, scale: 0.98 }}
+              transition={{ duration: 0.35 }}
+              className="relative h-full overflow-y-auto"
+            >
+              {actividad ? (
+                <VistaActividad a={e as Actividad} alTerminar={alTerminarReto} />
+              ) : cierre ? (
+                <div className="flex min-h-full flex-col py-3 items-center justify-center px-7 text-center text-white">
+                  <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 180, damping: 12 }}>
+                    <Trophy size={60} className="text-yellow-300 drop-shadow-[0_0_30px_rgba(253,224,71,0.7)]" />
+                  </motion.div>
+                  <p className="mt-4 text-[28px] font-black">¡Lección completada!</p>
+                  <p className="mt-1 text-lg font-black text-orange-300">+{puntos + 20} puntos</p>
+                  {cierre.puntos.length > 0 && (
+                    <ul className="mt-5 w-full space-y-2 text-left text-sm">
+                      {cierre.puntos.map((p, k) => (
+                        <motion.li key={k} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 + k * 0.15 }} className="flex gap-2 rounded-xl bg-white/10 p-2.5">
+                          <Check size={16} className="mt-0.5 shrink-0 text-green-400" /> <span className="line-clamp-2">{p}</span>
+                        </motion.li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-6 grid w-full gap-2.5">
+                    {hayOtra && (
+                      <button type="button" onClick={onSiguiente} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-orange-500 py-3.5 text-base font-black">
+                        Siguiente lección <ArrowRight size={18} />
+                      </button>
+                    )}
+                    {cierre.accion && (
+                      <Link href={cierre.accion.href} onClick={onCerrar} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-base font-black text-primary">
+                        {cierre.accion.texto} <ArrowRight size={18} />
+                      </Link>
+                    )}
+                    {!hayOtra && (
+                      <button type="button" onClick={onCerrar} className="rounded-2xl border border-white/30 py-3 text-sm font-bold">
+                        Volver a la academia
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-3 text-xs text-white/70">
+                    {conSesion
+                      ? guardando
+                        ? 'Guardando tu avance…'
+                        : guardado
+                          ? 'Lección marcada como hecha.'
+                          : ''
+                      : 'Entra a tu cuenta para guardar tu avance y tus puntos.'}
+                  </p>
+                </div>
+              ) : (
+                <VistaVoz e={e as EscenaVoz} avance={avance} numero={numero} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Toques a los lados para saltar (solo en escenas narradas) */}
+        {!actividad && !cierre && (
+          <>
+            <button type="button" aria-label="Anterior" onClick={() => ir(i - 1)} className="absolute bottom-20 left-0 top-20 z-10 w-1/4" />
+            <button type="button" aria-label="Pausa" onClick={() => setPausado((p) => !p)} className="absolute bottom-20 left-1/4 top-20 z-10 w-1/2" />
+            <button type="button" aria-label="Siguiente" onClick={() => ir(i + 1)} className="absolute bottom-20 right-0 top-20 z-10 w-1/4" />
+          </>
+        )}
+
+        <AnimatePresence>
+          {pausado && !actividad && (
+            <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+              <span className="rounded-full bg-black/50 p-5 text-white">
+                <Play size={40} />
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Controles */}
+        <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-2 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
+          <button type="button" aria-label="Anterior" onClick={() => ir(i - 1)} disabled={i === 0} className="rounded-full bg-white/15 p-2.5 text-white disabled:opacity-30">
+            <ChevronLeft size={20} />
+          </button>
+          {!actividad ? (
+            <div className="flex items-center gap-2">
+              <button type="button" aria-label={pausado ? 'Reproducir' : 'Pausar'} onClick={() => setPausado((p) => !p)} className="rounded-full bg-white p-3 text-primary">
+                {pausado ? <Play size={20} /> : <Pause size={20} />}
+              </button>
+              <button type="button" aria-label="Sonido" onClick={() => setSilencio((s) => !s)} className="rounded-full bg-white/15 p-2.5 text-white">
+                {silencio ? <VolumeX size={18} /> : <Volume2 size={18} />}
+              </button>
+              <button type="button" onClick={() => setVelocidad((v) => (v === 1 ? 1.25 : v === 1.25 ? 1.5 : 1))} className="min-w-[48px] rounded-full bg-white/15 px-2.5 py-2 text-xs font-black text-white">
+                {velocidad}×
+              </button>
+            </div>
+          ) : hecha ? (
+            <motion.button initial={{ scale: 0.8 }} animate={{ scale: 1 }} type="button" onClick={() => ir(i + 1)} className="flex-1 rounded-2xl bg-orange-500 py-3.5 text-base font-black text-white">
+              Continuar
+            </motion.button>
+          ) : (
+            <button type="button" onClick={() => { alTerminarReto(0); ir(i + 1); }} className="text-xs font-bold text-white/60 underline">
+              Saltar reto
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Siguiente"
+            onClick={() => ir(i + 1)}
+            disabled={i === escenas.length - 1 || (actividad && !hecha)}
+            className="rounded-full bg-white/15 p-2.5 text-white disabled:opacity-30"
+          >
+            <ChevronRight size={20} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

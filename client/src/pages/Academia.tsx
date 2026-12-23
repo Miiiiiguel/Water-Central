@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useRoute } from 'wouter';
-import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, GraduationCap, Lightbulb, Lock, Loader2, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen } from '@/lib/academia';
+import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen, esActividad } from '@/lib/academia';
 import { checkoutMessage, fetchCatalog, startCheckout } from '@/lib/checkout';
 import { trackInitiateCheckout } from '@/lib/analytics';
 import { isNative, openExternal } from '@/lib/native';
 import CheckoutSheet, { type CheckoutItem } from '@/components/CheckoutSheet';
 import { AccionesCertificado, TarjetaCertificado } from '@/components/academia/Certificado';
+import Reproductor, { desbloquearAudio } from '@/components/academia/Reproductor';
 
 // La Academia Easycomex: TikTok Shop desde cero (gratis) y «Qué vender».
 // Cada módulo termina en una evaluación y un certificado de Easycomex. Todo
@@ -76,6 +77,7 @@ function FilaLeccion({
   abierta,
   onAbrir,
   onMarcar,
+  onVer,
   guardando,
   puedeMarcar,
   es,
@@ -87,13 +89,15 @@ function FilaLeccion({
   abierta: boolean;
   onAbrir: () => void;
   onMarcar: () => void;
+  onVer: () => void;
   guardando: boolean;
   puedeMarcar: boolean;
   es: boolean;
 }) {
   return (
     <li className="border-t border-gray-100 first:border-t-0">
-      <button type="button" onClick={onAbrir} disabled={m.bloqueado} className="flex w-full items-center gap-3 py-3.5 text-left disabled:cursor-default">
+      <div className="flex items-center gap-2">
+      <button type="button" onClick={onAbrir} disabled={m.bloqueado} className="flex min-w-0 flex-1 items-center gap-3 py-3.5 text-left disabled:cursor-default">
         <span
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black ${
             hecha ? 'bg-green-600 text-white' : m.bloqueado ? 'bg-gray-100 text-gray-400' : 'bg-secondary text-primary'
@@ -109,8 +113,39 @@ function FilaLeccion({
         </span>
         {!m.bloqueado && <ChevronDown size={18} className={`shrink-0 text-muted-foreground transition-transform ${abierta ? 'rotate-180' : ''}`} />}
       </button>
+      {l.escenas && (
+        <button
+          type="button"
+          onClick={onVer}
+          aria-label={es ? 'Ver lección interactiva' : 'Watch interactive lesson'}
+          className="tap-scale-sm flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-glow"
+        >
+          <Play size={17} className="ml-0.5" fill="currentColor" />
+        </button>
+      )}
+      </div>
       {abierta && l.bloques && (
         <div className="pb-5 pl-11">
+          {l.escenas && (
+            <button
+              type="button"
+              onClick={onVer}
+              className="tap-scale-sm mb-5 flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-primary to-indigo-800 p-4 text-left text-white"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-orange-500">
+                <Play size={20} className="ml-0.5" fill="currentColor" />
+              </span>
+              <span>
+                <span className="block text-sm font-black">{es ? 'Ver la lección interactiva' : 'Watch the interactive lesson'}</span>
+                <span className="block text-xs text-indigo-100">
+                  {es
+                    ? `Video con voz y ${l.escenas.filter(esActividad).length} retos · gana puntos`
+                    : `Narrated video with ${l.escenas.filter(esActividad).length} challenges · earn points`}
+                </span>
+              </span>
+            </button>
+          )}
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{es ? 'O léela aquí' : 'Or read it here'}</p>
           <Contenido bloques={l.bloques} />
           <div className="mt-5">
             {puedeMarcar ? (
@@ -306,6 +341,7 @@ export default function Academia() {
   const [hoja, setHoja] = useState<CheckoutItem | null>(null);
   const [comprando, setComprando] = useState(false);
   const [errorPago, setErrorPago] = useState<string | null>(null);
+  const [viendo, setViendo] = useState<{ m: Modulo; l: Leccion } | null>(null);
 
   const token = getAccessToken();
 
@@ -345,8 +381,8 @@ export default function Academia() {
     if (!token) return;
     setGuardando(l.id);
     try {
-      const h = await marcarLeccion(token, m.id, l.id, !hechas.has(l.id));
-      setDatos((d) => (d ? { ...d, progreso: { hechas: h, intentosHoy: d.progreso?.intentosHoy ?? {} } } : d));
+      const r = await marcarLeccion(token, m.id, l.id, !hechas.has(l.id));
+      setDatos((d) => (d ? { ...d, progreso: { ...r, intentosHoy: d.progreso?.intentosHoy ?? {} } } : d));
       // Al marcarla, pasa sola a la siguiente lección del módulo.
       if (!hechas.has(l.id)) {
         const i = m.lecciones.findIndex((x) => x.id === l.id);
@@ -358,6 +394,21 @@ export default function Academia() {
     } finally {
       setGuardando(null);
     }
+  };
+
+  // El reproductor: termina una lección (la marca hecha con sus puntos).
+  const terminarVideo = async (m: Modulo, l: Leccion, puntos: number) => {
+    if (!token) return;
+    try {
+      const r = await marcarLeccion(token, m.id, l.id, true, puntos);
+      setDatos((d) => (d ? { ...d, progreso: { ...r, intentosHoy: d.progreso?.intentosHoy ?? {} } } : d));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const ver = (m: Modulo, l: Leccion) => {
+    desbloquearAudio();
+    setViendo({ m, l });
   };
 
   const comprar = () => {
@@ -414,8 +465,18 @@ export default function Academia() {
               ? 'El programa completo de TikTok para marcas, gratis y en español: los mismos temas de la academia oficial de TikTok, con ejemplos para marcas latinas. Más un módulo práctico para decidir qué vender con datos reales. Cada módulo trae su certificado de Easycomex.'
               : 'The complete TikTok for brands program, free: the same topics as TikTok’s official academy, with examples for Latin American brands. Plus a hands-on module to decide what to sell with real data. Each module comes with an Easycomex certificate.'}
           </p>
+          {user && datos?.progreso && (
+            <div className="mt-6 flex justify-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3.5 py-1.5 text-sm font-black text-accent">
+                <Sparkles size={14} /> {datos.progreso.puntos} {es ? 'puntos' : 'points'}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3.5 py-1.5 text-sm font-black text-red-600">
+                <Flame size={14} /> {datos.progreso.racha} {es ? (datos.progreso.racha === 1 ? 'día seguido' : 'días seguidos') : 'day streak'}
+              </span>
+            </div>
+          )}
           {user && total > 0 && (
-            <div className="mx-auto mt-6 max-w-sm">
+            <div className="mx-auto mt-4 max-w-sm">
               <div className="flex justify-between text-xs font-bold text-muted-foreground">
                 <span>{es ? 'Tu avance' : 'Your progress'}</span>
                 <span>
@@ -491,6 +552,7 @@ export default function Academia() {
                       abierta={abierta === l.id}
                       onAbrir={() => setAbierta((a) => (a === l.id ? null : l.id))}
                       onMarcar={() => void marcar(m, l)}
+                      onVer={() => ver(m, l)}
                       guardando={guardando === l.id}
                       puedeMarcar={Boolean(token)}
                       es={es}
@@ -588,6 +650,25 @@ export default function Academia() {
 
         </div>
       </div>
+
+      {viendo && viendo.l.escenas && (
+        <Reproductor
+          key={viendo.l.id}
+          titulo={viendo.l.titulo}
+          numero={viendo.m.lecciones.findIndex((x) => x.id === viendo.l.id) + 1}
+          escenas={viendo.l.escenas}
+          token={token}
+          conSesion={Boolean(token)}
+          hayOtra={viendo.m.lecciones.findIndex((x) => x.id === viendo.l.id) < viendo.m.lecciones.length - 1}
+          onTerminar={(p) => terminarVideo(viendo.m, viendo.l, p)}
+          onSiguiente={() => {
+            const k = viendo.m.lecciones.findIndex((x) => x.id === viendo.l.id);
+            const sig = viendo.m.lecciones[k + 1];
+            if (sig) setViendo({ m: viendo.m, l: sig });
+          }}
+          onCerrar={() => setViendo(null)}
+        />
+      )}
 
       <CheckoutSheet
         item={hoja}

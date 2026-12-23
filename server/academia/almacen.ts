@@ -11,6 +11,10 @@ export interface Progreso {
   intentos: { fecha: string; aciertos: number; modulo?: string }[];
   /** Código del certificado de cada módulo aprobado. */
   certificados: Record<string, string>;
+  /** Puntos de práctica por lección (el mejor intento). */
+  puntos: Record<string, number>;
+  /** Días (AAAA-MM-DD) en que completó alguna lección: para la racha. */
+  dias: string[];
 }
 
 export interface Certificado {
@@ -50,7 +54,7 @@ async function escribirJson(admin: SupabaseClient, ruta: string, x: unknown) {
   if (error) throw new Error(`No se pudo guardar: ${error.message}`);
 }
 
-const vacio = (): Progreso => ({ hechas: [], intentos: [], certificados: {} });
+const vacio = (): Progreso => ({ hechas: [], intentos: [], certificados: {}, puntos: {}, dias: [] });
 
 export async function leerProgreso(admin: SupabaseClient, userId: string): Promise<Progreso> {
   const j = (await leerJson(admin, `progreso/${userId}.json`)) as (Partial<Progreso> & { certificado?: unknown }) | null;
@@ -65,6 +69,10 @@ export async function leerProgreso(admin: SupabaseClient, userId: string): Promi
     hechas: Array.isArray(j.hechas) ? j.hechas.filter((s): s is string => typeof s === 'string').slice(0, 200) : [],
     intentos: Array.isArray(j.intentos) ? j.intentos.filter((i) => i && typeof i.fecha === 'string' && typeof i.aciertos === 'number').slice(-50) : [],
     certificados,
+    puntos: Object.fromEntries(
+      Object.entries(j.puntos && typeof j.puntos === 'object' ? j.puntos : {}).filter((e): e is [string, number] => typeof e[1] === 'number').slice(0, 200)
+    ),
+    dias: Array.isArray(j.dias) ? j.dias.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-120) : [],
   };
 }
 
@@ -86,3 +94,17 @@ export async function leerCertificado(admin: SupabaseClient, codigo: string): Pr
 }
 
 export const guardarCertificado = (admin: SupabaseClient, c: Certificado) => escribirJson(admin, `certificados/${c.codigo}.json`, c);
+
+/** Audios de la narración, cacheados para no volver a generarlos. */
+export async function leerAudio(admin: SupabaseClient, ruta: string): Promise<Buffer | null> {
+  await conBucket(admin);
+  const { data, error } = await admin.storage.from(BUCKET).download(ruta);
+  if (error || !data) return null;
+  return Buffer.from(await data.arrayBuffer());
+}
+
+export async function guardarAudio(admin: SupabaseClient, ruta: string, mp3: Buffer) {
+  await conBucket(admin);
+  const { error } = await admin.storage.from(BUCKET).upload(ruta, mp3, { upsert: true, contentType: 'audio/mpeg' });
+  if (error) throw new Error(`No se pudo guardar el audio: ${error.message}`);
+}

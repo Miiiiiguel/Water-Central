@@ -41,8 +41,9 @@ describe('academia', () => {
     expect(pago.lecciones.every((l) => !('bloques' in l))).toBe(true);
     expect(cerrado.find((m) => m.gratis)!.lecciones.every((l) => 'bloques' in l)).toBe(true);
     expect(vistaModulos(true).every((m) => !m.bloqueado && m.lecciones.every((l) => 'bloques' in l))).toBe(true);
-    expect(JSON.stringify(vistaModulos(true))).not.toContain('correcta');
-    expect(JSON.stringify(vistaModulos(false))).not.toContain('correcta');
+    // Las respuestas de la evaluación nunca viajan (las de los retos de práctica sí).
+    expect(JSON.stringify(vistaModulos(true).map((m) => m.examen))).not.toContain('correcta');
+    expect(vistaModulos(false).find((m) => !m.gratis)!.lecciones.every((l) => !('escenas' in l))).toBe(true);
     expect(pago.examen).toBeNull();
     expect(cerrado.find((m) => m.gratis)!.examen!.length).toBe(EXAMEN_TIKTOK.length);
   });

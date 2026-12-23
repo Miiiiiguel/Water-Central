@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { MODULOS } from './contenido';
+import { ACTIVIDADES } from './actividades';
+import { escenasDe, narraciones, paraVoz, trozos } from './escenas';
+import { racha } from './route';
+
+describe('lecciones interactivas', () => {
+  it('toda lección empieza en portada, termina en cierre y trae al menos un reto', () => {
+    for (const m of MODULOS) {
+      for (const l of m.lecciones) {
+        const e = escenasDe(l);
+        expect(e[0].tipo).toBe('portada');
+        expect(e[e.length - 1].tipo).toBe('cierre');
+        expect(e.some((x) => !('audio' in x))).toBe(true);
+      }
+    }
+  });
+
+  it('los retos están bien armados y cada uno es de una lección que existe', () => {
+    const ids = new Set(MODULOS.flatMap((m) => m.lecciones.map((l) => l.id)));
+    for (const [id, acts] of Object.entries(ACTIVIDADES)) {
+      expect(ids.has(id)).toBe(true);
+      for (const a of acts) {
+        if (a.tipo === 'pregunta') expect(a.opciones[a.correcta]).toBeDefined();
+        if (a.tipo === 'ordenar') expect(a.items.length).toBeGreaterThanOrEqual(3);
+        if (a.tipo === 'vf') expect(a.tarjetas.length).toBeGreaterThan(0);
+        if (a.tipo === 'margen') {
+          // La meta se puede alcanzar con los deslizadores (precio hasta 60, costo desde 1).
+          const p = 60;
+          const u = p - 1 - p * ((a.comisionPlataforma + a.comisionCreador) / 100) - a.envio - a.pauta;
+          expect((u / p) * 100).toBeGreaterThanOrEqual(a.meta);
+          const u0 = a.precio - a.costo - a.precio * ((a.comisionPlataforma + a.comisionCreador) / 100) - a.envio - a.pauta;
+          expect((u0 / a.precio) * 100).toBeLessThan(a.meta);
+        }
+      }
+    }
+  });
+
+  it('las narraciones se leen bien y no salen de las lecciones', () => {
+    expect(paraVoz('Vender en EE. UU. (rápido)')).toBe('Vender en Estados Unidos, rápido');
+    expect(trozos('Uno. Dos. Tres.', 8)).toEqual(['Uno.', 'Dos.', 'Tres.']);
+    const n = narraciones();
+    expect(n.size).toBeGreaterThan(50);
+    for (const v of n.values()) {
+      expect(v.texto.length).toBeLessThan(700);
+      expect(v.texto).not.toMatch(/EE\. ?UU\./);
+    }
+  });
+
+  it('la racha cuenta días seguidos hasta hoy o ayer', () => {
+    expect(racha(['2026-12-21', '2026-12-22', '2026-12-23'], '2026-12-23')).toBe(3);
+    expect(racha(['2026-12-21', '2026-12-22'], '2026-12-23')).toBe(2);
+    expect(racha(['2026-12-20'], '2026-12-23')).toBe(0);
+    expect(racha([], '2026-12-23')).toBe(0);
+  });
+});

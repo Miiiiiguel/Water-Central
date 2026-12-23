@@ -5,7 +5,8 @@ import { esCuentaMaestra } from '../maestros';
 import { getSupabaseAdmin, getUserFromRequest } from '../supabaseAdmin';
 import { requireUser } from '../auth';
 import { APROBAR_CON, MODULOS, corregir, examenDe, leccionDe, moduloDe, type Modulo } from './contenido';
-import { guardarCertificado, guardarProgreso, leerCertificado, leerProgreso, nuevoCodigo, type Certificado, type Progreso } from './almacen';
+import { guardarAudio, guardarCertificado, guardarProgreso, leerAudio, leerCertificado, leerProgreso, nuevoCodigo, type Certificado, type Progreso } from './almacen';
+import { escenasDe, narraciones } from './escenas';
 
 // La Academia Easycomex. El módulo gratis se lee sin cuenta; el avance se
 // guarda con cuenta. Cada módulo termina en una evaluación y un
@@ -36,11 +37,24 @@ export function vistaModulos(abierto: boolean) {
       certifica: m.certifica,
       certificado: m.certificado,
       bloqueado: !visible,
-      lecciones: m.lecciones.map((l) => ({ id: l.id, titulo: l.titulo, minutos: l.minutos, ...(visible ? { bloques: l.bloques } : {}) })),
+      lecciones: m.lecciones.map((l) => ({ id: l.id, titulo: l.titulo, minutos: l.minutos, ...(visible ? { bloques: l.bloques, escenas: escenasDe(l) } : {}) })),
       examen: visible && m.certifica ? examenDe(m.id).map((p) => ({ id: p.id, texto: p.texto, opciones: p.opciones })) : null,
       ...(m.siguiente ? { siguiente: m.siguiente } : {}),
     };
   });
+}
+
+/** Días seguidos (hasta hoy o ayer) en los que la persona completó algo. */
+export function racha(dias: string[], hoyIso = new Date().toISOString().slice(0, 10)): number {
+  const set = new Set(dias);
+  const d = new Date(`${hoyIso}T00:00:00Z`);
+  if (!set.has(hoyIso)) d.setUTCDate(d.getUTCDate() - 1);
+  let n = 0;
+  while (set.has(d.toISOString().slice(0, 10))) {
+    n++;
+    d.setUTCDate(d.getUTCDate() - 1);
+  }
+  return n;
 }
 
 const completo = (m: Modulo, p: Progreso) => m.lecciones.every((l) => p.hechas.includes(l.id));
@@ -65,7 +79,12 @@ academiaRouter.get('/academia', async (req, res) => {
     modulos: vistaModulos(abierto),
     desbloqueada: abierto,
     progreso: progreso
-      ? { hechas: progreso.hechas, intentosHoy: Object.fromEntries(MODULOS.map((m) => [m.id, intentosHoy(progreso, m.id)])) }
+      ? {
+          hechas: progreso.hechas,
+          intentosHoy: Object.fromEntries(MODULOS.map((m) => [m.id, intentosHoy(progreso, m.id)])),
+          puntos: Object.values(progreso.puntos).reduce((s, n) => s + n, 0),
+          racha: racha(progreso.dias),
+        }
       : null,
     aprobarCon: APROBAR_CON,
     maxIntentosDia: MAX_INTENTOS_DIA,
@@ -73,7 +92,7 @@ academiaRouter.get('/academia', async (req, res) => {
   });
 });
 
-const leccionSchema = z.object({ modulo: z.string().max(40), leccion: z.string().max(40), hecha: z.boolean() });
+const leccionSchema = z.object({ modulo: z.string().max(40), leccion: z.string().max(40), hecha: z.boolean(), puntos: z.number().int().min(0).max(200).optional() });
 
 academiaRouter.post('/academia/leccion', requireUser(), async (req, res) => {
   const parsed = leccionSchema.safeParse(req.body);
@@ -88,8 +107,13 @@ academiaRouter.post('/academia/leccion', requireUser(), async (req, res) => {
     const p = await leerProgreso(admin, user.id);
     const sin = p.hechas.filter((id) => id !== parsed.data.leccion);
     p.hechas = parsed.data.hecha ? [...sin, parsed.data.leccion] : sin;
+    if (parsed.data.hecha) {
+      // Los puntos de una lección se cuentan una vez: el mejor intento.
+      if (parsed.data.puntos !== undefined) p.puntos[parsed.data.leccion] = Math.max(p.puntos[parsed.data.leccion] ?? 0, parsed.data.puntos);
+      if (!p.dias.includes(hoy())) p.dias = [...p.dias, hoy()].slice(-120);
+    }
     await guardarProgreso(admin, user.id, p);
-    res.json({ hechas: p.hechas });
+    res.json({ hechas: p.hechas, puntos: Object.values(p.puntos).reduce((s, n) => s + n, 0), racha: racha(p.dias) });
   } catch (err) {
     console.error('[academia] no se pudo guardar el avance:', (err as Error).message);
     res.status(503).json({ error: 'no_guardado' });
@@ -145,4 +169,57 @@ academiaRouter.get('/academia/certificado/:codigo', async (req, res) => {
   const c = await leerCertificado(admin, String(req.params.codigo).toUpperCase()).catch(() => null);
   if (!c) return res.status(404).json({ error: 'no_existe' });
   res.json(c);
+});
+
+// ── Voz en off de las lecciones interactivas ──
+// Solo se narran los textos de las lecciones (nada que mande el navegador).
+// Cada audio se genera una vez y queda guardado.
+
+const VOZ_ID = () => process.env.ACADEMIA_VOZ_ID || process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL';
+const enCurso = new Map<string, Promise<Buffer>>();
+
+async function generarVoz(texto: string): Promise<Buffer> {
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(VOZ_ID())}?output_format=mp3_44100_64`, {
+    method: 'POST',
+    headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY!, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+    body: JSON.stringify({
+      text: texto,
+      model_id: process.env.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2',
+      voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.25 },
+    }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!r.ok) throw new Error(`ElevenLabs respondió ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
+  return Buffer.from(await r.arrayBuffer());
+}
+
+academiaRouter.get('/academia/voz/:clave', async (req, res) => {
+  const clave = String(req.params.clave);
+  const n = narraciones().get(clave);
+  if (!n) return res.status(404).json({ error: 'no_existe' });
+  if (!n.gratis && !(await desbloqueada(await getUserFromRequest(req)))) return res.status(402).json({ error: 'bloqueado' });
+  const admin = getSupabaseAdmin();
+  if (!admin || !process.env.ELEVENLABS_API_KEY) return res.status(503).json({ error: 'sin_voz' });
+  const ruta = `voz/${VOZ_ID()}/${clave}.mp3`;
+  try {
+    let mp3 = await leerAudio(admin, ruta);
+    if (!mp3) {
+      let p = enCurso.get(ruta);
+      if (!p) {
+        p = generarVoz(n.texto).then(async (b) => {
+          await guardarAudio(admin, ruta, b).catch((e) => console.error('[academia] no se guardó el audio:', (e as Error).message));
+          return b;
+        });
+        enCurso.set(ruta, p);
+        p.finally(() => enCurso.delete(ruta)).catch(() => {});
+      }
+      mp3 = await p;
+    }
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+    res.send(mp3);
+  } catch (err) {
+    console.error('[academia] no se pudo generar la voz:', (err as Error).message);
+    res.status(502).json({ error: 'sin_voz' });
+  }
 });

@@ -8,12 +8,43 @@ export type Bloque =
   | { t: 'tip'; texto: string }
   | { t: 'accion'; texto: string; href: string };
 
+export type Actividad =
+  | { tipo: 'pregunta'; pregunta: string; opciones: string[]; correcta: number; explicacion: string }
+  | { tipo: 'ordenar'; consigna: string; items: string[]; explicacion: string }
+  | { tipo: 'vf'; consigna: string; tarjetas: { texto: string; verdadero: boolean; porque: string }[] }
+  | {
+      tipo: 'margen';
+      consigna: string;
+      precio: number;
+      costo: number;
+      comisionPlataforma: number;
+      comisionCreador: number;
+      envio: number;
+      pauta: number;
+      meta: number;
+    };
+
+export type EscenaVoz = (
+  | { tipo: 'portada'; titulo: string; subtitulo: string }
+  | { tipo: 'idea'; texto: string }
+  | { tipo: 'lista'; titulo: string | null; items: string[] }
+  | { tipo: 'tip'; texto: string }
+  | { tipo: 'cierre'; puntos: string[]; accion: { texto: string; href: string } | null }
+) & { voz: string; audio: string };
+
+/** Una escena del «video» interactivo de la lección. */
+export type Escena = EscenaVoz | Actividad;
+
+export const esActividad = (e: Escena): e is Actividad => !('audio' in e);
+
 export interface Leccion {
   id: string;
   titulo: string;
   minutos: number;
   /** Falta cuando el módulo está bloqueado. */
   bloques?: Bloque[];
+  /** El «video» interactivo; falta cuando el módulo está bloqueado. */
+  escenas?: Escena[];
 }
 
 export interface Modulo {
@@ -45,7 +76,7 @@ export interface Certificado {
 export interface Academia {
   modulos: Modulo[];
   desbloqueada: boolean;
-  progreso: { hechas: string[]; intentosHoy: Record<string, number> } | null;
+  progreso: { hechas: string[]; intentosHoy: Record<string, number>; puntos: number; racha: number } | null;
   aprobarCon: number;
   maxIntentosDia: number;
   /** El certificado de cada módulo aprobado, por id de módulo. */
@@ -68,15 +99,39 @@ export async function cargarAcademia(token: string | null): Promise<Academia> {
   return r.json();
 }
 
-export async function marcarLeccion(token: string, modulo: string, leccion: string, hecha: boolean): Promise<string[]> {
+export async function marcarLeccion(
+  token: string,
+  modulo: string,
+  leccion: string,
+  hecha: boolean,
+  puntos?: number
+): Promise<{ hechas: string[]; puntos: number; racha: number }> {
   const r = await fetch('/api/academia/leccion', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...auth(token) },
-    body: JSON.stringify({ modulo, leccion, hecha }),
+    body: JSON.stringify({ modulo, leccion, hecha, ...(puntos !== undefined ? { puntos } : {}) }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.message ?? 'No se pudo guardar tu avance. Intenta de nuevo.');
-  return j.hechas;
+  return { hechas: j.hechas, puntos: j.puntos ?? 0, racha: j.racha ?? 0 };
+}
+
+// La voz en off: el audio se pide con la sesión (el del módulo de pago
+// exige tenerlo desbloqueado) y se guarda en memoria mientras dure la visita.
+const voces = new Map<string, Promise<string | null>>();
+export function obtenerVoz(token: string | null, clave: string): Promise<string | null> {
+  let p = voces.get(clave);
+  if (!p) {
+    p = fetch(`/api/academia/voz/${clave}`, { headers: auth(token) })
+      .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
+      .catch(() => null);
+    voces.set(clave, p);
+    // Si falló, que se pueda reintentar en la próxima escena.
+    void p.then((u) => {
+      if (!u) voces.delete(clave);
+    });
+  }
+  return p;
 }
 
 export async function enviarExamen(token: string, modulo: string, respuestas: Record<string, number>, nombre: string): Promise<ResultadoExamen> {
