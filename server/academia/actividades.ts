@@ -60,7 +60,7 @@ const vf = (consigna: string, ...tarjetas: [string, boolean, string][]): Activid
 });
 
 import { retosConDatos } from './datosAmazon';
-import { SIM_ANALITICAS, SIM_AUTORIZACION, SIM_CONTENIDO_MARCA, SIM_LIVE, SIM_PUBLICAR_PRODUCTO, SIM_RESPONDER, type Simulador } from './simulador';
+import { SIM_ANALITICAS, SIM_AUTORIZACION, SIM_CONTENIDO_MARCA, SIM_LIVE, SIM_MUESTRA, SIM_MUSICA, SIM_PUBLICAR_PRODUCTO, SIM_RESPONDER, SIM_SUBTITULOS, type Simulador } from './simulador';
 
 const MARGEN_SHOP: Actividad = {
   tipo: 'margen',
@@ -199,6 +199,7 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
     { tipo: 'pregunta', pregunta: '¿Cuál de estos factores NO decide en qué tienda de Amazon empezar?', opciones: ['El tamaño del mercado', 'El idioma y la cercanía', 'El flete y los aranceles', 'El color de tu logo'], correcta: 3, explicacion: 'Mercado, idioma, flete, aranceles e impuestos deciden; el logo no.' },
   ],
   'cr-rol': [
+    SIM_MUESTRA,
     { tipo: 'pregunta', pregunta: '¿Por qué la gente le compra a un creador?', opciones: ['Porque tiene millones de seguidores', 'Porque le cree: lo vio probar el producto de verdad', 'Porque el video es largo'], correcta: 1, explicacion: 'La confianza vende más que el tamaño de la cuenta.' },
     vf('¿Verdadero o falso?', ['Para ganar comisión como afiliado necesitas una cuenta gigante.', false, 'Basta con cumplir el mínimo de seguidores de tu país; muchos creadores pequeños venden mucho.']),
   ],
@@ -225,10 +226,12 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
     { tipo: 'pregunta', pregunta: '¿Cuál es el mejor llamado a la acción?', opciones: ['«Cómprenlo»', '«Toca el enlace del producto aquí abajo y aprovecha el descuento de hoy»', '«Bueno, chao»'], correcta: 1, explicacion: 'Concreto: qué hacer, dónde tocar y por qué ahora.' },
   ],
   'cr-retencion': [
+    SIM_SUBTITULOS,
     { tipo: 'pregunta', pregunta: 'En tus estadísticas, la mitad de la gente se va en el segundo 4. ¿Qué cambias?', opciones: ['El final del video', 'El gancho y los primeros segundos', 'La música del final'], correcta: 1, explicacion: 'Donde se va la gente está el problema. Si se van al inicio, el gancho no está funcionando.' },
     vf('¿Verdadero o falso?', ['Los subtítulos ayudan porque mucha gente ve videos sin sonido.', true, 'Y además mantienen la atención.'], ['Un video largo siempre vende más que uno corto.', false, 'Vale más uno corto que se ve completo.'], ['Si el final empata con el inicio, el video se repite y eso ayuda.', true, 'Las repeticiones le dicen a TikTok que el video gusta.']),
   ],
   'cr-grabar': [
+    SIM_MUSICA,
     { tipo: 'ordenar', consigna: 'Ordena lo que haces antes de grabar.', items: ['Limpiar el lente', 'Ponerte de frente a la luz', 'Revisar que no haya ruido', 'Grabar varios planos'], explicacion: 'Lente, luz y sonido primero; después grabas de frente, de cerca y desde arriba.' },
     vf('¿Verdadero o falso?', ['Necesitas una cámara profesional para vender.', false, 'Con el celular, buena luz y buen sonido es suficiente.']),
   ],

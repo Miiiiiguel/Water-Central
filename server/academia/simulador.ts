@@ -48,6 +48,11 @@ export interface PasoSim {
   objetivo: string;
   /** Lo que se dice al acertar. */
   bien: string;
+  /** Si el objetivo es un campo: lo que se escribe solo al tocarlo. */
+  escribir?: string;
+  /** La narración del paso (la pone el servidor al armar la lección). */
+  voz?: string;
+  audio?: string;
 }
 
 export interface Simulador {
@@ -313,6 +318,13 @@ export const SIM_PUBLICAR_PRODUCTO: Simulador = {
     { instruccion: 'Empieza a crear un video nuevo.', pantalla: inicio(), objetivo: 'mas', bien: 'El «+» de abajo abre la cámara.' },
     { instruccion: 'Ya lo grabaste: súbelo desde tu galería.', pantalla: camara(), objetivo: 'subir', bien: 'Muchos creadores graban y editan aparte, y lo suben listo.' },
     { instruccion: 'Ya le pusiste subtítulos. Sigue.', pantalla: edicion(), objetivo: 'siguiente', bien: 'Siguiente te lleva a la pantalla de publicar.' },
+    {
+      instruccion: 'Escribe una descripción corta.',
+      pantalla: publicar(),
+      objetivo: 'descripcion',
+      escribir: 'Mi termo para todo el día ☕ #termo #regalo',
+      bien: 'Corta, con lo que es y dos o tres hashtags.',
+    },
     { instruccion: 'Enlaza el producto que muestras en el video.', pantalla: publicar(), objetivo: 'agregar-producto', bien: 'Sin producto enlazado, el video no vende.' },
     { instruccion: 'Agrega el termo, que es el producto del video.', pantalla: productos(), objetivo: 'agregar-1', bien: 'Siempre el mismo producto que se ve en el video.' },
     { instruccion: 'Todo listo: publícalo.', pantalla: publicar(true), objetivo: 'publicar', bien: '¡Publicado! Ahora el video tiene la canasta para comprar.' },
@@ -375,5 +387,110 @@ export const SIM_AUTORIZACION: Simulador = {
     { instruccion: 'Busca los ajustes de anuncios.', pantalla: hojaCompartir(), objetivo: 'ajustes-anuncio', bien: 'Ajustes de anuncios abiertos.' },
     { instruccion: 'Activa la autorización.', pantalla: ajustesAnuncio(false), objetivo: 'autorizacion', bien: 'Activada.' },
     { instruccion: 'Genera el código para mandárselo a la marca.', pantalla: ajustesAnuncio(true), objetivo: 'generar', bien: 'Copia el código y envíaselo. Acuerda por escrito el pago y el plazo.' },
+  ],
+};
+
+// ── Música comercial ──
+
+const sonidos = (pestana: 'para-ti' | 'comercial', elegida: boolean): PantallaSim => ({
+  fondo: 'blanco',
+  titulo: 'Sonidos',
+  elementos: [
+    e('buscar-sonido', 'campo', '🔍 Buscar sonidos', 4, 9, 92, 6),
+    e('tab-para-ti', 'boton', 'Para ti', 4, 17, 28, 6, { activo: pestana === 'para-ti' }),
+    e('tab-favoritos', 'boton', 'Favoritos', 35, 17, 28, 6),
+    e('tab-comercial', 'boton', 'Comercial', 66, 17, 30, 6, { activo: pestana === 'comercial' }),
+    ...(pestana === 'para-ti'
+      ? [
+          e('s1', 'fila', 'La canción del momento', 4, 26, 92, 8, { emoji: '🔥' }),
+          e('s2', 'fila', 'Remix viral', 4, 35, 92, 8, { emoji: '🎧' }),
+          e('aviso', 'texto', 'Algunas canciones populares no están permitidas en videos que venden.', 4, 46, 92, 10),
+        ]
+      : [
+          e('cancion-1', 'check', 'Ritmo tropical · uso comercial', 4, 26, 92, 8, { activo: elegida }),
+          e('cancion-2', 'check', 'Mañana tranquila · uso comercial', 4, 35, 92, 8),
+          e('cancion-3', 'check', 'Energía pop · uso comercial', 4, 44, 92, 8),
+          ...(elegida ? [e('usar', 'boton', 'Usar este sonido', 4, 90, 92, 7, { activo: true })] : []),
+        ]),
+  ],
+});
+
+export const SIM_MUSICA: Simulador = {
+  tipo: 'simulador',
+  consigna: 'Simulador: ponle música a tu video sin romper las reglas.',
+  pasos: [
+    { instruccion: 'Agrega música a tu video.', pantalla: camara(), objetivo: 'sonidos', bien: 'Arriba está la música.' },
+    { instruccion: 'Tu video vende: busca la música permitida para eso.', pantalla: sonidos('para-ti', false), objetivo: 'tab-comercial', bien: 'La biblioteca comercial es la que se puede usar en videos que venden.' },
+    { instruccion: 'Elige una canción.', pantalla: sonidos('comercial', false), objetivo: 'cancion-1', bien: 'Elegida.' },
+    { instruccion: 'Úsala en tu video.', pantalla: sonidos('comercial', true), objetivo: 'usar', bien: 'Listo: música que no te bloquea el video.' },
+  ],
+};
+
+// ── Subtítulos automáticos ──
+
+const panelSubtitulos = (): PantallaSim => ({
+  fondo: 'video',
+  emoji: '🧴',
+  elementos: [
+    e('hoja', 'panel', '', 0, 60, 100, 40),
+    e('titulo-hoja', 'texto', 'Subtítulos', 34, 62, 32, 5),
+    e('idioma', 'fila', 'Idioma: español', 4, 69, 92, 7, { emoji: '🌐' }),
+    e('generar', 'boton', 'Generar subtítulos', 4, 79, 92, 7, { activo: true }),
+  ],
+});
+
+const conSubtitulos = (): PantallaSim => ({
+  fondo: 'video',
+  emoji: '🧴',
+  elementos: [
+    e('subtitulo', 'tarjeta', 'Mira cómo quedó mi cocina con esto', 10, 62, 80, 7),
+    e('editar-sub', 'boton', 'Editar texto', 4, 90, 44, 7),
+    e('guardar', 'boton', 'Guardar', 52, 90, 44, 7, { activo: true }),
+  ],
+});
+
+export const SIM_SUBTITULOS: Simulador = {
+  tipo: 'simulador',
+  consigna: 'Simulador: agrega subtítulos para quienes ven sin sonido.',
+  pasos: [
+    { instruccion: 'Busca los subtítulos.', pantalla: edicion(), objetivo: 'subtitulos', bien: 'Están en la columna de la derecha.' },
+    { instruccion: 'Genéralos automáticamente.', pantalla: panelSubtitulos(), objetivo: 'generar', bien: 'La app escribe lo que dices.' },
+    { instruccion: 'Revisa que estén bien escritos y guárdalos.', pantalla: conSubtitulos(), objetivo: 'guardar', bien: 'Revisa siempre: a veces se equivoca con marcas y nombres.' },
+    { instruccion: 'Sigue para publicar.', pantalla: edicion(), objetivo: 'siguiente', bien: 'Con subtítulos, más gente ve el video completo.' },
+  ],
+};
+
+// ── Afiliados: pedir muestra y agregar a la vitrina ──
+
+const catalogoAfiliados = (): PantallaSim => ({
+  fondo: 'blanco',
+  titulo: 'Productos para afiliados',
+  elementos: [
+    e('buscar-afiliado', 'campo', '🔍 Buscar productos para promocionar', 4, 9, 92, 6),
+    e('p-termo', 'tarjeta', 'Termo de acero 1 L\nGanas 15 % · 1,2 mil vendidos', 4, 18, 92, 12, { emoji: '🥤' }),
+    e('p-crema', 'tarjeta', 'Crema de manos\nGanas 20 % · 640 vendidos', 4, 32, 92, 12, { emoji: '🧴' }),
+    e('p-cafe', 'tarjeta', 'Café de origen 340 g\nGanas 12 % · 2,3 mil vendidos', 4, 46, 92, 12, { emoji: '☕' }),
+  ],
+});
+
+const detalleAfiliado = (pedida: boolean): PantallaSim => ({
+  fondo: 'blanco',
+  titulo: 'Café de origen 340 g',
+  elementos: [
+    e('foto-producto', 'tarjeta', '', 25, 9, 50, 24, { emoji: '☕' }),
+    e('datos', 'texto', 'US$16,00 · ganas 12 % por venta (US$1,92)\n4,7 ★ · 2,3 mil vendidos', 4, 36, 92, 10),
+    e('muestra', 'boton', pedida ? 'Muestra solicitada ✓' : 'Solicitar muestra gratis', 4, 82, 44, 7),
+    e('vitrina', 'boton', 'Agregar a vitrina', 52, 82, 44, 7, { activo: true }),
+  ],
+});
+
+export const SIM_MUESTRA: Simulador = {
+  tipo: 'simulador',
+  consigna: 'Simulador: encuentra un producto para promocionar, pide la muestra y agrégalo a tu vitrina.',
+  pasos: [
+    { instruccion: 'Entra al programa de afiliados.', pantalla: centro(), objetivo: 'afiliados', bien: 'Ahí están los productos que pagan comisión.' },
+    { instruccion: 'Elige el producto que más se vende.', pantalla: catalogoAfiliados(), objetivo: 'p-cafe', bien: 'El café: 2,3 mil vendidos. La demanda ya está probada.' },
+    { instruccion: 'Pide una muestra para probarlo antes de grabar.', pantalla: detalleAfiliado(false), objetivo: 'muestra', bien: 'Probarlo de verdad hace que tu video sea creíble.' },
+    { instruccion: 'Agrégalo a tu vitrina para poder venderlo.', pantalla: detalleAfiliado(true), objetivo: 'vitrina', bien: 'Ya puedes enlazarlo en tus videos y en vivos.' },
   ],
 };

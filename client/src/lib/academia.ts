@@ -71,6 +71,9 @@ export interface PasoSim {
   pantalla: PantallaSim;
   objetivo: string;
   bien: string;
+  escribir?: string;
+  voz?: string;
+  audio?: string;
 }
 
 export type EscenaVoz = (

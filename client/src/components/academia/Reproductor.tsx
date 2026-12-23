@@ -862,7 +862,7 @@ function Tarjetas({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'tarjetas' 
   );
 }
 
-function VistaActividad({ a, alTerminar }: { a: Actividad; alTerminar: AlTerminar }) {
+function VistaActividad({ a, alTerminar, hablar }: { a: Actividad; alTerminar: AlTerminar; hablar?: (clave: string) => void }) {
   if (a.tipo === 'pregunta') return <Pregunta a={a} alTerminar={alTerminar} />;
   if (a.tipo === 'ordenar') return <Ordenar a={a} alTerminar={alTerminar} />;
   if (a.tipo === 'vf') return <VerdaderoFalso a={a} alTerminar={alTerminar} />;
@@ -871,7 +871,7 @@ function VistaActividad({ a, alTerminar }: { a: Actividad; alTerminar: AlTermina
   if (a.tipo === 'acos') return <Acos a={a} alTerminar={alTerminar} />;
   if (a.tipo === 'reposicion') return <Reposicion a={a} alTerminar={alTerminar} />;
   if (a.tipo === 'tarjetas') return <Tarjetas a={a} alTerminar={alTerminar} />;
-  if (a.tipo === 'simulador') return <SimuladorTikTok consigna={a.consigna} pasos={a.pasos} alTerminar={alTerminar} />;
+  if (a.tipo === 'simulador') return <SimuladorTikTok consigna={a.consigna} pasos={a.pasos} alTerminar={alTerminar} hablar={hablar} />;
   return <Margen a={a} alTerminar={alTerminar} />;
 }
 
@@ -939,6 +939,21 @@ export default function Reproductor({
   const fondo = FONDOS[i % FONDOS.length];
   const terminarEnviado = useRef(false);
   const pausadoRef = useRef(pausado);
+  // Para que un reto (el simulador) lea en voz alta cada paso.
+  const hablar = useCallback(
+    (clave: string) => {
+      const a = elAudio();
+      a.pause();
+      void obtenerVoz(token, clave).then((url) => {
+        if (!url || pausadoRef.current) return;
+        a.src = url;
+        a.playbackRate = velRef.current;
+        a.muted = silencioRef.current;
+        void a.play().catch(() => {});
+      });
+    },
+    [token]
+  );
   const velRef = useRef(velocidad);
   const silencioRef = useRef(silencio);
 
@@ -1057,6 +1072,8 @@ export default function Reproductor({
       a.play().catch(() => vivo && sinAudio());
     });
     // Mientras tanto, deja lista la voz de la próxima escena narrada.
+    // Las voces de cada paso de los simuladores que vienen.
+    for (const x of escenas.slice(i, i + 3)) if (x.tipo === 'simulador') for (const p of x.pasos) if (p.audio) void obtenerVoz(token, p.audio);
     // Deja listas las fotos de las dos escenas que siguen.
     for (const v of escenarios.slice(i + 1, i + 3)) if (v?.foto != null) new Image().src = urlFoto(v.foto);
     // Deja listas las dos próximas narraciones (voz y tiempos).
@@ -1255,7 +1272,7 @@ export default function Reproductor({
               className="relative h-full overflow-y-auto"
             >
               {actividad ? (
-                <VistaActividad a={e as Actividad} alTerminar={alTerminarReto} />
+                <VistaActividad a={e as Actividad} alTerminar={alTerminarReto} hablar={hablar} />
               ) : cierre ? (
                 <div className="flex min-h-full flex-col py-3 items-center justify-center px-7 text-center text-white">
                   <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 180, damping: 12 }}>

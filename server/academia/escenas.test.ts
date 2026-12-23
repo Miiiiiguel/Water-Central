@@ -101,6 +101,20 @@ describe('lecciones interactivas', () => {
       }
     }
     expect(JSON.stringify(sims)).not.toMatch(/Sicex|Kalodata|Keepa|Higgsfield/i);
+    expect(sims.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('cada paso del simulador tiene su voz y la voz se puede pedir', () => {
+    const indice = narraciones();
+    const m = MODULOS.find((x) => x.id === 'creadores')!;
+    const sims = m.lecciones.flatMap((l) => escenasDe(l)).filter((e) => e.tipo === 'simulador') as Extract<Actividad, { tipo: 'simulador' }>[];
+    expect(sims.length).toBeGreaterThan(0);
+    for (const s of sims) {
+      s.pasos.slice(1).forEach((p) => {
+        expect(p.audio).toBeTruthy();
+        expect(indice.has(p.audio!)).toBe(true);
+      });
+    }
   });
 
   it('no corta frases en abreviaturas como EE. UU.', () => {

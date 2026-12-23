@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ElementoSim, PantallaSim, PasoSim } from '@/lib/academia';
 import { sonido } from './efectos';
 
@@ -13,7 +13,19 @@ const FONDO: Record<PantallaSim['fondo'], string> = {
   blanco: 'bg-white text-[#161823]',
 };
 
-function Elemento({ el, oscuro, onToque, marcado }: { el: ElementoSim; oscuro: boolean; onToque: () => void; marcado: 'bien' | 'mal' | null }) {
+function Elemento({
+  el,
+  oscuro,
+  onToque,
+  marcado,
+  escribiendo = false,
+}: {
+  el: ElementoSim;
+  oscuro: boolean;
+  onToque: () => void;
+  marcado: 'bien' | 'mal' | null;
+  escribiendo?: boolean;
+}) {
   const caja = { left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, height: `${el.h}%` };
   const tinta = oscuro ? 'text-white' : 'text-[#161823]';
   const anillo = marcado === 'bien' ? 'ring-2 ring-green-400' : marcado === 'mal' ? 'ring-2 ring-red-500' : '';
@@ -67,8 +79,13 @@ function Elemento({ el, oscuro, onToque, marcado }: { el: ElementoSim; oscuro: b
       );
       break;
     case 'campo':
-      clase = `rounded-md px-2 text-[9px] ${oscuro ? 'bg-black/30 text-white/70' : 'bg-gray-100 text-gray-400'}`;
-      cuerpo = el.texto;
+      clase = `items-start rounded-md px-2 py-1.5 text-left text-[9px] ${oscuro ? 'bg-black/30 text-white/70' : escribiendo ? 'bg-gray-100 text-[#161823]' : 'bg-gray-100 text-gray-400'}`;
+      cuerpo = (
+        <span>
+          {el.texto}
+          {escribiendo && <span className="ml-px inline-block h-2.5 w-px animate-pulse bg-[#fe2c55] align-middle" />}
+        </span>
+      );
       break;
     case 'fila':
       clase = `gap-2 border-b px-1 text-[10px] font-semibold ${oscuro ? 'border-white/10 text-white' : 'border-gray-100 text-[#161823]'}`;
@@ -132,33 +149,99 @@ function Elemento({ el, oscuro, onToque, marcado }: { el: ElementoSim; oscuro: b
   );
 }
 
-function Celular({ paso, onToque, marcas, pista }: { paso: PasoSim; onToque: (id: string) => void; marcas: Record<string, 'bien' | 'mal'>; pista: boolean }) {
+function BarraEstado({ oscuro }: { oscuro: boolean }) {
+  return (
+    <div className={`absolute inset-x-0 top-0 z-10 flex h-[4%] items-center justify-between px-4 text-[8px] font-bold ${oscuro ? 'text-white' : 'text-black'}`}>
+      <span>9:41</span>
+      <span className="flex items-center gap-1">
+        <span className="tracking-tighter">▂▄▆</span>
+        <span className={`inline-block h-[7px] w-[13px] rounded-[2px] border ${oscuro ? 'border-white' : 'border-black'} p-[1px]`}>
+          <span className={`block h-full w-3/4 rounded-[1px] ${oscuro ? 'bg-white' : 'bg-black'}`} />
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function Celular({
+  paso,
+  k,
+  onToque,
+  marcas,
+  pista,
+  escrito,
+}: {
+  paso: PasoSim;
+  k: number;
+  onToque: (id: string) => void;
+  marcas: Record<string, 'bien' | 'mal'>;
+  pista: boolean;
+  escrito: string | null;
+}) {
   const p = paso.pantalla;
   const oscuro = p.fondo !== 'blanco';
   const objetivo = p.elementos.find((x) => x.id === paso.objetivo);
   // Cerca del borde de abajo la mano va encima del botón, apuntando hacia abajo.
   const abajo = objetivo ? objetivo.y + objetivo.h / 2 > 70 : false;
+  const [ondas, setOndas] = useState<{ id: number; x: number; y: number }[]>([]);
+  const pantallaRef = useRef<HTMLDivElement>(null);
+  const onda = (ev: React.PointerEvent) => {
+    const r = pantallaRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const o = { id: Date.now() + Math.random(), x: ev.clientX - r.left, y: ev.clientY - r.top };
+    setOndas((v) => [...v.slice(-3), o]);
+    setTimeout(() => setOndas((v) => v.filter((x) => x.id !== o.id)), 600);
+  };
   return (
     <div className="relative mx-auto h-[360px] w-[176px] shrink-0 rounded-[30px] border-[5px] border-black bg-black shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
-      <div className={`relative h-full w-full overflow-hidden rounded-[25px] ${FONDO[p.fondo]}`}>
-        <div className="absolute left-1/2 top-1 z-10 h-3 w-14 -translate-x-1/2 rounded-full bg-black" />
-        {p.fondo !== 'blanco' && p.emoji && (
+      <div ref={pantallaRef} onPointerDown={onda} className="relative h-full w-full overflow-hidden rounded-[25px] bg-black">
+        <AnimatePresence initial={false} mode="popLayout">
           <motion.div
-            className="absolute inset-0 flex items-center justify-center text-[70px] opacity-80"
-            animate={{ scale: [1, 1.06, 1] }}
-            transition={{ duration: 4, repeat: Infinity }}
+            key={k}
+            className={`absolute inset-0 ${FONDO[p.fondo]}`}
+            initial={{ x: '35%', opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: '-25%', opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 30 }}
           >
-            {p.emoji}
+            {p.fondo !== 'blanco' && p.emoji && (
+              <motion.div
+                className="absolute inset-0 flex items-center justify-center text-[70px] opacity-80"
+                animate={{ scale: [1, 1.06, 1] }}
+                transition={{ duration: 4, repeat: Infinity }}
+              >
+                {p.emoji}
+              </motion.div>
+            )}
+            <BarraEstado oscuro={oscuro} />
+            {p.titulo && <p className="absolute left-0 right-0 top-[5.6%] text-center text-[10.5px] font-black">{p.titulo}</p>}
+            {p.elementos.map((el) => (
+              <Elemento
+                key={el.id}
+                el={el.id === paso.objetivo && escrito !== null ? { ...el, texto: escrito || ' ' } : el}
+                oscuro={oscuro && !(el.y >= 40 && p.elementos.some((x) => x.tipo === 'panel' && el.y >= x.y))}
+                onToque={() => onToque(el.id)}
+                marcado={marcas[el.id] ?? null}
+                escribiendo={el.id === paso.objetivo && escrito !== null}
+              />
+            ))}
           </motion.div>
-        )}
-        {p.titulo && <p className="absolute left-0 right-0 top-[3.5%] text-center text-[11px] font-black">{p.titulo}</p>}
-        {p.elementos.map((el) => (
-          <Elemento key={el.id} el={el} oscuro={oscuro && !(el.y >= 40 && p.elementos.some((x) => x.tipo === 'panel' && el.y >= x.y))} onToque={() => onToque(el.id)} marcado={marcas[el.id] ?? null} />
+        </AnimatePresence>
+        <div className="absolute left-1/2 top-1 z-30 h-3 w-14 -translate-x-1/2 rounded-full bg-black" />
+        {ondas.map((o) => (
+          <motion.span
+            key={o.id}
+            className="pointer-events-none absolute z-30 h-8 w-8 rounded-full bg-white/50"
+            style={{ left: o.x - 16, top: o.y - 16 }}
+            initial={{ scale: 0.2, opacity: 0.9 }}
+            animate={{ scale: 1.6, opacity: 0 }}
+            transition={{ duration: 0.5 }}
+          />
         ))}
         <AnimatePresence>
           {pista && objetivo && (
             <motion.div
-              key={paso.objetivo}
+              key={`${k}-${paso.objetivo}`}
               className="pointer-events-none absolute z-20"
               style={{ left: `${objetivo.x + objetivo.w / 2}%`, top: `${objetivo.y + objetivo.h / 2}%` }}
               initial={{ opacity: 0, x: 30, y: abajo ? -40 : 40 }}
@@ -186,40 +269,98 @@ function Celular({ paso, onToque, marcas, pista }: { paso: PasoSim; onToque: (id
   );
 }
 
-export default function Simulador({ consigna, pasos, alTerminar }: { consigna: string; pasos: PasoSim[]; alTerminar: (puntos: number) => void }) {
+const estrellasDe = (errores: number) => (errores === 0 ? 3 : errores <= 2 ? 2 : 1);
+
+export default function Simulador({
+  consigna,
+  pasos,
+  alTerminar,
+  hablar,
+}: {
+  consigna: string;
+  pasos: PasoSim[];
+  alTerminar: (puntos: number) => void;
+  /** Lee en voz alta la narración de un paso. */
+  hablar?: (clave: string) => void;
+}) {
   const [k, setK] = useState(0);
   const [errores, setErrores] = useState(0);
   const [marcas, setMarcas] = useState<Record<string, 'bien' | 'mal'>>({});
   const [pista, setPista] = useState(false);
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const [fin, setFin] = useState(false);
+  const [escrito, setEscrito] = useState<string | null>(null);
+  const [sinAyuda, setSinAyuda] = useState(false);
+  const [ronda, setRonda] = useState(0);
+  const [inicio, setInicio] = useState(() => Date.now());
+  const [segundos, setSegundos] = useState(0);
+  const [mejor, setMejor] = useState<{ estrellas: number; segundos: number } | null>(null);
+  const yaPuntuo = useRef(false);
+  const ocupado = useRef(false);
   const paso = pasos[Math.min(k, pasos.length - 1)];
 
-  // Si duda, a los 6 segundos aparece la mano.
+  // La voz lee cada paso (el primero ya lo dijo la consigna).
+  useEffect(() => {
+    if (fin || k === 0) return;
+    const clave = pasos[k]?.audio;
+    if (clave && hablar) hablar(clave);
+  }, [k, fin, pasos, hablar]);
+
+  // Si duda, a los 6 segundos aparece la mano (sin ayuda, solo si se equivoca).
   useEffect(() => {
     if (fin) return;
     setPista(false);
+    if (sinAyuda) return;
     const t = setTimeout(() => setPista(true), 6000);
     return () => clearTimeout(t);
-  }, [k, fin]);
+  }, [k, fin, sinAyuda, ronda]);
+
+  const avanzar = () => {
+    setMarcas({});
+    setEscrito(null);
+    ocupado.current = false;
+    if (k + 1 >= pasos.length) {
+      const s = Math.max(1, Math.round((Date.now() - inicio) / 1000));
+      setSegundos(s);
+      setFin(true);
+      sonido('fin');
+      const est = estrellasDe(errores);
+      setMejor((m) => (!m || est > m.estrellas || (est === m.estrellas && s < m.segundos) ? { estrellas: est, segundos: s } : m));
+      if (!yaPuntuo.current) {
+        yaPuntuo.current = true;
+        alTerminar(Math.max(5, 20 - errores * 3));
+      }
+    } else {
+      setK(k + 1);
+      setMensaje(null);
+    }
+  };
 
   const tocar = (id: string) => {
-    if (fin || marcas[id] === 'bien') return;
+    if (fin || ocupado.current) return;
     if (id === paso.objetivo) {
+      ocupado.current = true;
       sonido('tap');
       setMarcas({ [id]: 'bien' });
-      setMensaje({ ok: true, texto: paso.bien });
-      setTimeout(() => {
-        setMarcas({});
-        if (k + 1 >= pasos.length) {
-          setFin(true);
-          sonido('bien');
-          alTerminar(Math.max(5, 20 - errores * 3));
-        } else {
-          setK(k + 1);
-          setMensaje(null);
-        }
-      }, 1100);
+      setPista(false);
+      if (paso.escribir) {
+        // Se escribe solo, letra por letra.
+        const texto = paso.escribir;
+        let n = 0;
+        setEscrito('');
+        const t = setInterval(() => {
+          n += 2;
+          setEscrito(texto.slice(0, n));
+          if (n >= texto.length) {
+            clearInterval(t);
+            setMensaje({ ok: true, texto: paso.bien });
+            setTimeout(avanzar, 1100);
+          }
+        }, 45);
+      } else {
+        setMensaje({ ok: true, texto: paso.bien });
+        setTimeout(avanzar, 1100);
+      }
     } else {
       sonido('mal');
       setErrores((n) => n + 1);
@@ -230,43 +371,101 @@ export default function Simulador({ consigna, pasos, alTerminar }: { consigna: s
     }
   };
 
+  const repetir = (ayuda: boolean) => {
+    setK(0);
+    setErrores(0);
+    setMarcas({});
+    setMensaje(null);
+    setFin(false);
+    setEscrito(null);
+    setSinAyuda(!ayuda);
+    setRonda((r) => r + 1);
+    setInicio(Date.now());
+    ocupado.current = false;
+  };
+
+  const estrellas = estrellasDe(errores);
   return (
     <div className="relative flex min-h-full flex-col items-center justify-center gap-3 px-4 py-2 text-white">
       <div className="w-full">
-        <p className="text-xs font-black uppercase tracking-[0.25em] text-orange-300">
-          Simulador · paso {Math.min(k + 1, pasos.length)} de {pasos.length}
+        <p className="flex items-center justify-between text-xs font-black uppercase tracking-[0.25em] text-orange-300">
+          <span>
+            Simulador · paso {Math.min(k + 1, pasos.length)} de {pasos.length}
+          </span>
+          {sinAyuda && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[9px] tracking-wider text-white">Sin ayuda</span>}
         </p>
-        <p className="mt-1 text-[13px] font-semibold text-white/70">{consigna.replace(/^Simulador:\s*/, '')}</p>
+        <div className="mt-1.5 flex gap-1">
+          {pasos.map((_, j) => (
+            <span key={j} className={`h-1 flex-1 rounded-full ${j < k || fin ? 'bg-green-400' : j === k ? 'bg-orange-400' : 'bg-white/20'}`} />
+          ))}
+        </div>
+        <p className="mt-1.5 text-[13px] font-semibold text-white/70">{consigna.replace(/^Simulador:\s*/, '')}</p>
         <AnimatePresence mode="wait">
           <motion.p
-            key={fin ? 'fin' : k}
+            key={fin ? 'fin' : `${ronda}-${k}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="mt-1.5 text-[19px] font-black leading-tight"
+            className="mt-1 text-[19px] font-black leading-tight"
           >
             {fin ? '¡Lo lograste!' : paso.instruccion}
           </motion.p>
         </AnimatePresence>
       </div>
-      <Celular paso={paso} onToque={tocar} marcas={marcas} pista={pista && !fin} />
-      <div className="min-h-[38px] w-full text-center">
-        <AnimatePresence mode="wait">
-          {mensaje && (
-            <motion.p
-              key={mensaje.texto}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className={`text-[13px] font-bold ${mensaje.ok ? 'text-green-300' : 'text-red-300'}`}
-            >
-              {mensaje.ok ? '✓ ' : ''}
-              {mensaje.texto}
-            </motion.p>
+      {fin ? (
+        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex w-full flex-col items-center rounded-3xl bg-white/10 p-5 text-center">
+          <div className="flex gap-1 text-4xl">
+            {[1, 2, 3].map((n) => (
+              <motion.span
+                key={n}
+                initial={{ scale: 0, rotate: -40 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ delay: 0.2 * n, type: 'spring', stiffness: 260, damping: 12 }}
+                className={n <= estrellas ? '' : 'opacity-25 grayscale'}
+              >
+                ⭐
+              </motion.span>
+            ))}
+          </div>
+          <p className="mt-2 text-sm font-bold">
+            {pasos.length} pasos en {segundos} s · {errores === 0 ? 'sin errores' : `${errores} ${errores === 1 ? 'error' : 'errores'}`}
+          </p>
+          {mejor && ronda > 0 && (
+            <p className="mt-0.5 text-xs text-white/60">
+              Tu mejor marca: {'⭐'.repeat(mejor.estrellas)} en {mejor.segundos} s
+            </p>
           )}
-        </AnimatePresence>
-        {fin && <p className="mt-1 text-[10px] text-white/50">Simulador de Easycomex: en la app los botones pueden cambiar de lugar o de nombre.</p>}
-      </div>
+          <div className="mt-4 flex w-full flex-col gap-2">
+            <button type="button" onClick={() => repetir(false)} className="rounded-2xl bg-white px-4 py-2.5 text-sm font-black text-primary">
+              🏁 Repetir sin ayuda
+            </button>
+            <button type="button" onClick={() => repetir(true)} className="rounded-2xl bg-white/15 px-4 py-2.5 text-sm font-bold">
+              Repetir con ayuda
+            </button>
+          </div>
+          <p className="mt-3 text-[10px] text-white/50">Simulador de Easycomex: en la app los botones pueden cambiar de lugar o de nombre.</p>
+        </motion.div>
+      ) : (
+        <Celular paso={paso} k={ronda * 100 + k} onToque={tocar} marcas={marcas} pista={pista} escrito={escrito} />
+      )}
+      {!fin && (
+        <div className="min-h-[38px] w-full text-center">
+          <AnimatePresence mode="wait">
+            {mensaje && (
+              <motion.p
+                key={mensaje.texto}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className={`text-[13px] font-bold ${mensaje.ok ? 'text-green-300' : 'text-red-300'}`}
+              >
+                {mensaje.ok ? '✓ ' : ''}
+                {mensaje.texto}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
     </div>
   );
 }

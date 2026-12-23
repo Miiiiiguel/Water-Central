@@ -21,6 +21,16 @@ export const esReto = (e: Escena) => !TIPOS_VOZ.has(e.tipo);
 
 /** La voz también lee la consigna de cada reto (no las respuestas). */
 function retoNarrado(a: Actividad): Escena {
+  if (a.tipo === 'simulador') {
+    // La voz guía cada paso: el primero va junto con la consigna.
+    const pasos = a.pasos.map((p, k) => {
+      if (k === 0) return { ...p };
+      const vp = paraVoz(p.instruccion);
+      return { ...p, voz: vp, audio: claveAudio(vp) };
+    });
+    const v = paraVoz(`Reto. ${a.consigna.replace(/^Simulador:\s*/, 'En el simulador: ')} ${a.pasos[0].instruccion}`);
+    return { ...a, pasos, voz: v, audio: claveAudio(v) };
+  }
   const texto = a.tipo === 'pregunta' ? a.pregunta : a.consigna;
   const v = paraVoz(`Reto. ${texto}`);
   return { ...a, voz: v, audio: claveAudio(v) };
@@ -143,9 +153,11 @@ export function narraciones(): Map<string, { texto: string; gratis: boolean }> {
   for (const m of MODULOS) {
     for (const l of m.lecciones) {
       for (const e of escenasDe(l)) {
-        if (e.audio && e.voz) {
-          const previo = indice.get(e.audio);
-          indice.set(e.audio, { texto: e.voz, gratis: m.gratis || Boolean(previo?.gratis) });
+        const voces: { audio?: string; voz?: string }[] = [e, ...(e.tipo === 'simulador' ? e.pasos : [])];
+        for (const x of voces) {
+          if (!x.audio || !x.voz) continue;
+          const previo = indice.get(x.audio);
+          indice.set(x.audio, { texto: x.voz, gratis: m.gratis || Boolean(previo?.gratis) });
         }
       }
     }
