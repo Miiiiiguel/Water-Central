@@ -47,8 +47,18 @@ const conVoz = (e: EscenaVoz, voz: string): Escena => {
 };
 
 /** Corta un párrafo largo en frases de hasta ~200 caracteres, sin partir oraciones. */
+// Abreviaturas con punto que no terminan la frase.
+const ABREVIATURAS: [RegExp, string, string][] = [
+  [/EE\. ?UU\./g, 'EE§ UU§', 'EE. UU.'],
+  [/p\. ?ej\./g, 'p§ ej§', 'p. ej.'],
+  [/etc\.(?=\s+[a-záéíóúñ])/g, 'etc§', 'etc.'],
+];
+
 export function trozos(texto: string, max = 200): string[] {
-  const frases = texto.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g)?.map((f) => f.trim()).filter(Boolean) ?? [texto];
+  let t = texto;
+  for (const [re, tapado] of ABREVIATURAS) t = t.replace(re, tapado);
+  const destapar = (s: string) => ABREVIATURAS.reduce((x, [, tapado, real]) => x.split(tapado).join(real), s);
+  const frases = (t.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g)?.map((f) => f.trim()).filter(Boolean) ?? [t]).map(destapar);
   const out: string[] = [];
   let actual = '';
   for (const f of frases) {

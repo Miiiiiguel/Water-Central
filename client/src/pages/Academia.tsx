@@ -3,6 +3,7 @@ import { Link, useRoute } from 'wouter';
 import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { escenarioPara, type IdEscenario } from '@/components/academia/escenarios';
 import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen, avanceVideo, enviarRepaso, esActividad, logrosDe, ultimoVideo, type Escena, type Logro } from '@/lib/academia';
 import { checkoutMessage, fetchCatalog, startCheckout } from '@/lib/checkout';
 import { trackInitiateCheckout } from '@/lib/analytics';
@@ -69,6 +70,23 @@ function Contenido({ bloques }: { bloques: Bloque[] }) {
   );
 }
 
+// Miniatura tipo video para cada lección, según el tema.
+const PORTADAS: Record<IdEscenario, [string, string]> = {
+  feed: ['📱', 'from-fuchsia-500 to-purple-700'],
+  tienda: ['🛒', 'from-orange-400 to-rose-600'],
+  busqueda: ['🔎', 'from-sky-400 to-indigo-600'],
+  anuncios: ['📈', 'from-amber-400 to-orange-600'],
+  envio: ['✈️', 'from-cyan-400 to-blue-700'],
+  dinero: ['💰', 'from-emerald-400 to-green-700'],
+  datos: ['📊', 'from-indigo-400 to-violet-700'],
+  resenas: ['⭐', 'from-yellow-400 to-amber-600'],
+  calendario: ['📅', 'from-rose-400 to-red-600'],
+  mundo: ['🌎', 'from-teal-400 to-sky-700'],
+  marca: ['🛡️', 'from-blue-400 to-indigo-700'],
+  ia: ['✨', 'from-violet-400 to-purple-800'],
+  idea: ['💡', 'from-orange-400 to-pink-600'],
+};
+
 function FilaLeccion({
   l,
   n,
@@ -125,9 +143,19 @@ function FilaLeccion({
           type="button"
           onClick={onVer}
           aria-label={es ? 'Ver lección interactiva' : 'Watch interactive lesson'}
-          className="tap-scale-sm flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-glow"
+          className={`tap-scale-sm relative flex h-[58px] w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br text-white shadow-md ${PORTADAS[escenarioPara(l.titulo)][1]}`}
         >
-          <Play size={17} className="ml-0.5" fill="currentColor" />
+          <span className="flex flex-col items-center gap-0.5">
+            <span className="text-[16px] leading-none">{PORTADAS[escenarioPara(l.titulo)][0]}</span>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/90 text-primary">
+              <Play size={10} className="ml-0.5" fill="currentColor" />
+            </span>
+          </span>
+          {avance && !hecha && (
+            <span className="absolute inset-x-0 bottom-0 h-1 bg-black/30">
+              <span className="block h-full bg-white" style={{ width: `${(avance.escena / avance.total) * 100}%` }} />
+            </span>
+          )}
         </button>
       )}
       </div>

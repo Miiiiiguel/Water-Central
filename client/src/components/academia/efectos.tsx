@@ -229,3 +229,107 @@ export function Presentador({ hablando }: { hablando: boolean }) {
     </div>
   );
 }
+
+// ── Música de fondo (se genera aquí: acordes suaves y un arpegio) ──
+// Baja sola cuando habla la voz. Sin archivos ni licencias de por medio.
+
+const ACORDES = [
+  [261.63, 329.63, 392.0, 493.88], // Do maj7
+  [220.0, 261.63, 329.63, 392.0], // La m7
+  [174.61, 220.0, 261.63, 329.63], // Fa maj7
+  [196.0, 246.94, 293.66, 392.0], // Sol
+];
+const COMPAS = 4; // segundos por acorde
+let musica: { salida: GainNode; reloj: ReturnType<typeof setInterval>; siguiente: number; paso: number } | null = null;
+
+function programarAcorde(c: AudioContext, salida: GainNode, inicio: number, acorde: number[], paso: number) {
+  // Colchón: cada nota con dos osciladores apenas desafinados.
+  for (const f of acorde) {
+    for (const desafino of [-4, 4]) {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      o.detune.value = desafino;
+      g.gain.setValueAtTime(0, inicio);
+      g.gain.linearRampToValueAtTime(0.018, inicio + 1.2);
+      g.gain.setValueAtTime(0.018, inicio + COMPAS - 0.6);
+      g.gain.linearRampToValueAtTime(0, inicio + COMPAS + 0.4);
+      o.connect(g).connect(salida);
+      o.start(inicio);
+      o.stop(inicio + COMPAS + 0.5);
+    }
+  }
+  // Bajo.
+  const b = c.createOscillator();
+  const gb = c.createGain();
+  b.type = 'sine';
+  b.frequency.value = acorde[0] / 2;
+  gb.gain.setValueAtTime(0, inicio);
+  gb.gain.linearRampToValueAtTime(0.05, inicio + 0.3);
+  gb.gain.exponentialRampToValueAtTime(0.004, inicio + COMPAS);
+  b.connect(gb).connect(salida);
+  b.start(inicio);
+  b.stop(inicio + COMPAS + 0.1);
+  // Arpegio liviano, un compás sí y uno no.
+  if (paso % 2 === 1) {
+    const orden = [0, 2, 1, 3, 2, 1, 3, 2];
+    orden.forEach((n, k) => {
+      const t = inicio + k * (COMPAS / 8);
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'sine';
+      o.frequency.value = acorde[n] * 2;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.022, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.45);
+      o.connect(g).connect(salida);
+      o.start(t);
+      o.stop(t + 0.5);
+    });
+  }
+}
+
+export function iniciarMusica() {
+  const c = ctx;
+  if (!c || musica) return;
+  if (c.state === 'suspended') void c.resume();
+  const filtro = c.createBiquadFilter();
+  filtro.type = 'lowpass';
+  filtro.frequency.value = 1400;
+  const salida = c.createGain();
+  salida.gain.setValueAtTime(0, c.currentTime);
+  salida.gain.linearRampToValueAtTime(1, c.currentTime + 2);
+  salida.connect(filtro).connect(c.destination);
+  const m = { salida, reloj: setInterval(() => {}, 1000), siguiente: c.currentTime + 0.1, paso: 0 };
+  const programar = () => {
+    // Deja programado lo que viene en los próximos segundos.
+    while (m.siguiente < c.currentTime + COMPAS * 1.5) {
+      programarAcorde(c, salida, m.siguiente, ACORDES[m.paso % ACORDES.length], m.paso);
+      m.siguiente += COMPAS;
+      m.paso++;
+    }
+  };
+  clearInterval(m.reloj);
+  m.reloj = setInterval(programar, 1000);
+  programar();
+  musica = m;
+}
+
+export function detenerMusica() {
+  const c = ctx;
+  if (!c || !musica) return;
+  const m = musica;
+  musica = null;
+  clearInterval(m.reloj);
+  m.salida.gain.cancelScheduledValues(c.currentTime);
+  m.salida.gain.setTargetAtTime(0, c.currentTime, 0.25);
+  setTimeout(() => m.salida.disconnect(), 1500);
+}
+
+/** Con voz, la música baja; sin voz, vuelve. */
+export function bajarMusica(hablando: boolean) {
+  const c = ctx;
+  if (!c || !musica) return;
+  musica.salida.gain.setTargetAtTime(hablando ? 0.35 : 1, c.currentTime, 0.3);
+}

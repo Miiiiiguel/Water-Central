@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, GraduationCap, Lightbulb, Pause, Play, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, GraduationCap, Lightbulb, Music, Pause, Play, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { avanceVideo, esActividad, guardarAvanceVideo, obtenerTiempos, obtenerVoz, type Actividad, type Escena, type EscenaVoz, type ProductoMini } from '@/lib/academia';
-import { CifraGrande, Confeti, Ilustracion, Presentador, cifraDe, prepararSonidos, silenciarSonidos, sonido } from './efectos';
+import { CifraGrande, Confeti, Ilustracion, Presentador, bajarMusica, cifraDe, detenerMusica, iniciarMusica, prepararSonidos, silenciarSonidos, sonido } from './efectos';
+import { Escenario, escenariosDe, type IdEscenario } from './escenarios';
 
 // El «video» interactivo de una lección: escenas animadas con voz en off,
 // texto que se ilumina mientras se narra y retos que detienen la
@@ -69,33 +70,31 @@ function Mas({ n }: { n: number }) {
 
 // ── Escenas narradas ──
 
-function VistaVoz({ e, avance, numero }: { e: EscenaVoz; avance: number; numero: number }) {
+function VistaVoz({ e, avance, numero, escenario }: { e: EscenaVoz; avance: number; numero: number; escenario: IdEscenario }) {
   if (e.tipo === 'portada') {
     return (
       <div className="flex min-h-full flex-col py-3 items-center justify-center px-7 text-center text-white">
-        <motion.div
-          initial={{ scale: 0.6, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 160, damping: 14 }}
-          className="relative mb-8 flex h-24 w-24 items-center justify-center rounded-[28px] bg-gradient-to-br from-orange-400 to-orange-600 shadow-[0_0_60px_rgba(249,115,22,0.6)]"
-        >
-          <GraduationCap size={46} />
-          <motion.span
-            className="absolute inset-0 rounded-[28px] border-2 border-orange-300"
-            animate={{ scale: [1, 1.35], opacity: [0.8, 0] }}
-            transition={{ duration: 1.6, repeat: Infinity }}
-          />
-        </motion.div>
+        <div className="relative mb-7 w-full">
+          <Escenario id={escenario} avance={avance} />
+          <motion.div
+            initial={{ scale: 0, rotate: -30 }}
+            animate={{ scale: 1, rotate: -8 }}
+            transition={{ delay: 0.5, type: 'spring', stiffness: 200, damping: 12 }}
+            className="absolute -left-1 -top-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 shadow-[0_0_30px_rgba(249,115,22,0.6)]"
+          >
+            <GraduationCap size={24} />
+          </motion.div>
+        </div>
         <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">
           Lección {numero}
         </motion.p>
-        <motion.h2 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-3 text-[32px] font-black leading-[1.05]">
+        <motion.h2 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-2 text-[28px] font-black leading-[1.08]">
           {e.titulo}
         </motion.h2>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-4 text-sm font-semibold text-white/70">
           {e.subtitulo}
         </motion.p>
-        <p className="absolute bottom-24 font-logo text-lg tracking-tight">
+        <p className="mt-6 font-logo text-base tracking-tight text-white/80">
           <span className="text-orange-400">easy</span>comex
         </p>
       </div>
@@ -107,9 +106,16 @@ function VistaVoz({ e, avance, numero }: { e: EscenaVoz; avance: number; numero:
     const cifra = cifraDe(e.texto);
     const larga = e.texto.length > 150;
     return (
-      <div className="flex min-h-full flex-col justify-center gap-5 px-7 py-3">
-        {cifra ? <CifraGrande cifra={cifra} /> : <Ilustracion texto={e.texto} />}
-        <p className={`${larga ? 'text-[23px]' : 'text-[27px]'} font-black leading-[1.22] tracking-tight`}>
+      <div className="flex min-h-full flex-col justify-center gap-5 px-6 py-3">
+        <div className="relative">
+          <Escenario id={escenario} avance={avance} />
+          {cifra && (
+            <div className="absolute -bottom-5 -right-1 rotate-[-6deg] rounded-2xl bg-[#1c1438]/90 px-3 py-1 shadow-xl ring-2 ring-orange-400/70">
+              <CifraGrande cifra={cifra} />
+            </div>
+          )}
+        </div>
+        <p className={`${larga ? 'text-[21px]' : 'text-[24px]'} font-black leading-[1.22] tracking-tight`}>
           {ps.map((p, i) => {
             const numero = /\d|US\$|%/.test(p);
             return (
@@ -888,6 +894,17 @@ export default function Reproductor({
   const [fiesta, setFiesta] = useState(0);
   const [cuenta, setCuenta] = useState<number | null>(null);
   const [avance, setAvance] = useState(0);
+  const escenarios = useMemo(
+    () => escenariosDe(escenas.map((x) => (x.tipo === 'portada' ? x.titulo : x.tipo === 'idea' ? x.texto : null))),
+    [escenas]
+  );
+  const [conMusica, setConMusica] = useState(() => {
+    try {
+      return localStorage.getItem('easycomex-academia-musica') !== 'no';
+    } catch {
+      return true;
+    }
+  });
   const [pausado, setPausado] = useState(false);
   const [silencio, setSilencio] = useState(false);
   const [velocidad, setVelocidad] = useState(1);
@@ -1052,7 +1069,25 @@ export default function Reproductor({
   }, [silencio]);
 
   // Al cerrar, que no siga sonando.
-  useEffect(() => () => elAudio().pause(), []);
+  useEffect(
+    () => () => {
+      elAudio().pause();
+      detenerMusica();
+    },
+    []
+  );
+
+  // Música de fondo: suena salvo que esté en pausa, en silencio o apagada.
+  useEffect(() => {
+    try {
+      localStorage.setItem('easycomex-academia-musica', conMusica ? 'si' : 'no');
+    } catch {
+      // sin almacenamiento
+    }
+    if (conMusica && !silencio && !pausado) iniciarMusica();
+    else detenerMusica();
+  }, [conMusica, silencio, pausado]);
+  useEffect(() => bajarMusica(hablando), [hablando]);
 
   // Teclado en computador.
   useEffect(() => {
@@ -1257,7 +1292,9 @@ export default function Reproductor({
                   </p>
                 </div>
               ) : (
-                <VistaVoz e={e as EscenaVoz} avance={avance} numero={numero} />
+                <motion.div className="h-full" initial={{ scale: 1 }} animate={{ scale: 1.035 }} transition={{ duration: 12, ease: 'linear' }}>
+                  <VistaVoz e={e as EscenaVoz} avance={avance} numero={numero} escenario={escenarios[i] ?? 'idea'} />
+                </motion.div>
               )}
             </motion.div>
           </AnimatePresence>
@@ -1332,6 +1369,18 @@ export default function Reproductor({
               </button>
               <button type="button" aria-label="Sonido" onClick={() => setSilencio((s) => !s)} className="rounded-full bg-white/15 p-2.5 text-white">
                 {silencio ? <VolumeX size={18} /> : <Volume2 size={18} />}
+              </button>
+              <button
+                type="button"
+                aria-label={conMusica ? 'Apagar música' : 'Prender música'}
+                onClick={() => {
+                  prepararSonidos();
+                  setConMusica((m) => !m);
+                }}
+                className={`relative rounded-full p-2.5 text-white ${conMusica ? 'bg-white/25' : 'bg-white/10 opacity-60'}`}
+              >
+                <Music size={18} />
+                {!conMusica && <span className="absolute left-2 right-2 top-1/2 h-0.5 -rotate-45 bg-white" />}
               </button>
               <button type="button" onClick={() => setVelocidad((v) => (v === 1 ? 1.25 : v === 1.25 ? 1.5 : 1))} className="min-w-[48px] rounded-full bg-white/15 px-2.5 py-2 text-xs font-black text-white">
                 {velocidad}×

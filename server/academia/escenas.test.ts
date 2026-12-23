@@ -71,6 +71,12 @@ describe('lecciones interactivas', () => {
     }
   });
 
+  it('no corta frases en abreviaturas como EE. UU.', () => {
+    const t = trozos('Hay tiendas en Norteamérica (EE. UU., Canadá y México) y en Europa. ' + 'x'.repeat(190) + '.');
+    expect(t[0]).toContain('EE. UU., Canadá');
+    expect(t.every((x) => !x.startsWith(','))).toBe(true);
+  });
+
   it('saca cuándo empieza cada palabra de los tiempos por letra', () => {
     const letras = [...'Hola  mundo ya'];
     const inicios = letras.map((_, k) => k * 0.1);
