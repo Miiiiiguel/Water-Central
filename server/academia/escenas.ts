@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { ACTIVIDADES, type Actividad } from './actividades';
+import { actividadesDe, type Actividad } from './actividades';
 import { MODULOS, type Leccion } from './contenido';
 
 // Cada lección como un «video» interactivo: escenas animadas con voz en off
@@ -89,7 +89,7 @@ export function escenasDe(l: Leccion): Escena[] {
 
   // Las actividades van repartidas: la primera a mitad de la lección y el
   // resto justo antes del cierre.
-  const acts = ACTIVIDADES[l.id] ?? [];
+  const acts = actividadesDe(l.id);
   const mitad = Math.max(1, Math.ceil(contenido.length / 2));
   const cuerpo = acts.length > 1 ? [...contenido.slice(0, mitad), acts[0], ...contenido.slice(mitad), ...acts.slice(1)] : [...contenido, ...acts];
 

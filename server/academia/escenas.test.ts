@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MODULOS } from './contenido';
-import { ACTIVIDADES } from './actividades';
+import { ACTIVIDADES, actividadesDe, type Actividad } from './actividades';
 import { escenasDe, narraciones, paraVoz, trozos } from './escenas';
 import { racha } from './route';
 
@@ -32,6 +32,30 @@ describe('lecciones interactivas', () => {
           const u0 = a.precio - a.costo - a.precio * ((a.comisionPlataforma + a.comisionCreador) / 100) - a.envio - a.pauta;
           expect((u0 / a.precio) * 100).toBeLessThan(a.meta);
         }
+      }
+    }
+  });
+
+  it('los retos del módulo de Amazon se pueden ganar y los de datos reales vienen completos', () => {
+    const margen = (a: Extract<Actividad, { tipo: 'margen' }>, precio: number, costo: number) =>
+      ((precio - costo - precio * ((a.comisionPlataforma + a.comisionCreador) / 100) - a.envio - a.pauta) / precio) * 100;
+    const todos = MODULOS.find((m) => m.id === 'amazon')!.lecciones.flatMap((l) => actividadesDe(l.id));
+    const tipos = new Set(todos.map((a) => a.tipo));
+    for (const t of ['duelo', 'mercado', 'acos', 'reposicion', 'tarjetas', 'margen']) expect(tipos.has(t as Actividad['tipo'])).toBe(true);
+    for (const a of todos) {
+      if (a.tipo === 'duelo') {
+        expect(a.rondas.length).toBeGreaterThanOrEqual(2);
+        for (const r of a.rondas) expect(r.a.ventasMes).not.toBe(r.b.ventasMes);
+      }
+      if (a.tipo === 'mercado') for (const c of a.categorias) expect(c.top.length).toBe(5);
+      if (a.tipo === 'acos') {
+        expect((a.cpc / ((a.conversion / 100) * a.precio)) * 100).toBeGreaterThan(a.margenAntes);
+        expect((0.2 / (0.2 * a.precio)) * 100).toBeLessThan(a.margenAntes);
+      }
+      if (a.tipo === 'reposicion') expect((a.ventasSemana * a.semanasReposicion) % (a.ventasSemana / 2)).toBe(0);
+      if (a.tipo === 'margen' && a.producto) {
+        expect(margen(a, a.precio, a.costo)).toBeLessThan(a.meta);
+        expect(margen(a, a.precio, 1)).toBeGreaterThanOrEqual(a.meta);
       }
     }
   });

@@ -3,6 +3,18 @@
 // práctica (dan puntos, no certificado), así que sus respuestas sí viajan
 // al navegador; las de la evaluación final no.
 
+/** Un producto real de Amazon EE. UU., para los retos con datos de verdad. */
+export interface ProductoMini {
+  titulo: string;
+  marca: string | null;
+  imagen: string | null;
+  precio: number;
+  calificacion: number | null;
+  resenas: number | null;
+  /** Compras del último mes según Amazon (aproximadas: «10 mil+»). */
+  ventasMes: number;
+}
+
 export type Actividad =
   | { tipo: 'pregunta'; pregunta: string; opciones: string[]; correcta: number; explicacion: string }
   | { tipo: 'ordenar'; consigna: string; /** En el orden correcto; el navegador los baraja. */ items: string[]; explicacion: string }
@@ -21,13 +33,31 @@ export type Actividad =
       pauta: number;
       /** Margen (en %) que hay que alcanzar moviendo precio y costo. */
       meta: number;
-    };
+      /** Si es un producto real: se muestra y el precio queda fijo. */
+      producto?: ProductoMini;
+    }
+  /** ¿Cuál de los dos vende más? Productos reales, varias rondas. */
+  | { tipo: 'duelo'; consigna: string; rondas: { a: ProductoMini; b: ProductoMini; explicacion: string }[] }
+  /** Explorar el top real de una categoría y decidir si hay espacio para entrar. */
+  | {
+      tipo: 'mercado';
+      consigna: string;
+      categorias: { id: string; nombre: string; top: ProductoMini[]; marcas: number; liderPct: number; lider: string }[];
+    }
+  /** ACoS = costo por clic ÷ (conversión × precio): bajarlo de la línea de equilibrio. */
+  | { tipo: 'acos'; consigna: string; precio: number; margenAntes: number; cpc: number; conversion: number }
+  /** Cuándo pedir más inventario para no quedarse sin stock. */
+  | { tipo: 'reposicion'; consigna: string; ventasSemana: number; semanasReposicion: number; stock: number; pedido: number }
+  /** Tarjetas que se voltean (glosario). */
+  | { tipo: 'tarjetas'; consigna: string; tarjetas: { frente: string; reverso: string }[] };
 
 const vf = (consigna: string, ...tarjetas: [string, boolean, string][]): Actividad => ({
   tipo: 'vf',
   consigna,
   tarjetas: tarjetas.map(([texto, verdadero, porque]) => ({ texto, verdadero, porque })),
 });
+
+import { retosConDatos } from './datosAmazon';
 
 const MARGEN_SHOP: Actividad = {
   tipo: 'margen',
@@ -156,6 +186,25 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
       ['Con FBM Amazon atiende tus devoluciones.', false, 'Con FBM tú guardas, despachas y atiendes.'],
       ['En FBA conviene mandar el inventario de todo el año de una vez.', false, 'El almacenamiento castiga el inventario quieto: manda dos o tres meses.']),
   ],
+  'am-glosario': [
+    {
+      tipo: 'tarjetas',
+      consigna: 'Toca cada tarjeta para ver qué significa.',
+      tarjetas: [
+        { frente: 'ASIN', reverso: 'El código único de cada producto en Amazon. Lo asigna Amazon al crear el listing.' },
+        { frente: 'FNSKU', reverso: 'La etiqueta que pegas en cada unidad para que Amazon sepa que es tuya en su bodega.' },
+        { frente: 'BSR', reverso: 'El ranking de ventas en la categoría: 1 es el que más vende. Cambia cada hora.' },
+        { frente: 'Buy Box', reverso: 'El botón «Agregar al carrito». Si varios venden lo mismo, Amazon decide quién se lo gana.' },
+        { frente: 'ACoS', reverso: 'Gasto en anuncios ÷ ventas de esos anuncios. Debe quedar por debajo de tu margen.' },
+        { frente: 'TACoS', reverso: 'Gasto en anuncios ÷ todas tus ventas. Si baja con el tiempo, creces sin depender de la pauta.' },
+        { frente: 'Vine', reverso: 'El programa oficial de Amazon para conseguir las primeras reseñas con muestras.' },
+        { frente: 'A+', reverso: 'El contenido de marca con imágenes debajo del listing. Requiere marca registrada.' },
+      ],
+    },
+    vf('¿Verdadero o falso?',
+      ['El BSR 1 es el producto que menos vende.', false, 'Es al revés: 1 es el que más vende de la categoría.'],
+      ['Si nadie más vende tu marca, la Buy Box es tuya.', true, 'Sin otros vendedores del mismo producto, no hay a quién disputársela.']),
+  ],
   'am-numeros': [
     { tipo: 'margen', consigna: 'Este producto pierde plata en Amazon. Mueve el precio y el costo hasta dejar al menos 20 % de margen después de comisión, tarifa FBA y publicidad.', precio: 18, costo: 6, comisionPlataforma: 15, comisionCreador: 0, envio: 5.5, etiquetaEnvio: 'Tarifa de logística FBA', pauta: 4, meta: 20 },
   ],
@@ -164,6 +213,7 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
     { tipo: 'ordenar', consigna: 'Ordena una viñeta que vende: de lo más importante a lo menos.', items: ['El beneficio', 'El porqué', 'El detalle técnico'], explicacion: 'Primero lo que gana el cliente; después cómo lo logras.' },
   ],
   'am-inventario': [
+    { tipo: 'reposicion', consigna: 'Vendes 120 unidades a la semana y reponer tarda 8 semanas. Elige cuándo pedir el próximo lote para no quedarte sin inventario… ni llenar la bodega de más.', ventasSemana: 120, semanasReposicion: 8, stock: 1800, pedido: 1500 },
     { tipo: 'ordenar', consigna: 'Ordena el camino del inventario hasta Amazon.', items: ['Crear el envío en Seller Central', 'Etiquetar cada unidad y cada caja', 'Despachar con tu agente de carga', 'Pasar la aduana de EE. UU.', 'Amazon recibe en su bodega'], explicacion: 'Amazon te dice a qué bodega va; tú etiquetas, importas y entregas.' },
     { tipo: 'pregunta', pregunta: 'Vendes 100 unidades a la semana y te quedan 800. ¿Qué haces?', opciones: ['Pido reposición ya', 'Espero a que se acaben', 'Subo el precio para que no se agoten'], correcta: 0, explicacion: 'Te quedan unas 8 semanas: es el momento de pedir, porque reponer tarda de 6 a 10.' },
   ],
@@ -174,6 +224,7 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
       ['Mandar a tus seguidores de TikTok a tu listing.', true, 'El tráfico de afuera ayuda al lanzamiento.']),
   ],
   'am-ppc': [
+    { tipo: 'acos', consigna: 'Tu producto cuesta US$25 y antes de publicidad te deja 30 %. Con estos anuncios pierdes plata: baja la puja por clic o mejora el listing (conversión) hasta que el ACoS quede por debajo del 30 %.', precio: 25, margenAntes: 30, cpc: 1.5, conversion: 8 },
     { tipo: 'pregunta', pregunta: 'Gastaste 30 dólares en anuncios y vendiste 120 con ellos. ¿Cuál es tu ACoS?', opciones: ['4 %', '25 %', '30 %', '90 %'], correcta: 1, explicacion: '30 ÷ 120 = 25 %. Si tu margen antes de publicidad es mayor, ganas plata.' },
     { tipo: 'ordenar', consigna: 'Ordena cómo arrancar la publicidad.', items: ['Campaña automática', 'Revisar qué búsquedas venden', 'Pasarlas a una campaña manual', 'Excluir las que gastan sin vender'], explicacion: 'Amazon descubre las búsquedas; tú te quedas con las que venden.' },
   ],
@@ -189,3 +240,12 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
     { tipo: 'ordenar', consigna: 'Ordena la validación antes de abrir la cuenta.', items: ['Buscar el producto en Amazon con Marco Polo', 'Ver cuántas marcas se reparten las ventas', 'Sacar la partida y el arancel', 'Hacer el análisis financiero con el canal Amazon'], explicacion: 'De la demanda a los números: si dan en el escenario conservador, adelante.' },
   ],
 };
+
+/** Los retos de una lección: los fijos más los armados con datos reales de Amazon. */
+export function actividadesDe(leccionId: string): Actividad[] {
+  const fijos = ACTIVIDADES[leccionId] ?? [];
+  const datos = retosConDatos(leccionId);
+  // El reto con datos reales va primero (a mitad de la lección), salvo en
+  // «los números», donde primero se practica con el ejemplo.
+  return leccionId === 'am-numeros' ? [...fijos, ...datos] : [...datos, ...fijos];
+}

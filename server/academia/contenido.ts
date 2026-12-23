@@ -494,8 +494,25 @@ export const MODULOS: Modulo[] = [
         ],
       },
       {
+        id: 'am-glosario',
+        titulo: '2. Las palabras de Amazon',
+        minutos: 6,
+        bloques: [
+          { t: 'p', texto: 'Amazon tiene su propio idioma. Estas son las palabras que vas a ver todos los días en Seller Central:' },
+          { t: 'lista', items: [
+            'ASIN: el código único de cada producto en Amazon.',
+            'FNSKU: la etiqueta que identifica tus unidades en la bodega de Amazon.',
+            'BSR: el ranking de ventas de la categoría; 1 es el que más vende.',
+            'Buy Box: el botón de compra; si varios venden lo mismo, Amazon decide quién se lo gana.',
+            'ACoS y TACoS: cuánto de tus ventas se va en publicidad.',
+            'Vine y A+: el programa oficial de reseñas y el contenido de marca del listing.',
+          ] },
+          { t: 'tip', texto: 'No hace falta memorizarlas hoy: en las próximas lecciones las vas a usar una por una.' },
+        ],
+      },
+      {
         id: 'am-cuenta',
-        titulo: '2. Abrir la cuenta de vendedor y registrar la marca',
+        titulo: '3. Abrir la cuenta de vendedor y registrar la marca',
         minutos: 10,
         bloques: [
           { t: 'p', texto: 'Para vender en Amazon EE. UU. se abre una cuenta en Seller Central. Se puede abrir desde Latinoamérica con una empresa o como persona, pero vender en serio pide una empresa.' },
@@ -512,7 +529,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-fba',
-        titulo: '3. FBA o FBM: quién guarda y despacha',
+        titulo: '4. FBA o FBM: quién guarda y despacha',
         minutos: 10,
         bloques: [
           { t: 'p', texto: 'Hay dos maneras de despachar en Amazon. Con FBA mandas tu inventario a las bodegas de Amazon y Amazon lo guarda, lo empaca, lo envía, atiende al cliente y maneja las devoluciones. Con FBM tú guardas y despachas cada pedido.' },
@@ -526,7 +543,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-numeros',
-        titulo: '4. Los números en Amazon: comisiones y tarifas',
+        titulo: '5. Los números en Amazon: comisiones y tarifas',
         minutos: 12,
         bloques: [
           { t: 'p', texto: 'Antes de mandar una sola unidad, haz los números con todo lo que Amazon descuenta de cada venta:' },
@@ -543,7 +560,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-listing',
-        titulo: '5. El listing que vende: título, viñetas e imágenes',
+        titulo: '6. El listing que vende: título, viñetas e imágenes',
         minutos: 12,
         bloques: [
           { t: 'p', texto: 'El listing es tu vitrina. El cliente decide en segundos mirando la imagen principal, el título, el precio y las estrellas.' },
@@ -559,7 +576,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-inventario',
-        titulo: '6. Importar y mandar el inventario a Amazon',
+        titulo: '7. Importar y mandar el inventario a Amazon',
         minutos: 12,
         bloques: [
           { t: 'p', texto: 'Amazon no importa por ti: tú traes la mercancía a EE. UU. y la entregas en su bodega. Amazon no actúa como importador, así que necesitas un importador registrado, propio o de un agente de carga.' },
@@ -576,7 +593,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-lanzamiento',
-        titulo: '7. Lanzar el producto y conseguir las primeras reseñas',
+        titulo: '8. Lanzar el producto y conseguir las primeras reseñas',
         minutos: 10,
         bloques: [
           { t: 'p', texto: 'Un producto nuevo no tiene ventas ni reseñas, y sin eso Amazon no lo muestra. El lanzamiento es para romper ese círculo en las primeras semanas.' },
@@ -591,7 +608,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-ppc',
-        titulo: '8. Publicidad en Amazon: campañas y ACoS',
+        titulo: '9. Publicidad en Amazon: campañas y ACoS',
         minutos: 12,
         bloques: [
           { t: 'p', texto: 'En Amazon pagas por clic cuando alguien toca tu anuncio. Hay tres formatos principales:' },
@@ -607,7 +624,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-cuenta-sana',
-        titulo: '9. Reseñas, devoluciones y salud de la cuenta',
+        titulo: '10. Reseñas, devoluciones y salud de la cuenta',
         minutos: 10,
         bloques: [
           { t: 'p', texto: 'Amazon mide todo el tiempo cómo atiendes a sus clientes. Si los números se dañan, puede suspender tu listing o tu cuenta.' },
@@ -622,7 +639,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-fechas',
-        titulo: '10. Prime Day, Black Friday y la temporada alta',
+        titulo: '11. Prime Day, Black Friday y la temporada alta',
         minutos: 8,
         bloques: [
           { t: 'p', texto: 'En Amazon hay fechas que concentran una parte enorme de las ventas del año:' },
@@ -637,7 +654,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'am-easycomex',
-        titulo: '11. Del dato a la decisión con Easycomex',
+        titulo: '12. Del dato a la decisión con Easycomex',
         minutos: 10,
         bloques: [
           { t: 'p', texto: 'Antes de abrir la cuenta, valida que tu producto tiene espacio en Amazon. Con Easycomex lo haces en minutos:' },

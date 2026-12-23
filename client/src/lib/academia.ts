@@ -8,6 +8,17 @@ export type Bloque =
   | { t: 'tip'; texto: string }
   | { t: 'accion'; texto: string; href: string };
 
+/** Un producto real de Amazon EE. UU. (retos con datos de verdad). */
+export interface ProductoMini {
+  titulo: string;
+  marca: string | null;
+  imagen: string | null;
+  precio: number;
+  calificacion: number | null;
+  resenas: number | null;
+  ventasMes: number;
+}
+
 export type Actividad =
   | { tipo: 'pregunta'; pregunta: string; opciones: string[]; correcta: number; explicacion: string }
   | { tipo: 'ordenar'; consigna: string; items: string[]; explicacion: string }
@@ -23,7 +34,17 @@ export type Actividad =
       etiquetaEnvio?: string;
       pauta: number;
       meta: number;
-    };
+      producto?: ProductoMini;
+    }
+  | { tipo: 'duelo'; consigna: string; rondas: { a: ProductoMini; b: ProductoMini; explicacion: string }[] }
+  | {
+      tipo: 'mercado';
+      consigna: string;
+      categorias: { id: string; nombre: string; top: ProductoMini[]; marcas: number; liderPct: number; lider: string }[];
+    }
+  | { tipo: 'acos'; consigna: string; precio: number; margenAntes: number; cpc: number; conversion: number }
+  | { tipo: 'reposicion'; consigna: string; ventasSemana: number; semanasReposicion: number; stock: number; pedido: number }
+  | { tipo: 'tarjetas'; consigna: string; tarjetas: { frente: string; reverso: string }[] };
 
 export type EscenaVoz = (
   | { tipo: 'portada'; titulo: string; subtitulo: string }

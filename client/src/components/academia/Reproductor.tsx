@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, GraduationCap, Lightbulb, Pause, Play, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, X } from 'lucide-react';
-import { esActividad, obtenerVoz, type Actividad, type Escena, type EscenaVoz } from '@/lib/academia';
+import { esActividad, obtenerVoz, type Actividad, type Escena, type EscenaVoz, type ProductoMini } from '@/lib/academia';
 
 // El «video» interactivo de una lección: escenas animadas con voz en off,
 // texto que se ilumina mientras se narra y retos que detienen la
@@ -409,11 +409,18 @@ function Margen({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'margen' }>; 
     <div className="relative flex min-h-full flex-col py-3 justify-center px-6 text-white">
       <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">Reto · simulador</p>
       <p className="mt-2 text-[17px] font-black leading-snug">{a.consigna}</p>
+      {a.producto && <TarjetaProducto p={a.producto} compacta />}
       <div className="mt-4 space-y-3 rounded-3xl bg-white/10 p-4 backdrop-blur">
-        <label className="block text-sm font-bold">
-          Precio de venta: <span className="text-orange-300">{usd(precio)}</span>
-          <input type="range" min={5} max={60} step={0.5} value={precio} onChange={(e) => setPrecio(Number(e.target.value))} className="mt-1 w-full accent-orange-500" />
-        </label>
+        {a.producto ? (
+          <p className="text-sm font-bold">
+            Precio de venta en Amazon: <span className="text-orange-300">{usd(precio)}</span>
+          </p>
+        ) : (
+          <label className="block text-sm font-bold">
+            Precio de venta: <span className="text-orange-300">{usd(precio)}</span>
+            <input type="range" min={5} max={60} step={0.5} value={precio} onChange={(e) => setPrecio(Number(e.target.value))} className="mt-1 w-full accent-orange-500" />
+          </label>
+        )}
         <label className="block text-sm font-bold">
           Costo por unidad: <span className="text-orange-300">{usd(costo)}</span>
           <input type="range" min={1} max={30} step={0.5} value={costo} onChange={(e) => setCosto(Number(e.target.value))} className="mt-1 w-full accent-orange-500" />
@@ -441,10 +448,392 @@ function Margen({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'margen' }>; 
   );
 }
 
+// ── Retos con productos reales de Amazon ──
+
+const ventasTexto = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString('es-CO')} mil+` : `${n}+`);
+
+function Estrellas({ n }: { n: number | null }) {
+  if (n === null) return null;
+  return (
+    <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-500">
+      {'★'.repeat(Math.round(n))}
+      <span className="text-gray-300">{'★'.repeat(5 - Math.round(n))}</span>
+      <span className="ml-1 text-gray-600">{n.toFixed(1)}</span>
+    </span>
+  );
+}
+
+function TarjetaProducto({ p, compacta, revelar, ganador }: { p: ProductoMini; compacta?: boolean; revelar?: boolean; ganador?: boolean }) {
+  const [sinFoto, setSinFoto] = useState(false);
+  return (
+    <div className={`relative flex gap-3 rounded-2xl bg-white p-3 text-left text-primary ${compacta ? 'mt-3' : ''} ${ganador ? 'ring-4 ring-green-400' : ''}`}>
+      <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-50 ${compacta ? 'h-14 w-14' : 'h-20 w-20'}`}>
+        {p.imagen && !sinFoto ? (
+          <img src={p.imagen} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setSinFoto(true)} className="h-full w-full object-contain" />
+        ) : (
+          <span className="text-2xl">📦</span>
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className={`line-clamp-2 font-bold leading-snug ${compacta ? 'text-xs' : 'text-[13px]'}`}>{p.titulo}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-sm font-black">{usd(p.precio)}</span>
+          <Estrellas n={p.calificacion} />
+          {p.resenas !== null && <span className="text-[11px] text-gray-500">({p.resenas.toLocaleString('es-CO')})</span>}
+        </div>
+        {revelar && (
+          <motion.p initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className={`mt-1 text-xs font-black ${ganador ? 'text-green-600' : 'text-gray-500'}`}>
+            {ventasTexto(p.ventasMes)} compras al mes
+          </motion.p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Duelo({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'duelo' }>; alTerminar: AlTerminar }) {
+  const [k, setK] = useState(0);
+  const [elegido, setElegido] = useState<'a' | 'b' | null>(null);
+  const [aciertos, setAciertos] = useState(0);
+  const r = a.rondas[k];
+  const fin = k >= a.rondas.length;
+  const gana = r ? (r.a.ventasMes >= r.b.ventasMes ? 'a' : 'b') : 'a';
+
+  const elegir = (x: 'a' | 'b') => {
+    if (elegido) return;
+    setElegido(x);
+    if (x === gana) setAciertos((n) => n + 1);
+  };
+  const seguir = () => {
+    const n = k + 1;
+    setK(n);
+    setElegido(null);
+    if (n >= a.rondas.length) alTerminar(aciertos * 5);
+  };
+
+  return (
+    <div className="relative flex min-h-full flex-col justify-center px-5 py-3 text-white">
+      <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">
+        Reto · datos reales {fin ? '' : `· ${k + 1} de ${a.rondas.length}`}
+      </p>
+      <p className="mt-2 text-lg font-black leading-snug">{a.consigna}</p>
+      {!fin ? (
+        <>
+          <div className="mt-4 grid gap-2.5">
+            {(['a', 'b'] as const).map((x) => (
+              <motion.button
+                key={`${k}-${x}`}
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                animate={elegido === x && x !== gana ? { x: [0, -8, 8, -5, 5, 0] } : {}}
+                onClick={() => elegir(x)}
+                className={`rounded-2xl text-left ${elegido && x !== gana ? 'opacity-60' : ''}`}
+              >
+                <TarjetaProducto p={r[x]} revelar={Boolean(elegido)} ganador={Boolean(elegido) && x === gana} />
+              </motion.button>
+            ))}
+          </div>
+          {elegido && (
+            <>
+              <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 rounded-2xl bg-black/30 p-3 text-sm leading-snug">
+                <b>{elegido === gana ? '¡Bien visto! ' : 'Era el otro. '}</b>
+                {r.explicacion}
+              </motion.p>
+              <button type="button" onClick={seguir} className="mt-3 rounded-2xl bg-white py-3 text-base font-black text-primary">
+                {k + 1 < a.rondas.length ? 'Siguiente ronda' : 'Ver resultado'}
+              </button>
+            </>
+          )}
+        </>
+      ) : (
+        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="mt-6 rounded-3xl bg-black/30 p-6 text-center">
+          <p className="text-4xl font-black">
+            {aciertos}/{a.rondas.length}
+          </p>
+          <p className="mt-1 text-sm text-white/80">Las reseñas y la calificación son la primera pista de qué vende en Amazon.</p>
+        </motion.div>
+      )}
+      <AnimatePresence>{fin && aciertos > 0 && <Mas n={aciertos * 5} />}</AnimatePresence>
+    </div>
+  );
+}
+
+function Mercado({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'mercado' }>; alTerminar: AlTerminar }) {
+  const [id, setId] = useState<string | null>(null);
+  const [resp, setResp] = useState<boolean | null>(null);
+  const c = a.categorias.find((x) => x.id === id);
+  const hayEspacio = c ? c.liderPct < 50 : false;
+
+  return (
+    <div className="relative flex min-h-full flex-col justify-center px-5 py-3 text-white">
+      <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">Reto · mercado real</p>
+      <p className="mt-2 text-lg font-black leading-snug">{a.consigna}</p>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {a.categorias.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            onClick={() => {
+              setId(x.id);
+              setResp(null);
+            }}
+            className={`rounded-full px-3 py-1.5 text-xs font-bold ${x.id === id ? 'bg-orange-500 text-white' : 'bg-white/15 text-white'}`}
+          >
+            {x.nombre}
+          </button>
+        ))}
+      </div>
+      {c && (
+        <motion.div key={c.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+          <div className="mt-3 space-y-1.5">
+            {c.top.map((p, i) => (
+              <div key={i} className="flex items-center gap-2 rounded-xl bg-white p-2 text-primary">
+                <span className="w-4 text-center text-xs font-black text-gray-400">{i + 1}</span>
+                {p.imagen && <img src={p.imagen} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-9 w-9 shrink-0 rounded-lg object-contain" />}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold">{p.marca ?? p.titulo}</p>
+                  <p className="text-[11px] text-gray-500">
+                    {usd(p.precio)} · ★ {p.calificacion?.toFixed(1)} · {ventasTexto(p.ventasMes)}/mes
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 rounded-2xl bg-white/10 p-3">
+            <div className="flex items-center justify-between text-xs font-bold">
+              <span>La marca líder ({c.lider}) se lleva</span>
+              <span>{c.liderPct} % del top 10</span>
+            </div>
+            <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-white/15">
+              <motion.div initial={{ width: 0 }} animate={{ width: `${c.liderPct}%` }} className={`h-full rounded-full ${c.liderPct >= 50 ? 'bg-red-400' : 'bg-green-400'}`} />
+            </div>
+            <p className="mt-1.5 text-[11px] text-white/70">{c.marcas} marcas distintas en el top 10</p>
+          </div>
+          {resp === null ? (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {[true, false].map((v) => (
+                <button
+                  key={String(v)}
+                  type="button"
+                  onClick={() => {
+                    setResp(v);
+                    alTerminar(v === hayEspacio ? 10 : 0);
+                  }}
+                  className={`rounded-2xl py-3 text-sm font-black ${v ? 'bg-green-500' : 'bg-red-500'}`}
+                >
+                  {v ? 'Hay espacio' : 'Muy difícil'}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 rounded-2xl bg-black/30 p-3 text-sm leading-snug">
+              <b>{resp === hayEspacio ? '¡Bien! ' : 'Mira de nuevo. '}</b>
+              {hayEspacio
+                ? 'Las ventas están repartidas entre varias marcas: una marca nueva con buen producto y reseñas puede entrar.'
+                : 'Una sola marca se lleva la mitad o más: entrar exige un producto claramente distinto y más inversión.'}{' '}
+              Prueba otra categoría si quieres.
+            </p>
+          )}
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
+// ── Simuladores ──
+
+function Acos({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'acos' }>; alTerminar: AlTerminar }) {
+  const [cpc, setCpc] = useState(a.cpc);
+  const [conv, setConv] = useState(a.conversion);
+  const [logrado, setLogrado] = useState(false);
+  const ventasPorClic = (conv / 100) * a.precio;
+  const acos = (cpc / ventasPorClic) * 100;
+  const cumple = acos < a.margenAntes;
+  useEffect(() => {
+    if (cumple && !logrado) {
+      setLogrado(true);
+      alTerminar(10);
+    }
+  }, [cumple, logrado, alTerminar]);
+  const ancho = Math.min(100, (acos / 100) * 100);
+
+  return (
+    <div className="relative flex min-h-full flex-col justify-center px-6 py-3 text-white">
+      <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">Reto · ACoS</p>
+      <p className="mt-2 text-[16px] font-black leading-snug">{a.consigna}</p>
+      <div className="mt-4 space-y-3 rounded-3xl bg-white/10 p-4 backdrop-blur">
+        <label className="block text-sm font-bold">
+          Puja por clic: <span className="text-orange-300">{usd(cpc)}</span>
+          <input type="range" min={0.2} max={3} step={0.05} value={cpc} onChange={(e) => setCpc(Number(e.target.value))} className="mt-1 w-full accent-orange-500" />
+        </label>
+        <label className="block text-sm font-bold">
+          Conversión del listing: <span className="text-orange-300">{conv} %</span>
+          <span className="block text-[11px] font-normal text-white/60">de cada 100 clics, cuántos compran (mejores fotos y reseñas la suben)</span>
+          <input type="range" min={3} max={20} step={1} value={conv} onChange={(e) => setConv(Number(e.target.value))} className="mt-1 w-full accent-orange-500" />
+        </label>
+        <div>
+          <div className="relative h-4 overflow-hidden rounded-full bg-white/15">
+            <motion.div animate={{ width: `${ancho}%` }} className={`h-full rounded-full ${cumple ? 'bg-green-400' : 'bg-red-400'}`} />
+            <div className="absolute inset-y-0 w-0.5 bg-white" style={{ left: `${a.margenAntes}%` }} />
+          </div>
+          <div className="mt-1 flex justify-between text-[11px] text-white/70">
+            <span>0 %</span>
+            <span style={{ marginLeft: `${a.margenAntes - 10}%` }}>equilibrio {a.margenAntes} %</span>
+            <span>100 %+</span>
+          </div>
+        </div>
+        <div className={`flex items-center justify-between rounded-2xl px-3.5 py-3 ${cumple ? 'bg-green-500' : 'bg-red-500/80'}`}>
+          <span className="text-sm font-black">ACoS</span>
+          <span className="text-lg font-black">{acos.toFixed(0)} %</span>
+        </div>
+        <p className="text-xs text-white/80">
+          Por cada US$100 en anuncios vendes {usd((100 / acos) * 100)} y {cumple ? 'ganas' : 'pierdes'} {usd(Math.abs(((100 / acos) * 100 * a.margenAntes) / 100 - 100))}.
+        </p>
+      </div>
+      <AnimatePresence>{logrado && <Mas n={10} />}</AnimatePresence>
+    </div>
+  );
+}
+
+function Reposicion({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'reposicion' }>; alTerminar: AlTerminar }) {
+  const [punto, setPunto] = useState(a.ventasSemana * 2);
+  const [listo, setListo] = useState(false);
+  const semanas = 20;
+  // Simula semana a semana: al cruzar el punto se pide y llega después del tiempo de reposición.
+  const serie: number[] = [];
+  let stock = a.stock;
+  let llegaEn = -1;
+  let pedidoEn = -1;
+  let quiebre = 0;
+  for (let w = 0; w <= semanas; w++) {
+    if (w === llegaEn) stock += a.pedido;
+    serie.push(Math.max(0, stock));
+    if (stock <= 0) quiebre++;
+    if (pedidoEn < 0 && stock <= punto) {
+      pedidoEn = w;
+      llegaEn = w + a.semanasReposicion;
+    }
+    stock -= a.ventasSemana;
+  }
+  const minimo = a.ventasSemana * a.semanasReposicion;
+  const maximo = a.ventasSemana * (a.semanasReposicion + 3);
+  const estado = punto < minimo ? 'quiebre' : punto > maximo ? 'exceso' : 'bien';
+  useEffect(() => {
+    if (estado === 'bien' && !listo) {
+      setListo(true);
+      alTerminar(10);
+    }
+  }, [estado, listo, alTerminar]);
+
+  const maxY = Math.max(...serie, a.stock) * 1.05;
+  const W = 300;
+  const H = 120;
+  const x = (w: number) => (w / semanas) * W;
+  const y = (v: number) => H - (v / maxY) * H;
+  const linea = serie.map((v, w) => `${w ? 'L' : 'M'}${x(w).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+
+  return (
+    <div className="relative flex min-h-full flex-col justify-center px-6 py-3 text-white">
+      <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">Reto · inventario</p>
+      <p className="mt-2 text-[16px] font-black leading-snug">{a.consigna}</p>
+      <div className="mt-4 rounded-3xl bg-white/10 p-4 backdrop-blur">
+        <svg viewBox={`0 0 ${W} ${H + 14}`} className="w-full">
+          <line x1={0} x2={W} y1={y(punto)} y2={y(punto)} stroke="#fb923c" strokeDasharray="4 3" strokeWidth={1.5} />
+          {quiebre > 0 &&
+            serie.map((v, w) => (v <= 0 && w < semanas ? <rect key={w} x={x(w)} y={0} width={x(1)} height={H} fill="rgba(248,113,113,0.35)" /> : null))}
+          <motion.path d={linea} fill="none" stroke="white" strokeWidth={2.5} strokeLinejoin="round" initial={false} animate={{ d: linea }} />
+          {pedidoEn >= 0 && <circle cx={x(pedidoEn)} cy={y(serie[pedidoEn])} r={4} fill="#fb923c" />}
+          {llegaEn >= 0 && llegaEn <= semanas && <circle cx={x(llegaEn)} cy={y(serie[llegaEn])} r={4} fill="#4ade80" />}
+          <text x={0} y={H + 12} fill="rgba(255,255,255,0.6)" fontSize={9}>semana 0</text>
+          <text x={W} y={H + 12} fill="rgba(255,255,255,0.6)" fontSize={9} textAnchor="end">semana {semanas}</text>
+        </svg>
+        <div className="mt-1 flex gap-3 text-[11px] text-white/70">
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-orange-400" /> pides</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-green-400" /> llega</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-red-400/60" /> sin inventario</span>
+        </div>
+        <label className="mt-3 block text-sm font-bold">
+          Pedir cuando queden: <span className="text-orange-300">{punto.toLocaleString('es-CO')} unidades</span>
+          <span className="text-white/60"> ({(punto / a.ventasSemana).toFixed(1)} semanas de venta)</span>
+          <input type="range" min={0} max={a.stock} step={a.ventasSemana / 2} value={punto} onChange={(e) => setPunto(Number(e.target.value))} className="mt-1 w-full accent-orange-500" />
+        </label>
+        <p className={`mt-2 rounded-2xl px-3.5 py-2.5 text-sm font-black ${estado === 'bien' ? 'bg-green-500' : estado === 'quiebre' ? 'bg-red-500/80' : 'bg-amber-500/80'}`}>
+          {estado === 'bien'
+            ? '¡Justo a tiempo! El lote llega antes de quedarte sin nada.'
+            : estado === 'quiebre'
+              ? `Te quedas sin inventario ${quiebre} ${quiebre === 1 ? 'semana' : 'semanas'}: Amazon te baja en las búsquedas.`
+              : 'Pides demasiado pronto: pagas almacenamiento de más por inventario quieto.'}
+        </p>
+      </div>
+      <AnimatePresence>{listo && <Mas n={10} />}</AnimatePresence>
+    </div>
+  );
+}
+
+function Tarjetas({ a, alTerminar }: { a: Extract<Actividad, { tipo: 'tarjetas' }>; alTerminar: AlTerminar }) {
+  const [vistas, setVistas] = useState<Set<number>>(new Set());
+  const [volteada, setVolteada] = useState<number | null>(null);
+  const [listo, setListo] = useState(false);
+  useEffect(() => {
+    if (!listo && vistas.size === a.tarjetas.length) {
+      setListo(true);
+      alTerminar(5);
+    }
+  }, [vistas, listo, a.tarjetas.length, alTerminar]);
+
+  return (
+    <div className="relative flex min-h-full flex-col justify-center px-5 py-3 text-white">
+      <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">
+        Glosario · {vistas.size}/{a.tarjetas.length}
+      </p>
+      <p className="mt-2 text-lg font-black">{a.consigna}</p>
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
+        {a.tarjetas.map((t, i) => {
+          const abierta = volteada === i;
+          return (
+            <motion.button
+              key={i}
+              type="button"
+              onClick={() => {
+                setVolteada(abierta ? null : i);
+                setVistas((v) => new Set(v).add(i));
+              }}
+              animate={{ rotateY: abierta ? 180 : 0 }}
+              transition={{ duration: 0.4 }}
+              style={{ transformStyle: 'preserve-3d' }}
+              className={`relative min-h-[92px] rounded-2xl ${abierta ? 'col-span-2' : ''}`}
+            >
+              <span
+                style={{ backfaceVisibility: 'hidden' }}
+                className={`absolute inset-0 flex items-center justify-center rounded-2xl text-xl font-black ${vistas.has(i) ? 'bg-white/20' : 'bg-orange-500'}`}
+              >
+                {t.frente}
+              </span>
+              <span
+                style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+                className="absolute inset-0 flex flex-col justify-center rounded-2xl bg-white p-3 text-left text-primary"
+              >
+                <b className="text-sm">{t.frente}</b>
+                <span className="text-[13px] leading-snug">{t.reverso}</span>
+              </span>
+            </motion.button>
+          );
+        })}
+      </div>
+      <AnimatePresence>{listo && <Mas n={5} />}</AnimatePresence>
+    </div>
+  );
+}
+
 function VistaActividad({ a, alTerminar }: { a: Actividad; alTerminar: AlTerminar }) {
   if (a.tipo === 'pregunta') return <Pregunta a={a} alTerminar={alTerminar} />;
   if (a.tipo === 'ordenar') return <Ordenar a={a} alTerminar={alTerminar} />;
   if (a.tipo === 'vf') return <VerdaderoFalso a={a} alTerminar={alTerminar} />;
+  if (a.tipo === 'duelo') return <Duelo a={a} alTerminar={alTerminar} />;
+  if (a.tipo === 'mercado') return <Mercado a={a} alTerminar={alTerminar} />;
+  if (a.tipo === 'acos') return <Acos a={a} alTerminar={alTerminar} />;
+  if (a.tipo === 'reposicion') return <Reposicion a={a} alTerminar={alTerminar} />;
+  if (a.tipo === 'tarjetas') return <Tarjetas a={a} alTerminar={alTerminar} />;
   return <Margen a={a} alTerminar={alTerminar} />;
 }
 
