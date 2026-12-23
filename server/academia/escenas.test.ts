@@ -85,6 +85,24 @@ describe('lecciones interactivas', () => {
     for (const l of m.lecciones) expect(actividadesDe(l.id).length).toBeGreaterThan(0);
   });
 
+  it('los simuladores de TikTok tienen un botón tocable para cada paso', () => {
+    const sims = Object.values(ACTIVIDADES).flat().filter((a): a is Extract<Actividad, { tipo: 'simulador' }> => a.tipo === 'simulador');
+    expect(sims.length).toBeGreaterThanOrEqual(6);
+    for (const s of sims) {
+      for (const p of s.pasos) {
+        const obj = p.pantalla.elementos.find((x) => x.id === p.objetivo);
+        expect(obj, `${s.consigna} → ${p.objetivo}`).toBeDefined();
+        expect(['texto', 'panel', 'grafica']).not.toContain(obj!.tipo);
+        for (const x of p.pantalla.elementos) {
+          expect(x.x + x.w).toBeLessThanOrEqual(100.5);
+          expect(x.y + x.h).toBeLessThanOrEqual(100.5);
+        }
+        expect(new Set(p.pantalla.elementos.map((x) => x.id)).size).toBe(p.pantalla.elementos.length);
+      }
+    }
+    expect(JSON.stringify(sims)).not.toMatch(/Sicex|Kalodata|Keepa|Higgsfield/i);
+  });
+
   it('no corta frases en abreviaturas como EE. UU.', () => {
     const t = trozos('Hay tiendas en Norteamérica (EE. UU., Canadá y México) y en Europa. ' + 'x'.repeat(190) + '.');
     expect(t[0]).toContain('EE. UU., Canadá');

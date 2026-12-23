@@ -49,7 +49,9 @@ export type Actividad =
   /** Cuándo pedir más inventario para no quedarse sin stock. */
   | { tipo: 'reposicion'; consigna: string; ventasSemana: number; semanasReposicion: number; stock: number; pedido: number }
   /** Tarjetas que se voltean (glosario). */
-  | { tipo: 'tarjetas'; consigna: string; tarjetas: { frente: string; reverso: string }[] };
+  | { tipo: 'tarjetas'; consigna: string; tarjetas: { frente: string; reverso: string }[] }
+  /** Un celular simulado: tocar el botón correcto en cada paso. */
+  | Simulador;
 
 const vf = (consigna: string, ...tarjetas: [string, boolean, string][]): Actividad => ({
   tipo: 'vf',
@@ -58,6 +60,7 @@ const vf = (consigna: string, ...tarjetas: [string, boolean, string][]): Activid
 });
 
 import { retosConDatos } from './datosAmazon';
+import { SIM_ANALITICAS, SIM_AUTORIZACION, SIM_CONTENIDO_MARCA, SIM_LIVE, SIM_PUBLICAR_PRODUCTO, SIM_RESPONDER, type Simulador } from './simulador';
 
 const MARGEN_SHOP: Actividad = {
   tipo: 'margen',
@@ -96,6 +99,7 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
     { tipo: 'pregunta', pregunta: 'Vendes al por mayor a distribuidores. ¿Qué formato pide sus datos sin que salgan de TikTok?', opciones: ['Formulario instantáneo', 'Formulario en tu sitio web', 'Anuncio de alcance'], correcta: 0, explicacion: 'El formulario instantáneo se abre dentro de TikTok y viene prellenado.' },
   ],
   'tt-shop': [
+    SIM_PUBLICAR_PRODUCTO,
     MARGEN_SHOP,
     { tipo: 'pregunta', pregunta: '¿De dónde vienen la mayoría de las ventas en TikTok Shop?', opciones: ['De la vitrina de la tienda', 'De los videos con el producto etiquetado', 'De los mensajes directos'], correcta: 1, explicacion: 'El cliente ve el video, toca el producto y compra sin salir de la app.' },
   ],
@@ -126,6 +130,7 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
       ['Los videos pagados con creadores deben identificarse como publicidad.', true, 'Es una regla de TikTok y de la ley de publicidad de la mayoría de países.']),
   ],
   'tt-organico': [
+    SIM_ANALITICAS,
     { tipo: 'pregunta', pregunta: '¿A qué videos conviene ponerles publicidad con Spark Ads?', opciones: ['A los que ya funcionaron solos', 'A los que nadie vio', 'A todos por igual'], correcta: 0, explicacion: 'Así pagas por algo que ya probaste.' },
   ],
   'tt-avanzado': [
@@ -198,6 +203,7 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
     vf('¿Verdadero o falso?', ['Para ganar comisión como afiliado necesitas una cuenta gigante.', false, 'Basta con cumplir el mínimo de seguidores de tu país; muchos creadores pequeños venden mucho.']),
   ],
   'cr-politicas': [
+    SIM_CONTENIDO_MARCA,
     vf('¿Se puede mostrar en un video que vende?', ['Un vapeador con su precio.', false, 'El tabaco y los vapeadores están prohibidos.'], ['Tu cocina antes y después de usar un organizador.', true, 'Mostrar el resultado real de un producto del hogar está bien.'], ['Una canción de moda que no está en la biblioteca comercial.', false, 'En contenido que vende usa la música comercial de TikTok.'], ['Un producto distinto al que está enlazado.', false, 'Lo que muestras tiene que ser lo que se vende en el enlace.']),
     { tipo: 'pregunta', pregunta: 'Una marca te pagó por el video. ¿Qué haces?', opciones: ['Nada, no hace falta decirlo', 'Activo la etiqueta de contenido de marca', 'Digo que lo compré yo'], correcta: 1, explicacion: 'Esconder que es pagado rompe las reglas y la confianza.' },
   ],
@@ -214,6 +220,7 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
     { tipo: 'pregunta', pregunta: '¿Cuál es el mejor inicio para un video de un termo?', opciones: ['«Hola, ¿cómo están? Hoy les quiero contar…»', '«Le eché hielo a las 7 de la mañana y mira cómo sigue a las 6 de la tarde»', '«Este es un termo»'], correcta: 1, explicacion: 'Muestra el resultado en el primer segundo. Los saludos largos hacen que la gente se vaya.' },
   ],
   'cr-guion': [
+    SIM_PUBLICAR_PRODUCTO,
     { tipo: 'ordenar', consigna: 'Ordena las partes del guion de un video que vende.', items: ['Gancho', 'Problema', 'Demostración', 'Prueba', 'Llamado a la acción'], explicacion: 'Primero se detiene el dedo, al final se dice qué hacer y dónde tocar.' },
     { tipo: 'pregunta', pregunta: '¿Cuál es el mejor llamado a la acción?', opciones: ['«Cómprenlo»', '«Toca el enlace del producto aquí abajo y aprovecha el descuento de hoy»', '«Bueno, chao»'], correcta: 1, explicacion: 'Concreto: qué hacer, dónde tocar y por qué ahora.' },
   ],
@@ -230,17 +237,21 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
     { tipo: 'pregunta', pregunta: '¿Qué formato da más confianza?', opciones: ['Reseña honesta, con lo bueno y lo que mejorarías', 'Solo decir que es perfecto', 'Leer la descripción del producto'], correcta: 0, explicacion: 'Cuando cuentas también lo que mejorarías, la gente te cree lo demás.' },
   ],
   'cr-live': [
+    SIM_LIVE,
     { tipo: 'ordenar', consigna: 'Ordena cómo preparar un en vivo.', items: ['Agregar los productos a la vitrina', 'Armar el orden y las ofertas', 'Anunciar la hora en tus videos', 'Salir en vivo y saludar por su nombre'], explicacion: 'Primero la vitrina y el plan; después invitas y sales.' },
     vf('En un en vivo, ¿se vale?', ['Repetir cada pocos minutos qué estás vendiendo.', true, 'Siempre está llegando gente nueva.'], ['Decir «quedan 2» si no es verdad.', false, 'La urgencia falsa está prohibida.'], ['Responder las preguntas en voz alta.', true, 'Así todos escuchan la respuesta y se animan a comprar.']),
   ],
   'cr-comunidad': [
+    SIM_RESPONDER,
     { tipo: 'pregunta', pregunta: 'Diez personas preguntan si la talla es grande. ¿Qué haces?', opciones: ['Nada', 'Respondo con un video mostrando la talla puesta', 'Borro los comentarios'], correcta: 1, explicacion: 'Responder con video es contenido fácil, útil y muy visto.' },
   ],
   'cr-metricas': [
+    SIM_ANALITICAS,
     { tipo: 'pregunta', pregunta: 'El video A tuvo 100 mil vistas y 20 ventas. El B, 10 mil vistas y 30 ventas. ¿Cuál vende mejor?', opciones: ['El A, por las vistas', 'El B: 3 ventas por cada mil vistas, contra 0,2 del A'], correcta: 1, explicacion: 'Las vistas solas engañan. Repite lo que hiciste en el B.' },
     vf('¿Verdadero o falso?', ['Los guardados y compartidos le dicen a TikTok que el video vale la pena.', true, 'Son de las señales más fuertes.']),
   ],
   'cr-marcas': [
+    SIM_AUTORIZACION,
     { tipo: 'ordenar', consigna: 'Ordena cómo trabajar con una marca.', items: ['Leer el brief', 'Probar el producto', 'Grabar y enviar a revisión', 'Publicar y compartir resultados'], explicacion: 'Cumplir cada paso hace que la marca te vuelva a buscar.' },
     { tipo: 'pregunta', pregunta: 'La marca quiere usar tu video en sus anuncios. ¿Qué debe quedar por escrito?', opciones: ['Nada, es un favor', 'El pago, la comisión y por cuánto tiempo puede usar el video', 'Solo tu nombre'], correcta: 1, explicacion: 'Acordar todo por escrito evita problemas y te asegura el pago.' },
   ],

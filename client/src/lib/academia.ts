@@ -44,7 +44,34 @@ export type Actividad =
     }
   | { tipo: 'acos'; consigna: string; precio: number; margenAntes: number; cpc: number; conversion: number }
   | { tipo: 'reposicion'; consigna: string; ventasSemana: number; semanasReposicion: number; stock: number; pedido: number }
-  | { tipo: 'tarjetas'; consigna: string; tarjetas: { frente: string; reverso: string }[] };
+  | { tipo: 'tarjetas'; consigna: string; tarjetas: { frente: string; reverso: string }[] }
+  | { tipo: 'simulador'; consigna: string; pasos: PasoSim[] };
+
+// El simulador de TikTok (mismo formato que en el servidor).
+export type TipoElemento = 'texto' | 'boton' | 'icono' | 'nav' | 'mas' | 'campo' | 'fila' | 'interruptor' | 'check' | 'tarjeta' | 'grabar' | 'panel' | 'grafica';
+export interface ElementoSim {
+  id: string;
+  tipo: TipoElemento;
+  texto: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  emoji?: string;
+  activo?: boolean;
+}
+export interface PantallaSim {
+  fondo: 'video' | 'blanco' | 'negro';
+  emoji?: string;
+  titulo?: string;
+  elementos: ElementoSim[];
+}
+export interface PasoSim {
+  instruccion: string;
+  pantalla: PantallaSim;
+  objetivo: string;
+  bien: string;
+}
 
 export type EscenaVoz = (
   | { tipo: 'portada'; titulo: string; subtitulo: string }

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, GraduationCap, Lightbulb, Music, Pause, Play, RotateCcw, Sparkles, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { avanceVideo, esActividad, guardarAvanceVideo, obtenerTiempos, obtenerVoz, type Actividad, type Escena, type EscenaVoz, type ProductoMini } from '@/lib/academia';
 import { CifraGrande, Confeti, Ilustracion, Presentador, bajarMusica, cifraDe, detenerMusica, iniciarMusica, prepararSonidos, silenciarSonidos, sonido } from './efectos';
+import SimuladorTikTok from './Simulador';
 import { Escenario, Foto, urlFoto, visualesDe, type Visual } from './escenarios';
 
 // El «video» interactivo de una lección: escenas animadas con voz en off,
@@ -870,6 +871,7 @@ function VistaActividad({ a, alTerminar }: { a: Actividad; alTerminar: AlTermina
   if (a.tipo === 'acos') return <Acos a={a} alTerminar={alTerminar} />;
   if (a.tipo === 'reposicion') return <Reposicion a={a} alTerminar={alTerminar} />;
   if (a.tipo === 'tarjetas') return <Tarjetas a={a} alTerminar={alTerminar} />;
+  if (a.tipo === 'simulador') return <SimuladorTikTok consigna={a.consigna} pasos={a.pasos} alTerminar={alTerminar} />;
   return <Margen a={a} alTerminar={alTerminar} />;
 }
 
