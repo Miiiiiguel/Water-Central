@@ -516,6 +516,35 @@ const aduanasEmpresas = (): PantallaSim => ({
 
 // ── Qué maqueta va con cada texto ──
 
+const incoterms = (): PantallaSim =>
+  easy('Cotización', [
+    e('exw', 'fila', 'EXW · el cliente recoge en tu bodega', 4, 10, 92, 7, { emoji: '🏭' }),
+    e('fob', 'fila', 'FOB · pagas hasta subirla al barco', 4, 18, 92, 7, { emoji: '🚢' }),
+    e('cif', 'fila', 'CIF · flete y seguro hasta el puerto de destino', 4, 26, 92, 7, { emoji: '⚓' }),
+    e('dap', 'fila', 'DAP · hasta la puerta, sin sus impuestos', 4, 34, 92, 7, { emoji: '🚚' }),
+    e('ddp', 'fila', 'DDP · hasta la puerta, con impuestos pagados', 4, 42, 92, 7, { emoji: '📦' }),
+    e('nota', 'texto', 'Escríbelo en la cotización y en la factura.', 4, 53, 92, 6),
+  ]);
+
+const documentos = (): PantallaSim =>
+  easy('Documentos del envío', [
+    e('factura', 'fila', 'Factura comercial ✓', 4, 10, 92, 7, { emoji: '🧾' }),
+    e('empaque', 'fila', 'Lista de empaque ✓', 4, 18, 92, 7, { emoji: '📦' }),
+    e('guia', 'fila', 'Guía aérea o conocimiento de embarque ✓', 4, 26, 92, 7, { emoji: '✈️' }),
+    e('origen', 'fila', 'Prueba de origen · pendiente', 4, 34, 92, 7, { emoji: '📜' }),
+    e('sanitario', 'fila', 'Permiso sanitario · si aplica', 4, 42, 92, 7, { emoji: '🧪' }),
+    e('aviso', 'tarjeta', 'Sin la prueba de origen pagas\nel arancel completo', 4, 53, 92, 11, { emoji: '⚠️' }),
+  ]);
+
+const arancelPaises = (): PantallaSim =>
+  easy('Arancel desde Colombia', [
+    e('us', 'fila', 'EE. UU. · 0 % por tratado + sobretasa vigente', 4, 10, 92, 7, { emoji: '🇺🇸' }),
+    e('mx', 'fila', 'México · 0 % por Alianza del Pacífico', 4, 18, 92, 7, { emoji: '🇲🇽' }),
+    e('es', 'fila', 'España · 0 % por acuerdo con la Unión Europea', 4, 26, 92, 7, { emoji: '🇪🇸' }),
+    e('br', 'fila', 'Brasil · arancel completo', 4, 34, 92, 7, { emoji: '🇧🇷' }),
+    e('aviso', 'texto', 'Ejemplo ilustrativo: revisa siempre la tarifa vigente.', 4, 44, 92, 6),
+  ]);
+
 const anuncioWeb = (): PantallaSim => anuncio('Más información');
 
 export const MAQUETAS: { re: RegExp; maqueta: () => Maqueta }[] = [
@@ -585,6 +614,20 @@ export const MAQUETAS: { re: RegExp; maqueta: () => Maqueta }[] = [
   { re: /^Display patrocinado:/, maqueta: () => m([displayAmazon(), 'anuncio', 'Tu producto en la página de otro']) },
   { re: /^Empieza con una campaña automática/, maqueta: () => m([campanaAmazon(), 'lanzar']) },
   { re: /^Tasa de defectos de pedidos/, maqueta: () => m([saludCuenta(), 'defectos']) },
+  // Casos de éxito
+  { re: /^Creadores, no anuncios:|^Creadores que lo prueban de verdad/, maqueta: () => m([propuesta(), 'aceptar'], [comisiones(), 'g1', 'Cada venta paga comisión']) },
+  { re: /^Comisión atractiva para afiliados|^Incentivos para creadoras/, maqueta: () => m([comisiones(), 'g1']) },
+  { re: /^Mostraron el resultado:|^Videos de prendas en movimiento|^Mostrar el resultado en video/, maqueta: () => m([videoConProducto(), 'canasta'], [detalleProducto(), 'comprar']) },
+  { re: /^Combos y juegos/, maqueta: () => m([detalleProducto(), 'comprar', 'El combo sube el valor de cada pedido']) },
+  { re: /^Fechas grandes de la tienda|^Fechas fuertes, como Black Friday/, maqueta: () => m([liveConProducto(), 'comprar']) },
+  { re: /^Ingredientes que la gente ya busca/, maqueta: () => m([tendencias('ventas'), 'p1', 'La gente ya busca el romero']) },
+  // Comercio internacional
+  { re: /^EXW \(en fábrica\)|^FOB \(a bordo\)/, maqueta: () => m([incoterms(), 'fob']) },
+  { re: /^DAP \(entregado|^DDP \(entregado/, maqueta: () => m([incoterms(), 'ddp']) },
+  { re: /^Factura comercial:|^Prueba de origen: (un certificado|para usar)/, maqueta: () => m([documentos(), 'factura'], [documentos(), 'origen']) },
+  { re: /^Arancel: un porcentaje del valor|^Sobretasas:/, maqueta: () => m([arancelPaises(), 'us']) },
+  { re: /^Colombia: con EE\. UU\.|^Revisa el arancel en dos o tres países/, maqueta: () => m([arancelPaises(), 'mx', 'Con acuerdo, el arancel puede ser cero']) },
+  { re: /^Margen: con el precio de allá|^Si el escenario conservador da ganancia/, maqueta: () => m([equilibrio(), 'pe']) },
   // Comercio internacional y oportunidades
   { re: /no necesitas saberte el código|^Para clasificar no necesitas ser experto/, maqueta: () => m([camaraEtiqueta(), 'foto'], [resultadoPartida(), 'p1', 'La partida sugerida, leída de la etiqueta']) },
   { re: /^Toma la foto de la etiqueta y saca la partida/, maqueta: () => m([camaraEtiqueta(), 'foto'], [resultadoPartida(), 'arancel']) },
