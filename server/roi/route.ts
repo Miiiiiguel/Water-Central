@@ -262,9 +262,11 @@ async function reportesComprados(req: express.Request): Promise<{ detalle: boole
     .select('plan')
     .eq('user_id', user.id)
     .eq('status', 'paid')
-    .in('plan', [PLAN_DETALLE, PLAN_PRONOSTICO]);
+    .in('plan', [PLAN_DETALLE, PLAN_PRONOSTICO, 'academia']);
   const planes = new Set((data ?? []).map((r) => (r as { plan: string }).plan));
-  return { detalle: planes.has(PLAN_DETALLE), pronostico: planes.has(PLAN_PRONOSTICO) };
+  // Quien compró la academia tiene el flujo de caja completo.
+  const academia = planes.has('academia');
+  return { detalle: academia || planes.has(PLAN_DETALLE), pronostico: academia || planes.has(PLAN_PRONOSTICO) };
 }
 
 export const roiRouter = express.Router();

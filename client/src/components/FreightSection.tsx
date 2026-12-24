@@ -88,7 +88,8 @@ export default function FreightSection() {
   const [clientType, setClientType] = useState('Normal');
   // En qué moneda ver el precio. La tarifa de exportar está en pesos y la
   // de importar en dólares; la otra moneda se convierte con la TRM del día.
-  const [moneda, setMoneda] = useState<Moneda>('COP');
+  // Toda la página va en dólares: el flete también.
+  const [moneda, setMoneda] = useState<Moneda>('USD');
   const [packages, setPackages] = useState<Pkg[]>([{ ...EMPTY_PKG }]);
   const [email, setEmail] = useState('');
   const [website, setWebsite] = useState(''); // honeypot — see ContactFormExpanded
@@ -128,12 +129,6 @@ export default function FreightSection() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void cotizar(moneda);
-  };
-
-  /** En la otra moneda, sin volver a llenar el formulario. */
-  const cambiarMoneda = (m: Moneda) => {
-    setMoneda(m);
-    if (quote) void cotizar(m);
   };
 
   const cotizar = async (enMoneda: Moneda) => {
@@ -199,29 +194,6 @@ export default function FreightSection() {
       )
     : '';
 
-  const selectorMoneda = (
-    <div role="group" aria-label={es ? 'Moneda' : 'Currency'} className="inline-flex gap-1 rounded-full border border-gray-200 bg-secondary/60 p-1">
-      {(
-        [
-          ['COP', es ? 'Pesos (COP)' : 'Pesos (COP)'],
-          ['USD', es ? 'Dólares (USD)' : 'Dollars (USD)'],
-        ] as Array<[Moneda, string]>
-      ).map(([m, texto]) => (
-        <button
-          key={m}
-          type="button"
-          aria-pressed={moneda === m}
-          disabled={submitting}
-          onClick={() => cambiarMoneda(m)}
-          className={`tap-scale-sm rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors disabled:opacity-60 ${
-            moneda === m ? 'bg-white text-primary app-shadow' : 'text-muted-foreground hover:text-primary'
-          }`}
-        >
-          {texto}
-        </button>
-      ))}
-    </div>
-  );
 
   const volWins = quote ? quote.weights.volumetric > quote.weights.real : false;
 
@@ -257,7 +229,7 @@ export default function FreightSection() {
                   : `Express door-to-door rates to export from or import into Colombia, with ${destinations ? destinations.length : 'over 200'} countries`,
                 es ? 'Peso real vs. volumétrico, como lo cobra la aerolínea' : 'Real vs. volumetric weight, the way the airline charges it',
                 es ? 'Hasta 30 % menos que la tarifa pública, según qué tanto envías con nosotros' : 'Up to 30% off the public rate, depending on how much you ship with us',
-                es ? 'En pesos o en dólares, con la TRM del día' : 'In pesos or dollars, at the day’s official rate',
+                es ? 'Precio en dólares, listo para reservar' : 'Price in US dollars, ready to book',
               ].map((item) => (
                 <div key={item} className="flex items-center gap-2">
                   <CheckCircle className="w-5 h-5 text-orange-500 flex-shrink-0" />
@@ -290,23 +262,10 @@ export default function FreightSection() {
                   <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold text-primary">{quote.customer_type}</span>
                 </div>
 
-                <div className="mt-5">{selectorMoneda}</div>
+
                 <p className={`mt-3 text-4xl font-black tabular-nums text-primary md:text-5xl ${submitting ? 'opacity-50' : ''}`}>
                   {dinero(quote.pricing.final_price, quote.currency)}
                 </p>
-                {quote.cambio && (
-                  <p className="mt-1 text-xs font-semibold text-muted-foreground">
-                    {quote.cambio.oficial
-                      ? es
-                        ? `Convertido con la TRM ${quote.cambio.fecha ? `del ${quote.cambio.fecha.split('-').reverse().join('/')}` : 'del día'}: $ ${quote.cambio.trm.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} por dólar. `
-                        : `Converted at the official COP rate${quote.cambio.fecha ? ` of ${quote.cambio.fecha}` : ''}: COP ${quote.cambio.trm.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} per dollar. `
-                      : es
-                        ? `Convertido con una tasa de referencia de $ ${quote.cambio.trm.toLocaleString('es-CO')} por dólar (la TRM no respondió). `
-                        : `Converted at a reference rate of COP ${quote.cambio.trm.toLocaleString('en-US')} per dollar (the official rate did not respond). `}
-                    {es ? 'Se factura en ' : 'Billed in '}
-                    {quote.cambio.original.currency === 'COP' ? (es ? 'pesos' : 'pesos') : es ? 'dólares' : 'dollars'}: {dinero(quote.cambio.original.final_price, quote.cambio.original.currency)}.
-                  </p>
-                )}
                 <p className="mt-1 text-sm text-muted-foreground">
                   {es ? 'Flete internacional puerta a puerta · sin impuestos ni aranceles' : 'Door-to-door international freight · taxes and duties not included'}
                 </p>
@@ -397,7 +356,7 @@ export default function FreightSection() {
                       onClick={() => {
                         setDireccion(d);
                         // Cada tarifa en su moneda; la otra se puede elegir abajo.
-                        setMoneda(d === 'importar' ? 'USD' : 'COP');
+                        setMoneda('USD');
                         setError(null);
                       }}
                       className={`tap-scale-sm rounded-xl px-3 py-2.5 text-sm font-bold transition-colors ${
@@ -445,11 +404,6 @@ export default function FreightSection() {
                       ))}
                     </select>
                   </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-foreground">{es ? 'Ver el precio en' : 'Show the price in'}</span>
-                  {selectorMoneda}
                 </div>
 
                 <div>

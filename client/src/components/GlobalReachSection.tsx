@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
-import { Plane, Rocket, Ship, Truck } from 'lucide-react';
+import { Plane, Ship, Truck } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Banderas } from './BenefitsSection';
+import { TarjetaCrece } from './TarjetaCrece';
 
 export default function GlobalReachSection() {
   const { language } = useLanguage();
@@ -56,24 +56,10 @@ export default function GlobalReachSection() {
           transition={{ duration: 0.8 }}
           className="order-1 lg:order-2"
         >
-          <div className="mx-auto w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
-            <div className="mb-6 flex items-start gap-4">
-              <span className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-accent text-white">
-                <Rocket size={22} />
-              </span>
-              <div>
-                <h3 className="text-lg font-black text-primary sm:text-xl">{language === 'es' ? 'Crece fuera de tu país' : 'Grow outside your country'}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {language === 'es'
-                    ? 'Deja de pelear por el mismo mercado local. El mismo producto vale más afuera: USA, Europa, México, Medio Oriente.'
-                    : 'Stop fighting for the same local market. The same product is worth more abroad: US, Europe, Mexico, Middle East.'}
-                </p>
-              </div>
-            </div>
-            <Banderas es={language === 'es'} grande />
-          </div>
+          <TarjetaCrece es={language === 'es'} />
         </motion.div>
       </div>
     </section>
   );
 }
+

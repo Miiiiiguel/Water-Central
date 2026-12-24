@@ -407,7 +407,7 @@ export default function Academia() {
   useEffect(() => {
     void fetchCatalog().then((items) => {
       const it = items.find((x) => x.plan === 'academia');
-      if (it) setPrecio(es ? (it.displayCop ? `${it.displayUsd} · ${it.displayCop}` : it.displayUsd) : it.displayUsd);
+      if (it) setPrecio(it.displayUsd ?? it.displayCop);
     });
   }, [es]);
 
@@ -499,11 +499,25 @@ export default function Academia() {
     setErrorPago(null);
     setHoja({
       plan: 'academia',
-      title: es ? 'Academia Easycomex: Creadores + Qué vender + Amazon, con certificados' : 'Easycomex Academy: Creators + What to sell + Amazon, with certificates',
+      title: es ? 'Academia Easycomex: todos los módulos, con certificados' : 'Easycomex Academy: every module, with certificates',
       features: es
-        ? ['Módulo «Creadores de contenido»: 12 lecciones para capacitar a quienes graban y venden en TikTok (qué decir, políticas, ganchos, retención y en vivo)', 'Módulo «Qué vender»: 6 lecciones prácticas con las herramientas de Easycomex', 'Módulo «Vender en Amazon en el mundo»: 13 lecciones, del país a las ventas', 'Lecciones en video interactivo, con evaluación al final de cada módulo', 'Un certificado de Easycomex por módulo, con código verificable', 'Acceso para siempre']
-        : ['“What to sell” module: 6 hands-on lessons with Easycomex tools', '“Selling on Amazon worldwide” module: 13 lessons, from marketplace to sales', 'Interactive video lessons, with an assessment at the end of each module', 'One Easycomex certificate per module, with a verifiable code', 'Lifetime access'],
-      priceLabel: precio ?? 'US$29.90',
+        ? [
+            'Todos los módulos premium: creadores de contenido, comercio internacional fácil, oportunidades con Easycomex, casos de éxito, qué vender y Amazon',
+            'Lecciones en video interactivo, con simuladores y evaluación al final de cada módulo',
+            'Un certificado de Easycomex por módulo, con código verificable',
+            'De regalo: 29 tokens que no vencen (alcanzan para 5 guiones y un video de 15 s con avatar)',
+            'De regalo: el flujo de caja completo del análisis financiero (mes a mes y pronóstico a 2 años)',
+            'Acceso para siempre',
+          ]
+        : [
+            'Every premium module: content creators, easy international trade, opportunities with Easycomex, success stories, what to sell and Amazon',
+            'Interactive video lessons, with simulators and an assessment at the end of each module',
+            'One Easycomex certificate per module, with a verifiable code',
+            'Bonus: 29 tokens that never expire (enough for 5 scripts and one 15 s avatar video)',
+            'Bonus: the full cash flow in the financial analysis (month by month and 2-year forecast)',
+            'Lifetime access',
+          ],
+      priceLabel: precio ?? 'USD 49',
     });
   };
 
@@ -561,8 +575,8 @@ export default function Academia() {
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">
             {es
-              ? 'El programa completo de TikTok para marcas, gratis y en español: los mismos temas de la academia oficial de TikTok, para vender en cualquier país. Más tres módulos prácticos: capacitar a tus creadores de contenido, decidir qué vender con datos reales y vender en las tiendas de Amazon del mundo. Cada módulo trae su certificado de Easycomex.'
-              : 'The complete TikTok for brands program, free: the same topics as TikTok’s official academy, to sell in any country. Plus two hands-on modules: deciding what to sell with real data and selling on Amazon stores worldwide. Each module comes with an Easycomex certificate.'}
+              ? 'El programa completo de TikTok para marcas, gratis y en español: los mismos temas de la academia oficial de TikTok, para vender en cualquier país. Y seis módulos prácticos: creadores de contenido, comercio internacional fácil (partida, aranceles y acuerdos), detectar oportunidades con Easycomex, qué vender con datos, Amazon en el mundo y casos de éxito. Cada módulo trae su certificado de Easycomex.'
+              : 'The complete TikTok for brands program, free: the same topics as TikTok’s official academy, to sell in any country. Plus six hands-on modules: content creators, easy international trade (tariff codes, duties and trade agreements), spotting opportunities with Easycomex, what to sell with data, Amazon worldwide and success stories. Each module comes with an Easycomex certificate.'}
           </p>
           {user && datos?.progreso && (
             <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -787,8 +801,8 @@ export default function Academia() {
                     </p>
                     <p className="mt-1.5 text-sm text-indigo-100">
                       {es
-                        ? 'Pago único. Incluye las 6 lecciones, la evaluación y el certificado de Easycomex con código verificable para tu hoja de vida y LinkedIn.'
-                        : 'One-time payment. Includes the 6 lessons, the assessment and the Easycomex certificate with a verifiable code for your resume and LinkedIn.'}
+                        ? 'Pago único: desbloquea todos los módulos con su evaluación y su certificado verificable. Y de regalo, 29 tokens (5 guiones y un video de 15 s con avatar) y el flujo de caja completo.'
+                        : 'One-time payment: unlocks every module with its assessment and verifiable certificate. Plus 29 tokens (5 scripts and one 15 s avatar video) and the full cash flow.'}
                     </p>
                     {user ? (
                       <button type="button" onClick={comprar} className="tap-scale-sm mt-4 inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-3 text-sm font-bold text-white">

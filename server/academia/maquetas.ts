@@ -463,6 +463,57 @@ const videosQueVenden = (): PantallaSim =>
     e('avatar', 'boton', 'Video con avatar', 52, 38, 44, 7),
   ]);
 
+const camaraEtiqueta = (): PantallaSim => ({
+  fondo: 'negro',
+  tema: 'easycomex',
+  titulo: 'Analizar producto',
+  elementos: [
+    e('etiqueta', 'tarjeta', 'Hecho en Colombia\n80 % algodón · 20 % elastano · Talla M', 14, 26, 72, 18, { emoji: '🏷️' }),
+    e('marco', 'texto', 'Centra la etiqueta en el recuadro', 14, 48, 72, 5),
+    e('foto', 'grabar', '', 39, 78, 22, 12),
+  ],
+});
+
+const resultadoPartida = (): PantallaSim =>
+  ({
+    fondo: 'blanco',
+    tema: 'easycomex',
+    titulo: 'Lo que leímos',
+    elementos: [
+      e('composicion', 'tarjeta', 'Composición\n80 % algodón · 20 % elastano', 4, 10, 92, 11, { emoji: '🧵' }),
+      e('origen', 'tarjeta', 'Origen\nColombia', 4, 23, 92, 11, { emoji: '📍' }),
+      e('p1', 'tarjeta', 'Partida posible 6212.20\nFajas y bragas faja', 4, 38, 92, 11, { emoji: '✅' }),
+      e('p2', 'tarjeta', 'Partida posible 6108.22\nPrendas interiores de punto', 4, 51, 92, 11, { emoji: '❔' }),
+      e('aviso', 'texto', 'Sugerencias: la clasificación final la confirma tu agente de aduana.', 4, 65, 92, 8),
+      e('arancel', 'boton', 'Ver arancel en el destino', 4, 88, 92, 7, { activo: true }),
+    ],
+  });
+
+const aduanasPaises = (): PantallaSim => ({
+  fondo: 'blanco',
+  tema: 'easycomex',
+  titulo: 'Aduanas oficiales',
+  elementos: [
+    e('buscar', 'campo', '🔍 fajas · partida 6212', 4, 10, 92, 6),
+    e('grafica', 'grafica', 'Importaciones por país (millones de US$)', 4, 19, 92, 26, { valores: [95, 52, 40, 28, 20, 14] }),
+    e('pais1', 'fila', 'EE. UU. · ▲ 12 % este año', 4, 49, 92, 7, { emoji: '🇺🇸' }),
+    e('pais2', 'fila', 'México · ▲ 8 %', 4, 57, 92, 7, { emoji: '🇲🇽' }),
+    e('pais3', 'fila', 'España · ▲ 5 %', 4, 65, 92, 7, { emoji: '🇪🇸' }),
+  ],
+});
+
+const aduanasEmpresas = (): PantallaSim => ({
+  fondo: 'blanco',
+  tema: 'easycomex',
+  titulo: 'Quién importa en EE. UU.',
+  elementos: [
+    e('i1', 'tarjeta', 'Importadora del sur\n42 envíos · US$1,8 M', 4, 10, 92, 11, { emoji: '🏢' }),
+    e('i2', 'tarjeta', 'Distribuidora de moda\n27 envíos · US$960 mil', 4, 23, 92, 11, { emoji: '🏢' }),
+    e('i3', 'tarjeta', 'Tienda en línea\n15 envíos · US$410 mil', 4, 36, 92, 11, { emoji: '🛒' }),
+    e('precio', 'tarjeta', 'Precio promedio de importación\nUS$7,40 por unidad', 4, 51, 92, 11, { emoji: '💵' }),
+  ],
+});
+
 // ── Qué maqueta va con cada texto ──
 
 const anuncioWeb = (): PantallaSim => anuncio('Más información');
@@ -534,6 +585,12 @@ export const MAQUETAS: { re: RegExp; maqueta: () => Maqueta }[] = [
   { re: /^Display patrocinado:/, maqueta: () => m([displayAmazon(), 'anuncio', 'Tu producto en la página de otro']) },
   { re: /^Empieza con una campaña automática/, maqueta: () => m([campanaAmazon(), 'lanzar']) },
   { re: /^Tasa de defectos de pedidos/, maqueta: () => m([saludCuenta(), 'defectos']) },
+  // Comercio internacional y oportunidades
+  { re: /no necesitas saberte el código|^Para clasificar no necesitas ser experto/, maqueta: () => m([camaraEtiqueta(), 'foto'], [resultadoPartida(), 'p1', 'La partida sugerida, leída de la etiqueta']) },
+  { re: /^Toma la foto de la etiqueta y saca la partida/, maqueta: () => m([camaraEtiqueta(), 'foto'], [resultadoPartida(), 'arancel']) },
+  { re: /^Países que más compran:|^Tendencia: si las importaciones crecen/, maqueta: () => m([aduanasPaises(), 'pais1']) },
+  { re: /^Empresas importadoras:|^Precio de importación:/, maqueta: () => m([aduanasEmpresas(), 'i1', 'Posibles distribuidores']) },
+  { re: /^Compara países: el mismo producto/, maqueta: () => m([tendencias('vistas'), 'o-ventas'], [tendencias('ventas'), 'p1']) },
   // Qué vender (Easycomex)
   { re: /^Busca tu categoría en palabras simples/, maqueta: () => m([tendencias('vistas'), 'o-ventas'], [tendencias('ventas'), 'p1']) },
   { re: /^Ordena por ventas, no por vistas/, maqueta: () => m([tendencias('vistas'), 'o-ventas'], [tendencias('ventas'), 'p1']) },

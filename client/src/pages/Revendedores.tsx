@@ -126,7 +126,6 @@ function TarjetaPlan({ item, precio, enlace, es }: { item: ItemPortafolio; preci
         <p className="font-bold text-primary">{es ? item.nombre.es : item.nombre.en}</p>
         <p className="flex-none text-right font-black tabular-nums text-primary">
           {principal}
-          {precio?.displayCop && <span className="block text-xs font-semibold text-muted-foreground">{precio.displayCop}</span>}
         </p>
       </div>
       <p className="mt-2 flex-1 text-sm text-muted-foreground">{es ? item.descripcion.es : item.descripcion.en}</p>

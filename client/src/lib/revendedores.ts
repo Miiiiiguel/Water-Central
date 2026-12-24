@@ -216,13 +216,13 @@ export const PORTAFOLIO: ItemPortafolio[] = [
   {
     plan: 'academia',
     grupo: 'servicios',
-    nombre: { es: 'Academia Easycomex: Creadores + Qué vender + Amazon', en: 'Easycomex Academy: Creators + What to sell + Amazon' },
+    nombre: { es: 'Academia Easycomex: todos los módulos', en: 'Easycomex Academy: every module' },
     descripcion: {
-      es: 'Módulos prácticos para capacitar a tus creadores de contenido, elegir qué vender con datos y vender en Amazon en cualquier país, con evaluación y certificado verificable.',
-      en: 'Hands-on modules to train your content creators, choose what to sell with data and sell on Amazon in any country, with an assessment and a verifiable certificate.',
+      es: 'Seis módulos prácticos (creadores, comercio internacional, oportunidades, qué vender, Amazon y casos de éxito) con certificado verificable. De regalo: 29 tokens y el flujo de caja completo.',
+      en: 'Six hands-on modules (creators, international trade, opportunities, what to sell, Amazon and success stories) with a verifiable certificate. Bonus: 29 tokens and the full cash flow.',
     },
     ruta: '/academia',
-    respaldo: 'USD 29.90',
+    respaldo: 'USD 49',
   },
   {
     plan: 'tokens_10',

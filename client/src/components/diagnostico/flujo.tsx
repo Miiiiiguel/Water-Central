@@ -539,7 +539,7 @@ export function useDiagnostico({ ruta = '/ruta', alCompletar }: { ruta?: string;
   useEffect(() => {
     getConfig()
       .then(setConfig)
-      .catch(() => setConfig({ enabled: false, publicKey: null, env: 'sandbox', price: { CO: { amountInCents: 27600000, currency: 'COP', display: '$276.000 COP', note: '' }, INTL: { amountInCents: 27600000, currency: 'COP', display: 'USD 69', note: '' } } }));
+      .catch(() => setConfig({ enabled: false, publicKey: null, env: 'sandbox', price: { CO: { amountInCents: 27600000, currency: 'COP', display: 'USD 69', note: '' }, INTL: { amountInCents: 27600000, currency: 'COP', display: 'USD 69', note: '' } } }));
   }, []);
 
   // Lo que va respondiendo queda guardado para una recarga o el viaje al pago.

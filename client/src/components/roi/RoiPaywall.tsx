@@ -49,7 +49,8 @@ export default function RoiPaywall({
     fetchCatalog()
       .then((items) => {
         const match = items.find((i) => i.plan === plan);
-        if (!cancelled && match?.displayCop) setLive({ cop: match.displayCop, usd: match.displayUsd });
+        const p = match?.displayUsd ?? match?.displayCop;
+        if (!cancelled && p) setLive({ cop: p, usd: null });
       })
       .catch(() => {});
     return () => { cancelled = true; };

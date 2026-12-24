@@ -61,12 +61,8 @@ export default function CheckoutSheet({
         const match = items.find((i) => i.plan === item.plan);
         if (!match) return;
         setGateway(match.gateway);
-        // En pesos se muestra el monto en pesos; el dólar queda como
-        // referencia, que es lo que de verdad ve el extracto de un
-        // comprador de afuera.
-        if (match.displayCop) {
-          setLivePrice(match.displayUsd && match.gateway === 'wompi' ? `${match.displayCop} · ${match.displayUsd}` : match.displayCop);
-        }
+        // Todos los precios se muestran en dólares; la pasarela convierte.
+        if (match.displayUsd || match.displayCop) setLivePrice(match.displayUsd ?? match.displayCop);
       })
       .catch(() => {});
     return () => { cancelled = true; };

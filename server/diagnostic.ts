@@ -61,11 +61,11 @@ function newRef() {
   return `ecx_${randomBytes(16).toString('hex')}`;
 }
 
+// Toda la página muestra los precios en dólares; Wompi cobra el equivalente.
 function priceFor(pais: string) {
-  const cop = `$${(PRICE_COP_CENTS / 100).toLocaleString('es-CO', { maximumFractionDigits: 0 })} COP`;
   return pais === 'CO'
-    ? { amountInCents: PRICE_COP_CENTS, currency: CURRENCY, display: cop, note: 'PSE · Nequi · Daviplata · Tarjetas' }
-    : { amountInCents: PRICE_COP_CENTS, currency: CURRENCY, display: `USD ${PRICE_USD_DISPLAY}`, note: `Se cobra ${cop} · tarjeta internacional` };
+    ? { amountInCents: PRICE_COP_CENTS, currency: CURRENCY, display: `USD ${PRICE_USD_DISPLAY}`, note: 'PSE · Nequi · Daviplata · Tarjetas' }
+    : { amountInCents: PRICE_COP_CENTS, currency: CURRENCY, display: `USD ${PRICE_USD_DISPLAY}`, note: 'Tarjeta internacional' };
 }
 
 /** Only the scored answers, normalised: anything odd becomes null. */

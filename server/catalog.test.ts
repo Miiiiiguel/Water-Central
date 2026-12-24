@@ -58,7 +58,8 @@ describe('el catálogo', () => {
 });
 
 describe('los tokens', () => {
-  const paquetes = PLAN_IDS.filter((p) => CATALOG[p].grants?.researchCredits);
+  // La academia regala tokens, pero no es un paquete de tokens.
+  const paquetes = PLAN_IDS.filter((p) => p !== 'academia' && CATALOG[p].grants?.researchCredits);
 
   it('cada paquete promete en la etiqueta los tokens que entrega', () => {
     for (const p of paquetes) {

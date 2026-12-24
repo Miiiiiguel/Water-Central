@@ -63,7 +63,7 @@ const PREGUNTAS = {
     { p: '¿En qué orden se gastan?', r: 'Primero las 2 gratis del día y después tus tokens. Si tienes un plan con tokens del mes, esos se gastan antes.' },
     { p: '¿Qué pasa si una consulta falla?', r: 'Si la fuente no responde o la foto no se pudo leer, el token se devuelve solo. Sólo se descuenta una consulta que trajo respuesta.' },
     { p: '¿Qué sigue siendo gratis?', r: 'El diagnóstico de madurez (la parte gratuita), la ruta exportadora, la calculadora de fletes y el análisis financiero con el arancel real.' },
-    { p: '¿Cómo pago?', r: 'En Colombia, en pesos con Wompi (tarjeta, PSE, Nequi). Fuera de Colombia, con tarjeta internacional; tu banco hace la conversión.' },
+    { p: '¿Cómo pago?', r: 'Los precios están en dólares. En Colombia pagas con Wompi (tarjeta, PSE, Nequi) y fuera de Colombia con tarjeta internacional; la pasarela o tu banco hacen la conversión.' },
   ],
   en: [
     { p: 'What is a token?', r: 'One lookup: a TikTok Shop or foreign-trade search, or reading a label from a photo. Every account gets 2 free lookups a day; tokens are used once those run out.' },
@@ -72,7 +72,7 @@ const PREGUNTAS = {
     { p: 'In what order are they spent?', r: 'First the 2 free ones of the day, then your tokens. If you have a plan with monthly tokens, those go first.' },
     { p: 'What if a lookup fails?', r: 'If the source does not answer or the photo could not be read, the token comes back on its own. Only a lookup that returned an answer is charged.' },
     { p: 'What stays free?', r: 'The maturity diagnosis (the free part), the export roadmap, the freight calculator and the financial analysis with the real duty.' },
-    { p: 'How do I pay?', r: 'In Colombia, in pesos with Wompi (card, PSE, Nequi). Outside Colombia, with an international card; your bank converts.' },
+    { p: 'How do I pay?', r: 'Prices are in US dollars. In Colombia you pay with Wompi (card, PSE, Nequi) and elsewhere with an international card; the gateway or your bank converts.' },
   ],
 };
 
@@ -101,7 +101,7 @@ export default function Tokens() {
 
   const precioDe = (p: Paquete) => {
     const x = precios[p.plan];
-    return { principal: x?.usd ?? p.respaldo, secundario: x?.cop ?? null };
+    return { principal: x?.usd ?? p.respaldo, secundario: null as string | null };
   };
 
   const porToken = (p: Paquete) => {

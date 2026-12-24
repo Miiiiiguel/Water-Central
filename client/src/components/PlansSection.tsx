@@ -116,7 +116,8 @@ export default function PlansSection() {
         if (cancelled) return;
         const next: Record<string, string> = {};
         for (const item of items) {
-          if (item.displayCop) next[item.plan] = item.displayUsd ? `${item.displayCop} · ${item.displayUsd}` : item.displayCop;
+          const p = item.displayUsd ?? item.displayCop;
+          if (p) next[item.plan] = p;
         }
         setPrices(next);
       })

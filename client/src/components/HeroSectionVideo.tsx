@@ -1,3 +1,4 @@
+import { TarjetaCrece } from './TarjetaCrece';
 import { motion } from 'framer-motion';
 import { scrollToAnchor } from '@/lib/scrollToAnchor';
 import { Button } from '@/components/ui/button';
@@ -98,8 +99,12 @@ export default function HeroSectionVideo() {
 
       <div className="relative z-10 container">
         {conVideos ? (
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 lg:grid-cols-[14.5rem_1fr_14.5rem] xl:gap-14">
-            <div className="hidden lg:block">{columna(izquierda)}</div>
+          <div className="mx-auto grid max-w-[84rem] grid-cols-1 items-center gap-10 lg:grid-cols-[22rem_1fr_17rem] xl:gap-12">
+            {/* Los dos videos a la izquierda y «Crece fuera de tu país» a la derecha. */}
+            <div className="hidden grid-cols-2 gap-3 lg:grid">
+              {columna(izquierda, true)}
+              {columna(derecha, true)}
+            </div>
             <div className={conVideos ? 'text-center' : 'text-center lg:text-left'}>
               <motion.div
                 initial={{ opacity: 0, scale: 0.92, y: -8 }}
@@ -114,7 +119,7 @@ export default function HeroSectionVideo() {
               </motion.div>
 
               <h1
-                className={`text-[2.5rem] sm:text-6xl font-black mb-6 leading-[1.05] md:leading-[1.02] ${conVideos ? 'lg:text-[3.1rem] xl:text-[3.5rem]' : 'lg:text-[3.5rem] xl:text-[3.9rem]'}`}
+                className={`text-[2.5rem] sm:text-6xl font-black mb-6 leading-[1.05] md:leading-[1.02] ${conVideos ? 'lg:text-[2.6rem] xl:text-[3.1rem]' : 'lg:text-[3.5rem] xl:text-[3.9rem]'}`}
                 style={{ letterSpacing: '-0.03em' }}
               >
                 <RevealWords text={t('hero.title1')} delay={0.15} className="text-white" />
@@ -183,11 +188,16 @@ export default function HeroSectionVideo() {
               </button>
             </div>
 
-            <div className="hidden lg:block">{columna(derecha)}</div>
-            {/* En el teléfono, los dos debajo del texto. */}
+            <div className="hidden lg:block">
+              <TarjetaCrece es={es} compacta />
+            </div>
+            {/* En el teléfono, los dos debajo del texto y luego las banderas. */}
             <div className="grid grid-cols-2 gap-3 lg:hidden">
               {columna(izquierda, true)}
               {columna(derecha, true)}
+            </div>
+            <div className="lg:hidden">
+              <TarjetaCrece es={es} />
             </div>
           </div>
         ) : (

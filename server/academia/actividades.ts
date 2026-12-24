@@ -75,6 +75,104 @@ const MARGEN_SHOP: Actividad = {
 };
 
 export const ACTIVIDADES: Record<string, Actividad[]> = {
+  // ── Comercio internacional fácil ──
+  'ci-quien': [
+    {
+      tipo: 'tarjetas',
+      consigna: 'Toca cada tarjeta para ver qué hace cada uno.',
+      tarjetas: [
+        { frente: 'Exportador', reverso: 'Tú: vendes y despachas desde tu país.' },
+        { frente: 'Importador', reverso: 'Recibe la mercancía en destino y responde ante su aduana.' },
+        { frente: 'Agente de aduana', reverso: 'Hace los trámites y declara la mercancía.' },
+        { frente: 'Agente de carga', reverso: 'Mueve la mercancía por avión, barco o camión.' },
+      ],
+    },
+  ],
+  'ci-partida': [
+    { tipo: 'pregunta', pregunta: 'Tu faja cambia de algodón a poliéster. ¿Qué puede pasar con la partida y el arancel?', opciones: ['Nada, es la misma prenda', 'Pueden cambiar: la composición define la partida', 'Desaparece el arancel'], correcta: 1, explicacion: 'De qué está hecho el producto es de lo primero que mira la clasificación.' },
+    vf('¿Verdadero o falso?',
+      ['Las primeras seis cifras de la partida son casi iguales en todo el mundo.', true, 'Salen del Sistema Armonizado, que usan más de 200 países.'],
+      ['Si clasificas mal, no pasa nada.', false, 'Puedes pagar de más, o de menos y recibir una multa.']),
+  ],
+  'ci-impuestos': [
+    { tipo: 'pregunta', pregunta: '¿Qué depende del país de origen de tu producto?', opciones: ['El color del empaque', 'El arancel: los acuerdos y las sobretasas cambian según de dónde viene', 'El peso'], correcta: 1, explicacion: 'Un mismo producto paga distinto según el país del que sale.' },
+  ],
+  'ci-acuerdos': [
+    {
+      tipo: 'tarjetas',
+      consigna: 'Toca cada país para ver algunos de sus acuerdos.',
+      tarjetas: [
+        { frente: 'Colombia', reverso: 'EE. UU., Unión Europea, Canadá, Corea, Israel, Comunidad Andina y Alianza del Pacífico.' },
+        { frente: 'México', reverso: 'T-MEC con EE. UU. y Canadá, Unión Europea, Japón y gran parte de América Latina.' },
+        { frente: 'Perú y Chile', reverso: 'EE. UU., Unión Europea y Asia. Chile es de los países con más tratados.' },
+        { frente: 'Centroamérica', reverso: 'CAFTA-DR con EE. UU. y acuerdo con la Unión Europea.' },
+        { frente: 'EE. UU.', reverso: 'Tratados con 20 países, pero desde 2025 cobra aranceles adicionales a muchos.' },
+      ],
+    },
+    { tipo: 'pregunta', pregunta: 'Exportas desde Colombia a EE. UU. y hay tratado. ¿Qué haces antes de fijar el precio?', opciones: ['Nada: el arancel siempre es cero', 'Revisar el arancel vigente, porque puede haber sobretasas', 'Subir el precio al doble'], correcta: 1, explicacion: 'Los tratados bajan el arancel, pero las sobretasas recientes pueden sumar.' },
+  ],
+  'ci-origen': [
+    { tipo: 'ordenar', consigna: 'Ordena cómo usar un acuerdo comercial.', items: ['Revisar la regla de origen del acuerdo', 'Confirmar que tu producto es originario', 'Preparar la prueba de origen', 'Despachar con la prueba y guardar los soportes'], explicacion: 'Sin la prueba de origen, se paga el arancel completo.' },
+  ],
+  'ci-incoterms': [
+    {
+      tipo: 'tarjetas',
+      consigna: 'Toca cada Incoterm para ver hasta dónde pagas tú.',
+      tarjetas: [
+        { frente: 'EXW', reverso: 'Hasta tu bodega: el cliente recoge.' },
+        { frente: 'FOB', reverso: 'Hasta subir la carga al barco en tu país.' },
+        { frente: 'CIF', reverso: 'Flete y seguro hasta el puerto de destino.' },
+        { frente: 'DAP', reverso: 'Hasta la dirección del cliente, sin sus impuestos.' },
+        { frente: 'DDP', reverso: 'Todo, incluidos los impuestos de entrada.' },
+      ],
+    },
+    { tipo: 'pregunta', pregunta: 'Vendes a clientes finales en TikTok Shop de otro país. ¿Qué Incoterm se parece más a eso?', opciones: ['EXW', 'FOB', 'DDP'], correcta: 2, explicacion: 'El cliente paga el precio y recibe sin sorpresas: tú cubres todo, también los impuestos.' },
+  ],
+  'ci-documentos': [
+    { tipo: 'ordenar', consigna: 'Ordena el paso a paso de un envío.', items: ['Clasificar y revisar arancel y permisos', 'Cotizar el flete y hacer los números', 'Preparar factura, lista de empaque y prueba de origen', 'Declarar la exportación', 'Viajar y nacionalizar en destino'], explicacion: 'Clasificar primero evita sorpresas en todo lo demás.' },
+  ],
+  // ── Oportunidades con Easycomex ──
+  'op-que-es': [
+    vf('¿Es oportunidad o todavía no?',
+      ['Se vende mucho allá, pero con flete y arancel pierdes dinero.', false, 'Sin margen no hay oportunidad.'],
+      ['Se vende, te deja margen y el país tiene acuerdo con el tuyo.', true, 'Demanda, margen y acceso: las tres.']),
+  ],
+  'op-marketplaces': [
+    { tipo: 'pregunta', pregunta: 'Un producto tiene 2 millones de vistas y 140 ventas; otro, 900 mil vistas y 12 mil ventas. ¿Cuál muestra más demanda?', opciones: ['El de 2 millones de vistas', 'El de 12 mil ventas', 'Iguales'], correcta: 1, explicacion: 'Lo que importa son las ventas: las vistas solas pueden ser entretenimiento.' },
+  ],
+  'op-aduanas': [
+    { tipo: 'pregunta', pregunta: 'Quieres distribuidores en otro país. ¿Qué dato de aduanas te sirve más?', opciones: ['Las empresas que importan tu producto', 'El clima del país', 'Los seguidores de tu cuenta'], correcta: 0, explicacion: 'Las importadoras son tus posibles clientes mayoristas.' },
+  ],
+  'op-arancel': [
+    { tipo: 'ordenar', consigna: 'Ordena cómo elegir el país donde entras pagando menos.', items: ['Sacar la partida con una foto', 'Revisar el arancel en 2 o 3 países', 'Sumar el flete de cada uno', 'Elegir el más barato puesto en destino'], explicacion: 'Arancel más flete: el total decide.' },
+  ],
+  'op-videos': [
+    { tipo: 'pregunta', pregunta: 'Encontraste un video que vende mucho. ¿Qué haces?', opciones: ['Lo copias igual', 'Sacas el guion y lo adaptas a tu marca', 'Lo ignoras'], correcta: 1, explicacion: 'Se copia la estructura, no el video.' },
+  ],
+  'op-decision': [
+    { tipo: 'pregunta', pregunta: 'El escenario conservador da pérdida. ¿Qué haces?', opciones: ['Exportas igual', 'Pruebas otro país, canal o precio', 'Bajas la calidad sin decir'], correcta: 1, explicacion: 'Antes de rendirte, cambia una variable y vuelve a hacer los números.' },
+  ],
+  // ── Casos de éxito ──
+  'cs-goli': [
+    { tipo: 'pregunta', pregunta: '¿Qué hizo crecer a Goli?', opciones: ['Muchos productos distintos a la vez', 'Un producto estrella y miles de creadores con comisión', 'Solo anuncios de televisión'], correcta: 1, explicacion: 'Un producto fácil de explicar y mucha gente probándolo de verdad.' },
+  ],
+  'cs-yianna': [
+    { tipo: 'pregunta', pregunta: '¿Qué ventaja usó Yianna?', opciones: ['El origen colombiano de las fajas, que la gente ya busca', 'Precios secretos', 'No usar creadoras'], correcta: 0, explicacion: 'Si tu país es famoso por algo, ponlo en el centro.' },
+  ],
+  'cs-leonisa': [
+    vf('¿Verdadero o falso?',
+      ['El primer intento de Leonisa en EE. UU. funcionó de una.', false, 'En los años ochenta no funcionó; aprendieron y volvieron.'],
+      ['Hoy vende por varios canales a la vez.', true, 'Tiendas propias, en línea, venta directa y grandes almacenes.']),
+  ],
+  'cs-naturalsant': [
+    { tipo: 'pregunta', pregunta: '¿Qué hace Natural Sant para vender más en cada compra?', opciones: ['Combos de shampoo, tratamiento y sérum', 'Cobrar más flete', 'Vender solo en Colombia'], correcta: 0, explicacion: 'Los combos suben el valor de cada pedido.' },
+  ],
+  'cs-halara': [
+    { tipo: 'pregunta', pregunta: '¿Cómo muestra Halara sus prendas?', opciones: ['Dobladas en una caja', 'Puestas y en movimiento', 'Solo en fotos de catálogo'], correcta: 1, explicacion: 'La ropa se vende mostrándola en uso.' },
+  ],
+  'cs-patrones': [
+    { tipo: 'ordenar', consigna: 'Ordena el camino que siguieron estas marcas.', items: ['Elegir un producto estrella', 'Validar con datos', 'Sumar creadores con comisión', 'Crecer en más de un canal'], explicacion: 'Primero el producto y los datos; después, escalar.' },
+  ],
   // ── TikTok para marcas ──
   'tt-basicos': [
     { tipo: 'ordenar', consigna: 'Ordena la estructura de una cuenta de publicidad, de arriba hacia abajo.', items: ['Campaña', 'Grupo de anuncios', 'Anuncio'], explicacion: 'La campaña lleva el objetivo; el grupo de anuncios, a quién, cuánto y cuándo; el anuncio, el video y el texto.' },

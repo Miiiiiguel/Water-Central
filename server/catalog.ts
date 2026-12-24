@@ -224,11 +224,15 @@ export const CATALOG: Record<PlanId, CatalogItem> = {
   // Academia Easycomex: los módulos «Qué vender» y Amazon, con sus certificados. El primer
   // módulo es gratis. Se desbloquea con la fila pagada en `payments`.
   academia: {
-    label: 'Academia Easycomex: módulos Creadores, Qué vender y Amazon, con certificados',
-    labelEn: 'Easycomex Academy: What to sell and Amazon modules, with certificates',
-    usdCents: 2990,
+    label: 'Academia Easycomex: todos los módulos con certificados, 29 tokens (5 guiones + 1 video de 15 s) y el flujo de caja completo',
+    labelEn: 'Easycomex Academy: all modules with certificates, 29 tokens (5 scripts + one 15 s video) and the full cash flow',
+    usdCents: 4900,
     copEnv: 'PRICE_ACADEMIA_COP',
     stripePriceEnv: 'STRIPE_PRICE_ACADEMIA',
+    // De regalo: 29 tokens que no vencen (5 guiones + un video de 15 s con
+    // avatar estándar, que hoy cuesta 24) y el análisis financiero completo
+    // (ver server/roi/route.ts). Lo entregado cuesta menos de la mitad del precio.
+    grants: { researchCredits: 29 },
   },
 };
 

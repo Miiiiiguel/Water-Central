@@ -11,7 +11,8 @@
 // en su sitio (es el único enlace que sale de Easycomex).
 // Módulo 2 (pago): creadores de contenido para TikTok Shop, con su certificado.
 // Módulo 3 (pago): qué vender, decidido con datos, con su certificado.
-// Módulo 4 (pago, mismo desbloqueo): vender en Amazon en cualquier país, con su certificado.
+// Módulos de pago (un solo desbloqueo, USD 49): creadores, comercio internacional fácil,
+// oportunidades con Easycomex, qué vender, Amazon en el mundo y casos de éxito.
 
 export type Bloque =
   | { t: 'p'; texto: string }
@@ -28,7 +29,7 @@ export interface Leccion {
 }
 
 export interface Modulo {
-  id: 'ruta-tiktok' | 'creadores' | 'que-vender' | 'amazon';
+  id: 'ruta-tiktok' | 'creadores' | 'comercio' | 'oportunidades' | 'que-vender' | 'amazon' | 'casos';
   titulo: string;
   descripcion: string;
   gratis: boolean;
@@ -601,6 +602,241 @@ export const MODULOS: Modulo[] = [
     ],
   },
   {
+    id: 'comercio',
+    titulo: 'Comercio internacional fácil: exportar sin enredos',
+    descripcion: 'Lo básico de exportar e importar, explicado para quien empieza de cero: quién es quién, la partida arancelaria, los impuestos de cada país, los acuerdos comerciales de América Latina y de EE. UU. con el mundo, cómo se prueba el origen, los Incoterms y los documentos. Con evaluación y certificado de Easycomex.',
+    gratis: false,
+    certifica: true,
+    certificado: 'Comercio internacional fácil: exportar sin enredos',
+    lecciones: [
+      {
+        id: 'ci-quien',
+        titulo: '1. Quién es quién en una exportación',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Exportar es vender a un cliente que está en otro país. Suena complicado, pero en cada envío participan siempre los mismos actores, y cada uno hace una parte.' },
+          { t: 'p', texto: 'Los que participan:' },
+          { t: 'lista', items: [
+            'Exportador: tú, el que vende y despacha desde su país.',
+            'Importador: el que recibe la mercancía en el país de destino y responde ante su aduana. Puede ser tu cliente, tu distribuidor o tu propia empresa allá.',
+            'Agente de aduana: el profesional que hace los trámites y declara la mercancía ante la aduana.',
+            'Agente de carga o courier: el que mueve la mercancía por avión, barco o camión, puerta a puerta o hasta el puerto.',
+            'Aduana: la autoridad de cada país que revisa qué entra y qué sale y cobra los impuestos.',
+          ] },
+          { t: 'tip', texto: 'No tienes que saberlo todo: tienes que saber qué preguntar. Esta lección y las que siguen te dan esas preguntas.' },
+          { t: 'accion', texto: 'Cotizar un flete', href: '/#calculadora' },
+        ],
+      },
+      {
+        id: 'ci-partida',
+        titulo: '2. La partida arancelaria: la cédula de tu producto',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Cada producto que cruza una frontera lleva un código llamado partida arancelaria. Es como su cédula: le dice a la aduana qué es y, con eso, cuánto paga y qué permisos necesita.' },
+          { t: 'p', texto: 'Las primeras seis cifras salen del Sistema Armonizado, que usan más de 200 países: por eso tu producto tiene casi la misma partida en todo el mundo. Después cada país agrega sus propias cifras para detallar más.' },
+          { t: 'p', texto: 'Lo que define la partida:' },
+          { t: 'lista', items: [
+            'Qué es: una prenda, un cosmético, un alimento, una máquina.',
+            'De qué está hecho: algodón, poliéster, cuero, acero. La composición cambia la partida y el arancel.',
+            'Para qué sirve: dos productos parecidos pueden clasificarse distinto según su función.',
+            'Cómo se presenta: suelto, en juego, a granel o listo para la venta.',
+          ] },
+          { t: 'p', texto: 'En Easycomex no necesitas saberte el código: le tomas una foto a la etiqueta con la cámara, la app lee la composición y te sugiere las partidas posibles con su arancel.' },
+          { t: 'tip', texto: 'Clasificar mal sale caro: puedes pagar de más, o de menos y recibir una multa. Usa la sugerencia para avanzar y que tu agente de aduana confirme la final.' },
+          { t: 'accion', texto: 'Clasificar mi producto con una foto', href: '/analizar' },
+        ],
+      },
+      {
+        id: 'ci-impuestos',
+        titulo: '3. Cuánto paga tu producto al entrar a otro país',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Cuando tu producto llega al país de destino, la aduana cobra impuestos sobre su valor. Cuánto, depende de la partida, del país de origen y de los acuerdos que existan entre los dos países.' },
+          { t: 'p', texto: 'Lo que se suele pagar:' },
+          { t: 'lista', items: [
+            'Arancel: un porcentaje del valor que cambia según la partida y el país.',
+            'Impuestos internos: el IVA en América Latina y Europa, o el impuesto de venta de cada estado en EE. UU.',
+            'Sobretasas: impuestos extra que algunos países ponen a ciertos productos u orígenes. Desde 2025, EE. UU. cobra aranceles adicionales a la mayoría de países, y han cambiado varias veces.',
+            'Envíos pequeños: desde agosto de 2025, EE. UU. ya no deja entrar libres de impuestos los paquetes de menos de 800 dólares; ahora todos pagan.',
+          ] },
+          { t: 'tip', texto: 'Los aranceles cambian. Antes de fijar tu precio, revisa el arancel vigente para tu partida y tu país de destino en Easycomex.' },
+          { t: 'accion', texto: 'Ver el costo puesto en destino', href: '/roi' },
+        ],
+      },
+      {
+        id: 'ci-acuerdos',
+        titulo: '4. Los acuerdos comerciales: pagar menos o cero',
+        minutos: 12,
+        bloques: [
+          { t: 'p', texto: 'Un acuerdo comercial, o tratado de libre comercio, es un trato entre países para cobrarse menos aranceles, o ninguno, en los productos hechos entre ellos. Si tu país tiene un acuerdo con el destino, tu producto puede entrar con arancel cero y ganarle en precio a la competencia de otros países.' },
+          { t: 'p', texto: 'Los acuerdos de América Latina con el mundo:' },
+          { t: 'lista', items: [
+            'Colombia: con EE. UU. (desde 2012), la Unión Europea (2013), Canadá, Corea, Israel, la Comunidad Andina y la Alianza del Pacífico, entre otros.',
+            'México: el T-MEC con EE. UU. y Canadá, y acuerdos con la Unión Europea, Japón y gran parte de América Latina.',
+            'Perú y Chile: acuerdos con EE. UU., la Unión Europea y Asia; Chile es de los países con más tratados del mundo.',
+            'Centroamérica y República Dominicana: el CAFTA-DR con EE. UU. y un acuerdo con la Unión Europea.',
+            'Ecuador: acuerdo con la Unión Europea y la Comunidad Andina.',
+            'Mercosur (Brasil, Argentina, Uruguay, Paraguay): acuerdos con varios países de la región; con la Unión Europea negoció uno durante más de 20 años, así que revisa si ya aplica para tu producto.',
+          ] },
+          { t: 'p', texto: 'EE. UU. con el mundo: tiene tratados de libre comercio con 20 países, entre ellos México, Canadá, Colombia, Perú, Chile, Panamá y los de Centroamérica. Pero desde 2025 también les cobra aranceles adicionales a muchos países, incluso a algunos con tratado; por eso mira siempre la tarifa vigente.' },
+          { t: 'tip', texto: 'Un acuerdo no se aplica solo: tienes que probar que tu producto es originario. Eso es la siguiente lección.' },
+        ],
+      },
+      {
+        id: 'ci-origen',
+        titulo: '5. El origen: cómo usar el acuerdo',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Para pagar el arancel del acuerdo, el producto tiene que ser «originario»: fabricado, o transformado lo suficiente, en tu país. Si solo lo reempacas, normalmente no cuenta.' },
+          { t: 'lista', items: [
+            'Regla de origen: cada acuerdo dice cuánto del producto debe hacerse en tu país para que sea originario.',
+            'Prueba de origen: un certificado o una declaración, según el acuerdo, que acompaña la mercancía.',
+            'Guarda los soportes: facturas de materias primas y de producción, por si la aduana pregunta después.',
+            'Pregúntale a tu agente de aduana qué prueba pide el acuerdo con tu país de destino antes de despachar.',
+          ] },
+          { t: 'tip', texto: 'Si te olvidas de la prueba de origen, pagas el arancel completo aunque exista el acuerdo.' },
+        ],
+      },
+      {
+        id: 'ci-incoterms',
+        titulo: '6. Los Incoterms: quién paga qué',
+        minutos: 9,
+        bloques: [
+          { t: 'p', texto: 'Los Incoterms son palabras de tres letras que dicen hasta dónde llega tu responsabilidad y quién paga cada parte del viaje. Se escriben en la cotización y en la factura para que no haya discusiones.' },
+          { t: 'lista', items: [
+            'EXW (en fábrica): el cliente recoge en tu bodega y paga todo lo demás.',
+            'FOB (a bordo): tú pagas hasta subir la carga al barco en tu país; el resto lo paga el cliente.',
+            'CIF (costo, seguro y flete): tú pagas el flete y el seguro hasta el puerto de destino.',
+            'DAP (entregado en el lugar): tú llevas la mercancía hasta la dirección del cliente, sin pagar sus impuestos.',
+            'DDP (entregado con impuestos pagados): tú pagas todo, incluso los impuestos de entrada. Es como funciona cuando vendes en línea al cliente final o a una bodega de Amazon.',
+          ] },
+          { t: 'tip', texto: 'Si vendes por TikTok Shop o Amazon en otro país, piensa en DDP: el cliente paga el precio y no quiere sorpresas en la puerta.' },
+        ],
+      },
+      {
+        id: 'ci-documentos',
+        titulo: '7. Los documentos y el paso a paso de un envío',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Los papeles que casi siempre viajan con tu mercancía:' },
+          { t: 'lista', items: [
+            'Factura comercial: qué vendes, a quién, cuántas unidades, a qué precio y con qué Incoterm.',
+            'Lista de empaque: cuántas cajas, qué lleva cada una, su peso y sus medidas.',
+            'Documento de transporte: la guía aérea o el conocimiento de embarque del barco.',
+            'Prueba de origen: para usar el acuerdo comercial.',
+            'Permisos sanitarios: para alimentos, cosméticos y suplementos, según el país.',
+          ] },
+          { t: 'p', texto: 'El paso a paso:' },
+          { t: 'lista', items: [
+            'Clasifica el producto y revisa el arancel y los permisos.',
+            'Cotiza el flete y haz los números con todo incluido.',
+            'Prepara la factura, la lista de empaque y la prueba de origen.',
+            'Tu agente de aduana declara la exportación en tu país.',
+            'La carga viaja y el importador la nacionaliza en el destino pagando los impuestos.',
+          ] },
+          { t: 'accion', texto: 'Cotizar el flete de mi envío', href: '/#calculadora' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'oportunidades',
+    titulo: 'Detectar oportunidades internacionales con Easycomex',
+    descripcion: 'Cómo encontrar el país y el producto donde tienes más posibilidades, usando las herramientas de Easycomex: lo que se vende en TikTok Shop y Amazon, quién importa tu producto según las aduanas, el arancel con los acuerdos, los videos que venden y el análisis financiero. Con evaluación y certificado de Easycomex.',
+    gratis: false,
+    certifica: true,
+    certificado: 'Detectar oportunidades internacionales con Easycomex',
+    lecciones: [
+      {
+        id: 'op-que-es',
+        titulo: '1. Qué es una oportunidad (y qué no)',
+        minutos: 7,
+        bloques: [
+          { t: 'p', texto: 'Una oportunidad internacional no es «un producto bonito». Es la suma de tres cosas: gente que ya compra algo parecido, un precio que te deja margen y una entrada al país que no te come la ganancia.' },
+          { t: 'lista', items: [
+            'Demanda: ya se vende algo parecido en ese país, y crece.',
+            'Margen: con el precio de allá y todos tus costos, te queda dinero.',
+            'Acceso: el arancel, el flete y los permisos son razonables; mejor si hay acuerdo comercial.',
+          ] },
+          { t: 'tip', texto: 'Si falta una de las tres, no es oportunidad todavía: es una idea por validar.' },
+        ],
+      },
+      {
+        id: 'op-marketplaces',
+        titulo: '2. Qué se vende en TikTok Shop y Amazon de cada país',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'La inteligencia de marketplaces de Easycomex te muestra qué productos venden más en TikTok Shop y Amazon, con ventas estimadas, precios y crecimiento.' },
+          { t: 'lista', items: [
+            'Busca tu categoría en palabras simples, como «shampoo» o «fajas».',
+            'Ordena por ventas, no por vistas: muchas vistas sin ventas es entretenimiento.',
+            'Compara países: el mismo producto puede estar saturado en uno y empezando en otro.',
+            'Anota el precio de los cinco que más venden: ese es tu rango de precio.',
+          ] },
+          { t: 'accion', texto: 'Buscar en marketplaces', href: '/#inteligencia' },
+        ],
+      },
+      {
+        id: 'op-aduanas',
+        titulo: '3. Quién importa tu producto según las aduanas',
+        minutos: 10,
+        bloques: [
+          { t: 'p', texto: 'Los datos oficiales de aduanas dicen qué países compran tu producto, cuánto, a qué precio y qué empresas lo importan. Es la prueba de que hay demanda mayorista, no solo en internet.' },
+          { t: 'lista', items: [
+            'Países que más compran: donde ya hay mercado para tu partida.',
+            'Precio de importación: cuánto pagan por kilo o por unidad; tu precio debe competir ahí.',
+            'Empresas importadoras: posibles distribuidores a quienes ofrecerles tu producto.',
+            'Tendencia: si las importaciones crecen año a año, el mercado se está abriendo.',
+          ] },
+          { t: 'accion', texto: 'Buscar en aduanas', href: '/#inteligencia' },
+        ],
+      },
+      {
+        id: 'op-arancel',
+        titulo: '4. El país donde entras pagando menos',
+        minutos: 9,
+        bloques: [
+          { t: 'p', texto: 'Con la partida de tu producto, compara el arancel en los países que encontraste. Uno con acuerdo comercial y arancel cero te da ventaja de precio frente a la competencia de otros países.' },
+          { t: 'lista', items: [
+            'Toma la foto de la etiqueta y saca la partida.',
+            'Revisa el arancel en dos o tres países candidatos.',
+            'Suma el flete de cada uno con la calculadora de fletes.',
+            'Quédate con el que te deja el producto puesto allá más barato.',
+          ] },
+          { t: 'accion', texto: 'Sacar la partida con una foto', href: '/analizar' },
+        ],
+      },
+      {
+        id: 'op-videos',
+        titulo: '5. Validar con los videos que ya venden',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Antes de fabricar, mira los videos que ya venden tu tipo de producto en ese país: qué gancho usan, qué muestran y cuánto venden por cada mil vistas. Si muchos videos venden bien, la gente ya entiende el producto.' },
+          { t: 'lista', items: [
+            'Busca los videos que más venden en tu categoría.',
+            'Saca el guion y adáptalo a tu marca.',
+            'Haz un video con avatar para probar antes de grabar en grande.',
+          ] },
+          { t: 'accion', texto: 'Ver los videos que venden', href: '/virales' },
+        ],
+      },
+      {
+        id: 'op-decision',
+        titulo: '6. Decidir con los números',
+        minutos: 9,
+        bloques: [
+          { t: 'p', texto: 'Con el país, el precio, el arancel y el flete, el análisis financiero de Easycomex te dice cuánto cuesta cada unidad puesta en destino, cuánto te deja, cuál es tu punto de equilibrio y cómo se mueve tu caja mes a mes.' },
+          { t: 'lista', items: [
+            'Si el escenario conservador da ganancia, adelante.',
+            'Si no, prueba otro país, otro canal u otro precio antes de rendirte.',
+            'Cuando tengas el país, la ruta exportadora te dice los pasos que siguen.',
+          ] },
+          { t: 'accion', texto: 'Hacer el análisis financiero', href: '/roi' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'que-vender',
     titulo: 'Qué vender: decide con datos, no con intuición',
     descripcion: 'Cómo encontrar un producto que ya se está vendiendo en el país donde quieres vender, validar la demanda, estudiar a la competencia y llegar a números antes de invertir. Con evaluación y certificado de Easycomex.',
@@ -678,11 +914,16 @@ export const MODULOS: Modulo[] = [
           { t: 'lista', items: [
             'Margen: el precio de venta debe ser al menos 3 a 4 veces el costo de fabricarlo.',
             'Peso y tamaño: lo liviano y pequeño viaja barato; lo pesado se come el margen en flete.',
-            'Arancel: busca la partida arancelaria y la tarifa del país de destino (Easycomex la sugiere leyendo la etiqueta).',
-            'Regulación: alimentos, cosméticos y suplementos pasan por la FDA; revisa requisitos antes de producir.',
+            'Partida arancelaria: es el código que dice qué es tu producto ante la aduana. Sin ella no sabes cuánto pagas al entrar.',
+            'Composición: de qué está hecho cambia la partida y el impuesto. Una camiseta de algodón y una de poliéster pagan aranceles distintos al entrar a EE. UU.',
+            'Impuestos del país de destino: arancel más impuestos locales (IVA, impuesto de venta) y, en EE. UU., las sobretasas vigentes.',
+            'Acuerdos comerciales: si tu país tiene un tratado con el destino, el arancel puede bajar a cero; mira primero esos países.',
+            'Regulación: alimentos, cosméticos y suplementos tienen permisos sanitarios en cada país (en EE. UU., la FDA); revísalos antes de producir.',
             'Diferencia: ¿por qué te comprarían a ti? Origen, ingrediente, diseño o precio.',
           ] },
-          { t: 'accion', texto: 'Analizar mi producto (partida y arancel)', href: '/analizar' },
+          { t: 'p', texto: 'Para clasificar no necesitas ser experto: en Easycomex le tomas una foto a la etiqueta con la cámara, la app lee de qué está hecho y te sugiere las partidas posibles y el arancel.' },
+          { t: 'tip', texto: 'Las primeras seis cifras de la partida son iguales en casi todo el mundo; las demás cambian por país. Confirma siempre la clasificación final con tu agente de aduana.' },
+          { t: 'accion', texto: 'Tomar la foto de la etiqueta (partida y arancel)', href: '/analizar' },
         ],
       },
       {
@@ -921,6 +1162,116 @@ export const MODULOS: Modulo[] = [
       },
     ],
   },
+  {
+    id: 'casos',
+    titulo: 'Casos de éxito: marcas que crecieron vendiendo afuera',
+    descripcion: 'Cinco marcas que crecieron en TikTok Shop, Amazon y el comercio exterior, contadas por Easycomex: qué hicieron, qué les funcionó y qué puedes copiar para tu marca. Con evaluación y certificado de Easycomex.',
+    gratis: false,
+    certifica: true,
+    certificado: 'Casos de éxito: marcas que crecieron vendiendo afuera',
+    lecciones: [
+      {
+        id: 'cs-goli',
+        titulo: '1. Goli: un solo producto y miles de creadores',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Goli es una marca de EE. UU. que en 2019 lanzó unas gomitas de vinagre de manzana: tomaban algo que mucha gente ya hacía, un trago de vinagre en la mañana, y lo volvían fácil y rico.' },
+          { t: 'p', texto: 'Lo que hicieron:' },
+          { t: 'lista', items: [
+            'Un producto héroe: todo el esfuerzo en una sola gomita fácil de explicar.',
+            'Creadores, no anuncios: miles de personas grabando su experiencia, con comisión por venta.',
+            'Amazon como prueba social: cientos de miles de reseñas que convencen al que duda.',
+            'TikTok Shop: con un programa de creadores pagados por resultados, llegó a estar entre las marcas de suplementos que más venden en la tienda.',
+          ] },
+          { t: 'tip', texto: 'Lo que puedes copiar: un producto estrella que se entienda en tres segundos y un ejército de creadores que lo prueban de verdad. Ojo: los suplementos tienen reglas estrictas sobre lo que se puede prometer.' },
+          { t: 'accion', texto: 'Ver los videos que venden', href: '/virales' },
+        ],
+      },
+      {
+        id: 'cs-yianna',
+        titulo: '2. Yianna: fajas colombianas en el top de TikTok Shop',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Yianna vende fajas de estilo colombiano en TikTok Shop de EE. UU. A comienzos de 2026, una de sus fajas estuvo entre los diez productos más vendidos de toda la tienda, y fue el único de ropa en ese grupo, según estimaciones del mercado.' },
+          { t: 'p', texto: 'Lo que hicieron:' },
+          { t: 'lista', items: [
+            'Apostaron al origen: «fajas colombianas» es una búsqueda que la gente ya hace.',
+            'Mostraron el resultado: el antes y el después en video, en personas reales.',
+            'Comisión atractiva para afiliados, para que muchas creadoras quisieran venderla.',
+            'Precio claro y varias tallas, con demanda estable en lugar de un pico de moda.',
+          ] },
+          { t: 'tip', texto: 'Lo que puedes copiar: si tu país es famoso por algo, ponlo en el centro. El origen vende.' },
+          { t: 'accion', texto: 'Buscar fajas en marketplaces', href: '/#inteligencia' },
+        ],
+      },
+      {
+        id: 'cs-leonisa',
+        titulo: '3. Leonisa: 70 años y una lección sobre entrar a EE. UU.',
+        minutos: 9,
+        bloques: [
+          { t: 'p', texto: 'Leonisa nació en Medellín en 1956 y hoy es de las empresas de moda que más exportan desde Colombia. Su primer intento de entrar a EE. UU., en los años ochenta, no funcionó: los precios, la cultura y la forma de vender eran distintos.' },
+          { t: 'p', texto: 'Lo que cambió después:' },
+          { t: 'lista', items: [
+            'Entender al cliente de allá antes de vender, en vez de copiar lo que funcionaba en casa.',
+            'Varios canales a la vez: tiendas propias, venta en línea, venta directa y grandes almacenes.',
+            'Alianzas con marcas conocidas, como una colección de fajas con una marca grande de lencería de EE. UU.',
+          ] },
+          { t: 'tip', texto: 'Lo que puedes copiar: equivocarse en el primer intento es normal. Lo caro es no aprender. Valida con datos el precio y el canal antes de entrar.' },
+        ],
+      },
+      {
+        id: 'cs-naturalsant',
+        titulo: '4. Natural Sant: shampoo colombiano vendido en EE. UU.',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Natural Sant es una marca de cuidado del cabello fabricada en Colombia que vende en TikTok Shop de EE. UU. con su tienda Natural Sant USA. Su tienda muestra cerca de un millón de unidades vendidas, con el shampoo de cebolla, romero y biotina como uno de sus productos fuertes.' },
+          { t: 'p', texto: 'Lo que hicieron:' },
+          { t: 'lista', items: [
+            'Ingredientes que la gente ya busca: cebolla, romero y biotina.',
+            'Combos y juegos (shampoo, tratamiento y sérum) que suben el valor de cada compra.',
+            'Una tienda en EE. UU. que responde rápido y cuida la calificación.',
+            'Fechas fuertes, como Black Friday, con paquetes especiales.',
+          ] },
+          { t: 'tip', texto: 'Lo que puedes copiar: un cosmético colombiano sí puede competir en EE. UU. si cumple los registros sanitarios y habla de ingredientes que la gente ya conoce.' },
+          { t: 'accion', texto: 'Buscar shampoo en marketplaces', href: '/#inteligencia' },
+        ],
+      },
+      {
+        id: 'cs-halara',
+        titulo: '5. Halara: una marca nacida en TikTok',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Halara es una marca de ropa deportiva para mujer fundada en 2020 en Hong Kong. Sus propios directivos dicen que TikTok es su historia de origen: abrió su TikTok Shop en Reino Unido en 2021 y en EE. UU. en 2023.' },
+          { t: 'p', texto: 'Lo que hicieron:' },
+          { t: 'lista', items: [
+            'Videos de prendas en movimiento: cómo se ven al caminar, al hacer ejercicio, al sentarse.',
+            'Incentivos para creadoras, que vuelven viral la misma prenda una y otra vez.',
+            'Fechas grandes de la tienda, con millones de vistas en un solo día.',
+            'No depender de un solo canal: también venden en su página y abrieron tiendas físicas.',
+          ] },
+          { t: 'tip', texto: 'Lo que puedes copiar: muestra tu producto en uso, no en un gancho. Y cuando algo funciona en TikTok, llévalo también a tu página y a otros canales.' },
+          { t: 'accion', texto: 'Ver los videos que venden', href: '/virales' },
+        ],
+      },
+      {
+        id: 'cs-patrones',
+        titulo: '6. Lo que tienen en común',
+        minutos: 6,
+        bloques: [
+          { t: 'p', texto: 'Cinco marcas distintas, de países distintos, con los mismos patrones:' },
+          { t: 'lista', items: [
+            'Un producto estrella fácil de explicar en tres segundos.',
+            'Creadores que lo prueban de verdad y ganan comisión por venta.',
+            'Mostrar el resultado en video, no contarlo.',
+            'Más de un canal: TikTok Shop, Amazon, su página o tiendas.',
+            'Datos antes de entrar: precio, competencia, arancel y números.',
+          ] },
+          { t: 'tip', texto: 'Las cifras de ventas de otras marcas son estimaciones públicas, no datos oficiales. Úsalas como referencia, no como promesa.' },
+          { t: 'accion', texto: 'Hacer mi plan con Easycomex', href: '/roi' },
+        ],
+      },
+    ],
+  },
 ];
 
 /** La evaluación del módulo de TikTok Shop. */
@@ -965,6 +1316,48 @@ export const EXAMEN_AMAZON: Pregunta[] = [
   { id: 'a10', texto: 'Para vender en Black Friday, ¿cuándo mandas el inventario?', opciones: ['El mismo viernes', 'Una semana antes', 'Con dos o tres meses de anticipación', 'En enero'], correcta: 2 },
 ];
 
+/** La evaluación del módulo de comercio internacional. */
+export const EXAMEN_COMERCIO: Pregunta[] = [
+  { id: 'ci1', texto: '¿Quién responde ante la aduana del país de destino por la mercancía que llega?', opciones: ['El exportador', 'El importador', 'La aerolínea', 'Nadie'], correcta: 1 },
+  { id: 'ci2', texto: '¿Qué es la partida arancelaria?', opciones: ['El precio del flete', 'El código que dice qué es el producto ante la aduana', 'El número de la factura', 'Un permiso sanitario'], correcta: 1 },
+  { id: 'ci3', texto: 'Una camiseta de algodón y una de poliéster…', opciones: ['Siempre pagan lo mismo', 'Pueden tener partidas y aranceles distintos', 'No pagan arancel', 'Solo se pueden vender en Colombia'], correcta: 1 },
+  { id: 'ci4', texto: '¿Cuántas cifras de la partida son comunes en casi todo el mundo?', opciones: ['2', '6', '10', 'Ninguna'], correcta: 1 },
+  { id: 'ci5', texto: '¿Para qué sirve un acuerdo comercial?', opciones: ['Para no pagar flete', 'Para pagar menos arancel, o cero, en productos originarios', 'Para no necesitar factura', 'Para vender sin permisos sanitarios'], correcta: 1 },
+  { id: 'ci6', texto: 'Hay acuerdo con el país de destino, pero no mandas la prueba de origen. ¿Qué pasa?', opciones: ['Nada', 'Pagas el arancel completo', 'Te devuelven la mercancía siempre', 'El acuerdo se aplica igual'], correcta: 1 },
+  { id: 'ci7', texto: 'Con el Incoterm DDP…', opciones: ['El cliente recoge en tu bodega', 'Tú pagas todo hasta la puerta del cliente, incluidos los impuestos', 'Solo pagas hasta el puerto', 'Nadie paga los impuestos'], correcta: 1 },
+  { id: 'ci8', texto: '¿Qué documento dice cuántas cajas van y qué lleva cada una?', opciones: ['La factura comercial', 'La lista de empaque', 'La prueba de origen', 'El registro de marca'], correcta: 1 },
+  { id: 'ci9', texto: '¿Qué pasó en EE. UU. con los paquetes de menos de 800 dólares desde agosto de 2025?', opciones: ['Siguen sin pagar impuestos', 'Ahora pagan impuestos como los demás', 'Están prohibidos', 'Solo pagan flete'], correcta: 1 },
+  { id: 'ci10', texto: '¿Cómo saca Easycomex la partida sugerida de tu producto?', opciones: ['Adivinando por el nombre', 'Leyendo la etiqueta con una foto', 'Llamando a la aduana', 'No la saca'], correcta: 1 },
+];
+
+/** La evaluación del módulo de oportunidades. */
+export const EXAMEN_OPORTUNIDADES: Pregunta[] = [
+  { id: 'op1', texto: '¿Qué tres cosas hacen una oportunidad internacional?', opciones: ['Logo, color y empaque', 'Demanda, margen y acceso al país', 'Muchos seguidores, un local y un socio', 'Precio bajo, flete caro y suerte'], correcta: 1 },
+  { id: 'op2', texto: 'En los marketplaces, ¿por qué conviene ordenar por ventas y no por vistas?', opciones: ['Porque las vistas no existen', 'Porque muchas vistas sin ventas es entretenimiento, no demanda', 'Porque es más rápido', 'Da igual'], correcta: 1 },
+  { id: 'op3', texto: '¿Qué te dicen los datos de aduanas que no te dice un marketplace?', opciones: ['Nada', 'Qué países y empresas importan tu producto, cuánto y a qué precio', 'El clima del país', 'Las reseñas'], correcta: 1 },
+  { id: 'op4', texto: 'Dos países compran lo mismo; uno tiene acuerdo con el tuyo y arancel cero. ¿Cuál miras primero?', opciones: ['El que no tiene acuerdo', 'El del acuerdo con arancel cero', 'Ninguno', 'El más lejano'], correcta: 1 },
+  { id: 'op5', texto: '¿Para qué sirve ver los videos que ya venden tu tipo de producto?', opciones: ['Para copiarlos tal cual', 'Para validar que la gente entiende el producto y adaptar el guion', 'Para nada', 'Para saber el arancel'], correcta: 1 },
+  { id: 'op6', texto: '¿Con qué escenario conviene decidir?', opciones: ['El optimista', 'El conservador', 'Ninguno', 'El de la competencia'], correcta: 1 },
+  { id: 'op7', texto: 'El mismo producto está saturado en un país. ¿Qué haces?', opciones: ['Te rindes', 'Comparas otros países: puede estar empezando en otro', 'Bajas el precio a la mitad', 'Esperas un año'], correcta: 1 },
+  { id: 'op8', texto: 'En los datos de aduanas, las importaciones de tu producto crecen año a año. ¿Qué significa?', opciones: ['Que el mercado se está abriendo', 'Que está prohibido', 'Que no hay demanda', 'Nada'], correcta: 0 },
+  { id: 'op9', texto: '¿Qué decide cuál país es más barato para entrar?', opciones: ['Solo el arancel', 'Solo el flete', 'El arancel más el flete, puesto en destino', 'La distancia en el mapa'], correcta: 2 },
+  { id: 'op10', texto: 'Ya elegiste el país y los números dan. ¿Qué herramienta te dice los pasos que siguen?', opciones: ['La ruta exportadora', 'Ninguna', 'El buscador de videos', 'El certificado'], correcta: 0 },
+];
+
+/** La evaluación del módulo de casos de éxito. */
+export const EXAMEN_CASOS: Pregunta[] = [
+  { id: 'cs1', texto: '¿Qué tienen en común Goli, Yianna y Halara?', opciones: ['No usan TikTok', 'Creadores que prueban el producto y ganan comisión por venta', 'Venden solo en tiendas físicas', 'Nunca hacen videos'], correcta: 1 },
+  { id: 'cs2', texto: '¿Qué aprovechó Yianna para vender fajas en EE. UU.?', opciones: ['El origen: la gente ya busca «fajas colombianas»', 'Precios sin tallas', 'Solo anuncios de televisión', 'No mostrar el producto'], correcta: 0 },
+  { id: 'cs3', texto: '¿Qué enseña el primer intento de Leonisa en EE. UU.?', opciones: ['Que no se puede exportar', 'Que hay que entender al cliente, el precio y el canal de allá antes de entrar', 'Que basta con copiar lo de casa', 'Que solo sirve vender en línea'], correcta: 1 },
+  { id: 'cs4', texto: '¿Qué hizo Natural Sant para subir el valor de cada compra?', opciones: ['Combos de shampoo, tratamiento y sérum', 'Subir el flete', 'Quitar las tallas', 'No responder mensajes'], correcta: 0 },
+  { id: 'cs5', texto: '¿Cómo muestra Halara su ropa en los videos?', opciones: ['Doblada en una caja', 'En movimiento, puesta y en uso', 'Solo en fotos', 'No la muestra'], correcta: 1 },
+  { id: 'cs6', texto: 'Las cifras de ventas de otras marcas que ves en internet son…', opciones: ['Datos oficiales garantizados', 'Estimaciones para usar como referencia', 'Siempre falsas', 'Secretos de la aduana'], correcta: 1 },
+  { id: 'cs7', texto: '¿Dónde nació Halara?', opciones: ['En Hong Kong', 'En Medellín', 'En Ciudad de México', 'En Miami'], correcta: 0 },
+  { id: 'cs8', texto: '¿Qué tipo de producto lanzó Goli en 2019?', opciones: ['Fajas', 'Gomitas de vinagre de manzana', 'Shampoo', 'Ropa deportiva'], correcta: 1 },
+  { id: 'cs9', texto: '¿Qué ingredientes destaca Natural Sant en su shampoo?', opciones: ['Cebolla, romero y biotina', 'Café y cacao', 'Solo agua', 'Ninguno'], correcta: 0 },
+  { id: 'cs10', texto: '¿Cuál de estos es un patrón común de las cinco marcas?', opciones: ['Vender en un solo canal', 'Mostrar el resultado en video, no contarlo', 'No usar datos', 'Muchos productos sin estrella'], correcta: 1 },
+];
+
 /** La evaluación del módulo de creadores. */
 export const EXAMEN_CREADORES: Pregunta[] = [
   { id: 'c1', texto: '¿Cuánto tiempo tiene un video para atrapar a la persona antes de que pase al siguiente?', opciones: ['Unos 3 segundos', 'Un minuto', 'Lo que dure el video', 'No importa'], correcta: 0 },
@@ -983,7 +1376,7 @@ export const EXAMEN_CREADORES: Pregunta[] = [
 export const APROBAR_CON = 8;
 
 export const examenDe = (moduloId: string): Pregunta[] =>
-  moduloId === 'ruta-tiktok' ? EXAMEN_TIKTOK : moduloId === 'creadores' ? EXAMEN_CREADORES : moduloId === 'que-vender' ? EXAMEN : moduloId === 'amazon' ? EXAMEN_AMAZON : [];
+  moduloId === 'ruta-tiktok' ? EXAMEN_TIKTOK : moduloId === 'creadores' ? EXAMEN_CREADORES : moduloId === 'comercio' ? EXAMEN_COMERCIO : moduloId === 'oportunidades' ? EXAMEN_OPORTUNIDADES : moduloId === 'casos' ? EXAMEN_CASOS : moduloId === 'que-vender' ? EXAMEN : moduloId === 'amazon' ? EXAMEN_AMAZON : [];
 
 export const moduloDe = (id: string) => MODULOS.find((m) => m.id === id) ?? null;
 export const leccionDe = (m: Modulo, id: string) => m.lecciones.find((l) => l.id === id) ?? null;
