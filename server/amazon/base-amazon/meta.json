@@ -139,14 +139,14 @@
    "nombre": "Bebidas",
    "nombreEn": "Beverages",
    "nodo": 16310231,
-   "productos": 215
+   "productos": 219
   },
   {
    "id": "abarrotes",
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 134
+   "productos": 136
   },
   {
    "id": "salud",
@@ -181,7 +181,7 @@
    "nombre": "Hecho a mano",
    "nombreEn": "Handmade",
    "nodo": 11260432011,
-   "productos": 135
+   "productos": 285
   },
   {
    "id": "jardin",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 7297,
+ "productos": 7453,
  "actualizado": "2026-12-24",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
