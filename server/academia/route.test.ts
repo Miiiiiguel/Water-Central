@@ -25,6 +25,7 @@ const storage = {
 // Nadie compró: solo se usa el módulo gratis.
 const sinPagos: any = { select: () => sinPagos, eq: () => sinPagos, limit: async () => ({ data: [] }) };
 
+vi.mock('../monitoring', () => ({ captureException: () => undefined }));
 vi.mock('../auth', () => ({
   requireUser: () => (req: any, res: any, next: any) => {
     const quien = req.header('x-test-user');
@@ -42,7 +43,7 @@ vi.mock('../supabaseAdmin', () => ({
 }));
 
 import { academiaRouter } from './route';
-import { MODULOS } from './contenido';
+import { MODULOS, examenDe } from './contenido';
 
 let servidor: Server;
 let url: string;
@@ -85,5 +86,43 @@ describe('avance de la academia', () => {
     const r = await post('/academia/repaso', { aciertos: 3, total: 5 }, 'u3');
     expect(r.status).toBe(200);
     expect((await r.json()).puntos).toBe(30);
+  });
+
+  it('la evaluación entrega un certificado que se puede verificar', async () => {
+    for (const l of gratis.lecciones) await post('/academia/leccion', { modulo: gratis.id, leccion: l.id, hecha: true }, 'u4');
+    const respuestas = Object.fromEntries(examenDe(gratis.id).map((q) => [q.id, q.correcta]));
+    const r = await post('/academia/examen', { modulo: gratis.id, respuestas, nombre: 'Persona de Prueba' }, 'u4');
+    expect(r.status).toBe(200);
+    const j = await r.json();
+    expect(j.aprobado).toBe(true);
+    expect(j.certificado.codigo).toMatch(/^EC-/);
+    const v = await fetch(`${url}/academia/certificado/${j.certificado.codigo}`);
+    expect(v.status).toBe(200);
+    expect((await v.json()).nombre).toBe('Persona de Prueba');
+  });
+
+  it('sin terminar las lecciones no deja presentar la evaluación', async () => {
+    const r = await post('/academia/examen', { modulo: gratis.id, respuestas: {}, nombre: 'Persona de Prueba' }, 'u5');
+    expect(r.status).toBe(409);
+  });
+});
+
+describe('el avance nunca se borra', () => {
+  it('si el archivo se daña, recupera la copia de respaldo en vez de empezar de cero', async () => {
+    const [a] = gratis.lecciones;
+    await post('/academia/leccion', { modulo: gratis.id, leccion: a.id, hecha: true }, 'u6');
+    expect(archivos.get('respaldo/u6.json')).toContain(a.id);
+    archivos.set('progreso/u6.json', '{dañado');
+    vi.resetModules();
+    const { leerProgreso } = await import('./almacen');
+    const p = await leerProgreso({ storage } as never, 'u6');
+    expect(p.hechas).toEqual([a.id]);
+  });
+
+  it('si el almacenamiento falla al leer, no guarda encima', async () => {
+    vi.resetModules();
+    const { leerProgreso } = await import('./almacen');
+    const caido = { ...storage, from: () => ({ download: async () => ({ data: null, error: { message: 'timeout', status: 500 } }), upload: storage.from().upload }) };
+    await expect(leerProgreso({ storage: caido } as never, 'u7')).rejects.toThrow();
   });
 });

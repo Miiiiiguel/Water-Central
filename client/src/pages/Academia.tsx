@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useRoute } from 'wouter';
 import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { escenarioPara, urlFoto, visualesDe, type IdEscenario } from '@/components/academia/escenarios';
-import { cargarAcademia, enviarExamen, marcarLeccion, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen, avanceVideo, enviarRepaso, esActividad, logrosDe, ultimoVideo, type Escena, type Logro } from '@/lib/academia';
+import { cargarAcademia, enviarExamen, marcarLeccion, ErrorGuardado, guardarPendiente, leerPendientes, quitarPendiente, subirPendientes, unirHechas, type Pendiente, type Resumen, verificarCertificado, type Academia as Datos, type Bloque, type Certificado, type Leccion, type Modulo, type ResultadoExamen, avanceVideo, enviarRepaso, esActividad, logrosDe, ultimoVideo, type Escena, type Logro } from '@/lib/academia';
 import { checkoutMessage, fetchCatalog, startCheckout } from '@/lib/checkout';
 import { trackInitiateCheckout } from '@/lib/analytics';
 import { isNative, openExternal } from '@/lib/native';
@@ -187,21 +187,20 @@ function FilaLeccion({
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{es ? 'O léela aquí' : 'Or read it here'}</p>
           <Contenido bloques={l.bloques} />
           <div className="mt-5">
-            {puedeMarcar ? (
-              <button
-                type="button"
-                onClick={onMarcar}
-                disabled={guardando}
-                className={`tap-scale-sm inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold ${
-                  hecha ? 'border border-gray-200 bg-white text-muted-foreground' : 'bg-green-600 text-white'
-                }`}
-              >
-                {guardando ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
-                {hecha ? (es ? 'Hecha · desmarcar' : 'Done · undo') : es ? 'Marcar como hecha' : 'Mark as done'}
-              </button>
-            ) : (
-              <Link href="/login?next=/academia" className="text-sm font-bold text-accent underline">
-                {es ? 'Entra a tu cuenta para guardar tu avance' : 'Log in to save your progress'}
+            <button
+              type="button"
+              onClick={onMarcar}
+              disabled={guardando}
+              className={`tap-scale-sm inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold ${
+                hecha ? 'border border-gray-200 bg-white text-muted-foreground' : 'bg-green-600 text-white'
+              }`}
+            >
+              {guardando ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+              {hecha ? (es ? 'Hecha · desmarcar' : 'Done · undo') : es ? 'Marcar como hecha' : 'Mark as done'}
+            </button>
+            {!puedeMarcar && (
+              <Link href="/login?next=/academia" className="text-xs font-bold text-accent underline">
+                {es ? 'Se guarda en este teléfono · entra a tu cuenta para no perderlo' : 'Saved on this device · log in to keep it'}
               </Link>
             )}
           </div>
@@ -367,6 +366,12 @@ function Verificacion({ codigo, es }: { codigo: string; es: boolean }) {
   );
 }
 
+// El número que lleva el título («0. Antes de empezar…»); si no tiene, su posición.
+const numeroDe = (m: Modulo, l: Leccion) => {
+  const n = /^(\d+)\./.exec(l.titulo);
+  return n ? Number(n[1]) : m.lecciones.findIndex((x) => x.id === l.id) + 1;
+};
+
 export default function Academia() {
   const { language } = useLanguage();
   const es = language === 'es';
@@ -382,6 +387,8 @@ export default function Academia() {
   const [errorPago, setErrorPago] = useState<string | null>(null);
   const [viendo, setViendo] = useState<{ m: Modulo; l: Leccion } | null>(null);
   const [logroNuevo, setLogroNuevo] = useState<Logro | null>(null);
+  const [pendientes, setPendientes] = useState<Pendiente[]>(() => leerPendientes());
+  const [aviso, setAviso] = useState<string | null>(null);
   useEffect(() => {
     if (!logroNuevo || viendo) return;
     const t = setTimeout(() => setLogroNuevo(null), 5000);
@@ -411,7 +418,34 @@ export default function Academia() {
     });
   }, [es]);
 
-  const hechas = useMemo(() => new Set(datos?.progreso?.hechas ?? []), [datos]);
+  const hechas = useMemo(() => unirHechas(datos?.progreso?.hechas ?? [], pendientes), [datos, pendientes]);
+
+  // Lo que quedó guardado en el dispositivo (sin cuenta o sin conexión) se
+  // sube solo apenas hay sesión y conexión.
+  const sincronizar = useCallback(async () => {
+    if (!token || !leerPendientes().length) return;
+    const r = await subirPendientes(token).catch(() => null);
+    setPendientes(leerPendientes());
+    if (r) actualizarRef.current?.(r);
+  }, [token]);
+  const actualizarRef = useRef<((r: Resumen) => void) | null>(null);
+  useEffect(() => {
+    if (datos && token) void sincronizar();
+  }, [datos?.progreso, token, sincronizar]);
+  useEffect(() => {
+    const alVolver = () => void sincronizar();
+    window.addEventListener('online', alVolver);
+    document.addEventListener('visibilitychange', alVolver);
+    return () => {
+      window.removeEventListener('online', alVolver);
+      document.removeEventListener('visibilitychange', alVolver);
+    };
+  }, [sincronizar]);
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(null), 6000);
+    return () => clearTimeout(t);
+  }, [aviso]);
 
   if (params?.codigo) {
     return (
@@ -422,20 +456,41 @@ export default function Academia() {
     );
   }
 
+  // Guarda una lección; si no hay cuenta o no hay conexión, queda en el
+  // dispositivo y se sube después. Nunca se pierde.
+  const guardarLeccion = async (m: Modulo, l: Leccion, hecha: boolean, puntos?: number) => {
+    const local = () => {
+      setPendientes(guardarPendiente({ modulo: m.id, leccion: l.id, hecha, puntos }));
+    };
+    if (!token) {
+      local();
+      return;
+    }
+    try {
+      actualizar(await marcarLeccion(token, m.id, l.id, hecha, puntos));
+      // Si había algo pendiente de esa lección, ya quedó en el servidor.
+      if (pendientes.some((x) => x.leccion === l.id)) setPendientes(quitarPendiente(l.id));
+    } catch (e) {
+      if (e instanceof ErrorGuardado && e.reintentable) {
+        local();
+        setAviso(e.message);
+      } else {
+        setError((e as Error).message);
+      }
+    }
+  };
+
   const marcar = async (m: Modulo, l: Leccion) => {
-    if (!token) return;
+    const yaHecha = hechas.has(l.id);
     setGuardando(l.id);
     try {
-      const r = await marcarLeccion(token, m.id, l.id, !hechas.has(l.id));
-      actualizar(r);
+      await guardarLeccion(m, l, !yaHecha);
       // Al marcarla, pasa sola a la siguiente lección del módulo.
-      if (!hechas.has(l.id)) {
+      if (!yaHecha) {
         const i = m.lecciones.findIndex((x) => x.id === l.id);
         const sig = m.lecciones[i + 1];
         setAbierta(sig ? sig.id : null);
       }
-    } catch (e) {
-      setError((e as Error).message);
     } finally {
       setGuardando(null);
     }
@@ -452,14 +507,8 @@ export default function Academia() {
       if (ganados.length) setLogroNuevo(ganados[0]);
       return nuevo;
     });
-  const terminarVideo = async (m: Modulo, l: Leccion, puntos: number) => {
-    if (!token) return;
-    try {
-      actualizar(await marcarLeccion(token, m.id, l.id, true, puntos));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
+  actualizarRef.current = actualizar;
+  const terminarVideo = (m: Modulo, l: Leccion, puntos: number) => guardarLeccion(m, l, true, puntos);
 
   // Repaso rápido: 5 preguntas al azar de las lecciones ya hechas.
   const armarRepaso = (): Escena[] | null => {
@@ -596,7 +645,7 @@ export default function Academia() {
               </span>
             </div>
           )}
-          {user && total > 0 && (
+          {total > 0 && (user || hechasTotal > 0) && (
             <div className="mx-auto mt-4 max-w-sm">
               <div className="flex justify-between text-xs font-bold text-muted-foreground">
                 <span>{es ? 'Tu avance' : 'Your progress'}</span>
@@ -611,15 +660,26 @@ export default function Academia() {
           )}
           {!user && !cargandoSesion && (
             <p className="mt-5 text-sm text-muted-foreground">
-              {es ? 'Puedes leer sin cuenta. ' : 'You can read without an account. '}
+              {es ? 'Puedes estudiar sin cuenta: tu avance queda en este teléfono. ' : 'You can study without an account: your progress stays on this device. '}
               <Link href="/login?next=/academia" className="font-bold text-accent underline">
-                {es ? 'Entra para guardar tu avance' : 'Log in to save your progress'}
+                {es ? 'Entra para guardarlo en tu cuenta y sacar el certificado' : 'Log in to keep it and get your certificate'}
               </Link>
             </p>
           )}
         </section>
 
 
+        {aviso && (
+          <p role="status" className="my-4 rounded-xl bg-amber-50 p-3 text-center text-sm font-semibold text-amber-800">
+            {aviso}
+          </p>
+        )}
+        {token && pendientes.length > 0 && !aviso && (
+          <p role="status" className="my-4 flex items-center justify-center gap-2 rounded-xl bg-gray-50 p-3 text-center text-sm text-muted-foreground">
+            <Loader2 size={14} className="animate-spin" />
+            {es ? `Subiendo ${pendientes.length === 1 ? '1 lección guardada' : `${pendientes.length} lecciones guardadas`} en este teléfono…` : 'Uploading progress saved on this device…'}
+          </p>
+        )}
         {error && <p className="my-4 rounded-xl bg-red-50 p-3 text-center text-sm text-red-700">{error}</p>}
         {!datos && !error && (
           <p className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
@@ -827,10 +887,11 @@ export default function Academia() {
           key={viendo.l.id}
           leccionId={viendo.l.id}
           titulo={viendo.l.titulo}
-          numero={viendo.m.lecciones.findIndex((x) => x.id === viendo.l.id) + 1}
+          numero={numeroDe(viendo.m, viendo.l)}
           escenas={viendo.l.escenas}
           token={token}
-          conSesion={Boolean(token)}
+          conSesion
+          notaGuardado={token ? undefined : es ? 'Guardada en este teléfono. Entra a tu cuenta para no perderla.' : 'Saved on this device. Log in to keep it.'}
           hayOtra={viendo.m.lecciones.findIndex((x) => x.id === viendo.l.id) < viendo.m.lecciones.length - 1}
           onTerminar={(p) => terminarVideo(viendo.m, viendo.l, p)}
           onSiguiente={() => {

@@ -37,24 +37,55 @@ async function conBucket(admin: SupabaseClient) {
   bucketListo = true;
 }
 
+const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+/** «No existe» es normal (alguien que recién empieza); cualquier otra cosa es una falla. */
+export function esNoEncontrado(error: unknown): boolean {
+  const e = error as { status?: number; statusCode?: string | number; message?: string } | null;
+  if (!e) return false;
+  return e.status === 404 || String(e.statusCode) === '404' || /not.?found|no existe/i.test(e.message ?? '');
+}
+
+/**
+ * Lee un JSON del almacenamiento. Devuelve null solo si el archivo no
+ * existe. Si el almacenamiento falla o el archivo está dañado, lanza un
+ * error: devolver «vacío» haría que el siguiente guardado borrara el
+ * avance de la persona.
+ */
 async function leerJson(admin: SupabaseClient, ruta: string): Promise<unknown> {
   await conBucket(admin);
-  // El almacenamiento pone los archivos detrás de una caché: sin un valor
-  // distinto en cada lectura, devolvía el progreso viejo y, al guardar
-  // encima, se perdía lo que la persona había avanzado.
-  const { data, error } = await admin.storage.from(BUCKET).download(ruta, { cacheNonce: `${Date.now()}-${randomBytes(4).toString('hex')}` });
-  if (error || !data) return null;
-  try {
-    return JSON.parse(await data.text());
-  } catch {
-    return null;
+  let ultimo = '';
+  for (let intento = 0; intento < 3; intento++) {
+    if (intento) await espera(250 * intento);
+    // El almacenamiento pone los archivos detrás de una caché: sin un valor
+    // distinto en cada lectura, devolvía el progreso viejo y, al guardar
+    // encima, se perdía lo que la persona había avanzado.
+    const { data, error } = await admin.storage.from(BUCKET).download(ruta, { cacheNonce: `${Date.now()}-${randomBytes(4).toString('hex')}` });
+    if (error && esNoEncontrado(error)) return null;
+    if (error || !data) {
+      ultimo = error?.message ?? 'sin datos';
+      continue;
+    }
+    const texto = await data.text();
+    try {
+      return JSON.parse(texto);
+    } catch {
+      throw new Error(`Archivo dañado: ${ruta}`);
+    }
   }
+  throw new Error(`No se pudo leer ${ruta}: ${ultimo}`);
 }
 
 async function escribirJson(admin: SupabaseClient, ruta: string, x: unknown) {
   await conBucket(admin);
-  const { error } = await admin.storage.from(BUCKET).upload(ruta, Buffer.from(JSON.stringify(x)), { upsert: true, contentType: 'application/json', cacheControl: '0' });
-  if (error) throw new Error(`No se pudo guardar: ${error.message}`);
+  let ultimo = '';
+  for (let intento = 0; intento < 3; intento++) {
+    if (intento) await espera(250 * intento);
+    const { error } = await admin.storage.from(BUCKET).upload(ruta, Buffer.from(JSON.stringify(x)), { upsert: true, contentType: 'application/json', cacheControl: '0' });
+    if (!error) return;
+    ultimo = error.message;
+  }
+  throw new Error(`No se pudo guardar: ${ultimo}`);
 }
 
 const vacio = (): Progreso => ({ hechas: [], intentos: [], certificados: {}, puntos: {}, dias: [] });
@@ -67,7 +98,15 @@ const copia = (p: Progreso): Progreso => JSON.parse(JSON.stringify(p)) as Progre
 export async function leerProgreso(admin: SupabaseClient, userId: string): Promise<Progreso> {
   const r = recientes.get(userId);
   if (r && r.hasta > Date.now()) return copia(r.p);
-  const j = (await leerJson(admin, `progreso/${userId}.json`)) as (Partial<Progreso> & { certificado?: unknown }) | null;
+  let j: (Partial<Progreso> & { certificado?: unknown }) | null;
+  try {
+    j = (await leerJson(admin, `progreso/${userId}.json`)) as typeof j;
+  } catch (err) {
+    // El archivo principal no se pudo leer: la copia de respaldo evita
+    // empezar de cero. Si tampoco está, se avisa en vez de borrar.
+    j = (await leerJson(admin, `respaldo/${userId}.json`).catch(() => null)) as typeof j;
+    if (!j) throw err;
+  }
   if (!j) return vacio();
   const certificados: Record<string, string> = {};
   if (j.certificados && typeof j.certificados === 'object') {
@@ -88,6 +127,9 @@ export async function leerProgreso(admin: SupabaseClient, userId: string): Promi
 
 export async function guardarProgreso(admin: SupabaseClient, userId: string, p: Progreso) {
   await escribirJson(admin, `progreso/${userId}.json`, p);
+  // Una copia aparte: si algún día el archivo principal se daña, el avance
+  // se recupera de aquí. Si falla, no se interrumpe el guardado.
+  await escribirJson(admin, `respaldo/${userId}.json`, p).catch((e: Error) => console.error('[academia] sin respaldo:', e.message));
   if (recientes.size > 2000) recientes.delete(recientes.keys().next().value as string);
   recientes.set(userId, { p: copia(p), hasta: Date.now() + 6 * 3600_000 });
 }

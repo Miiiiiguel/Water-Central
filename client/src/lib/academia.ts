@@ -189,21 +189,108 @@ export async function cargarAcademia(token: string | null): Promise<Academia> {
   return r.json();
 }
 
-export async function marcarLeccion(
-  token: string,
-  modulo: string,
-  leccion: string,
-  hecha: boolean,
-  puntos?: number
-): Promise<{ hechas: string[]; puntos: number; racha: number; hoy: boolean }> {
-  const r = await fetch('/api/academia/leccion', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...auth(token) },
-    body: JSON.stringify({ modulo, leccion, hecha, ...(puntos !== undefined ? { puntos } : {}) }),
-  });
+export type Resumen = { hechas: string[]; puntos: number; racha: number; hoy: boolean };
+
+/** Error al guardar: `reintentable` si vale la pena guardarlo y volver a intentar (sin internet, servidor caído, sesión vencida). */
+export class ErrorGuardado extends Error {
+  constructor(message: string, readonly reintentable: boolean) {
+    super(message);
+  }
+}
+
+export async function marcarLeccion(token: string, modulo: string, leccion: string, hecha: boolean, puntos?: number): Promise<Resumen> {
+  let r: Response;
+  try {
+    r = await fetch('/api/academia/leccion', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth(token) },
+      body: JSON.stringify({ modulo, leccion, hecha, ...(puntos !== undefined ? { puntos } : {}) }),
+    });
+  } catch {
+    throw new ErrorGuardado('Sin conexión: tu avance quedó guardado en este dispositivo y se sube solo.', true);
+  }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.message ?? 'No se pudo guardar tu avance. Intenta de nuevo.');
+  if (!r.ok) {
+    const reintentable = r.status >= 500 || r.status === 401 || r.status === 429 || r.status === 408;
+    throw new ErrorGuardado(j.message ?? (reintentable ? 'Tu avance quedó guardado en este dispositivo y se sube solo.' : 'No se pudo guardar tu avance.'), reintentable);
+  }
   return { hechas: j.hechas, puntos: j.puntos ?? 0, racha: j.racha ?? 0, hoy: Boolean(j.hoy) };
+}
+
+// ── Avance pendiente de subir ──
+// Lo que se marcó sin cuenta o sin conexión queda en este dispositivo y se
+// sube solo al entrar a la cuenta o al volver la conexión. Así nunca se
+// pierde una lección terminada.
+const CLAVE_PENDIENTES = 'easycomex-academia-pendientes';
+export interface Pendiente {
+  modulo: string;
+  leccion: string;
+  hecha: boolean;
+  puntos?: number;
+  fecha: number;
+}
+export function leerPendientes(): Pendiente[] {
+  try {
+    const t = JSON.parse(localStorage.getItem(CLAVE_PENDIENTES) ?? '[]') as Pendiente[];
+    return Array.isArray(t) ? t.filter((x) => x && typeof x.leccion === 'string' && typeof x.modulo === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function escribirPendientes(t: Pendiente[]) {
+  try {
+    if (t.length) localStorage.setItem(CLAVE_PENDIENTES, JSON.stringify(t.slice(-300)));
+    else localStorage.removeItem(CLAVE_PENDIENTES);
+  } catch {
+    // Sin almacenamiento (modo privado): se queda solo en pantalla.
+  }
+}
+export function guardarPendiente(p: Omit<Pendiente, 'fecha'>): Pendiente[] {
+  const t = leerPendientes();
+  const antes = t.find((x) => x.leccion === p.leccion);
+  const puntos = p.hecha ? Math.max(antes?.hecha ? (antes.puntos ?? 0) : 0, p.puntos ?? 0) : undefined;
+  const nuevo: Pendiente = { ...p, ...(puntos ? { puntos } : { puntos: undefined }), fecha: Date.now() };
+  const resto = t.filter((x) => x.leccion !== p.leccion);
+  const todo = [...resto, nuevo];
+  escribirPendientes(todo);
+  return todo;
+}
+/** Ya quedó en el servidor: se quita lo pendiente de esa lección. */
+export function quitarPendiente(leccion: string): Pendiente[] {
+  const t = leerPendientes().filter((x) => x.leccion !== leccion);
+  escribirPendientes(t);
+  return t;
+}
+/** Lecciones hechas según el servidor más lo pendiente de este dispositivo. */
+export function unirHechas(servidor: string[], pendientes: Pendiente[]): Set<string> {
+  const s = new Set(servidor);
+  for (const p of pendientes) {
+    if (p.hecha) s.add(p.leccion);
+    else s.delete(p.leccion);
+  }
+  return s;
+}
+let subiendo: Promise<Resumen | null> | null = null;
+/** Sube lo pendiente, en orden. Devuelve el último resumen del servidor (o null si no subió nada). */
+export function subirPendientes(token: string): Promise<Resumen | null> {
+  if (subiendo) return subiendo;
+  subiendo = (async () => {
+    let ultimo: Resumen | null = null;
+    for (const p of leerPendientes().sort((a, b) => a.fecha - b.fecha)) {
+      try {
+        ultimo = await marcarLeccion(token, p.modulo, p.leccion, p.hecha, p.puntos);
+      } catch (e) {
+        // Si se puede reintentar, se deja para la próxima; si no (lección que
+        // ya no existe o módulo sin pagar), se descarta para no trabarse.
+        if (e instanceof ErrorGuardado && e.reintentable) break;
+      }
+      escribirPendientes(leerPendientes().filter((x) => !(x.leccion === p.leccion && x.fecha === p.fecha)));
+    }
+    return ultimo;
+  })().finally(() => {
+    subiendo = null;
+  });
+  return subiendo;
 }
 
 // La voz en off: el audio se pide con la sesión (el del módulo de pago

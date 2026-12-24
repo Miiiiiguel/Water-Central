@@ -922,6 +922,7 @@ export default function Reproductor({
   escenas,
   token,
   conSesion,
+  notaGuardado = 'Lección marcada como hecha.',
   hayOtra,
   onTerminar,
   onSiguiente,
@@ -935,6 +936,8 @@ export default function Reproductor({
   escenas: Escena[];
   token: string | null;
   conSesion: boolean;
+  /** Lo que se dice al guardar (sin cuenta: que quedó en el dispositivo). */
+  notaGuardado?: string;
   hayOtra: boolean;
   onTerminar: (puntos: number) => Promise<void> | void;
   onSiguiente: () => void;
@@ -1364,7 +1367,7 @@ export default function Reproductor({
                       ? guardando
                         ? 'Guardando tu avance…'
                         : guardado
-                          ? 'Lección marcada como hecha.'
+                          ? notaGuardado
                           : ''
                       : 'Entra a tu cuenta para guardar tu avance y tus puntos.'}
                   </p>

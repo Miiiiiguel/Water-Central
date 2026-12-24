@@ -5,6 +5,7 @@ import { esCuentaMaestra } from '../maestros';
 import { getSupabaseAdmin, getUserFromRequest } from '../supabaseAdmin';
 import { requireUser } from '../auth';
 import { JSON_BODY_LIMIT } from '../security';
+import { captureException } from '../monitoring';
 import { APROBAR_CON, MODULOS, corregir, examenDe, leccionDe, moduloDe, type Modulo } from './contenido';
 import { guardarAudio, guardarCertificado, guardarProgreso, enCola, leerAudio, leerCertificado, leerProgreso, nuevoCodigo, type Certificado, type Progreso } from './almacen';
 import { escenasDe, narraciones } from './escenas';
@@ -123,6 +124,7 @@ academiaRouter.post('/academia/leccion', requireUser(), leerCuerpo, async (req, 
     res.json(resumen(p));
   } catch (err) {
     console.error('[academia] no se pudo guardar el avance:', (err as Error).message);
+    captureException(err, { area: 'academia', accion: 'avance' });
     res.status(503).json({ error: 'no_guardado' });
   }  });
 });
@@ -153,6 +155,7 @@ academiaRouter.post('/academia/repaso', requireUser(), leerCuerpo, async (req, r
     res.json(resumen(p));
   } catch (err) {
     console.error('[academia] no se pudo guardar el repaso:', (err as Error).message);
+    captureException(err, { area: 'academia', accion: 'repaso' });
     res.status(503).json({ error: 'no_guardado' });
   }  });
 });
@@ -196,6 +199,7 @@ academiaRouter.post('/academia/examen', requireUser(), leerCuerpo, async (req, r
     res.json({ ...r, falladas, certificado: r.aprobado ? certificado : null });
   } catch (err) {
     console.error('[academia] no se pudo corregir la evaluación:', (err as Error).message);
+    captureException(err, { area: 'academia', accion: 'evaluacion' });
     res.status(503).json({ error: 'no_guardado' });
   }  });
 });
@@ -204,7 +208,15 @@ academiaRouter.post('/academia/examen', requireUser(), leerCuerpo, async (req, r
 academiaRouter.get('/academia/certificado/:codigo', async (req, res) => {
   const admin = getSupabaseAdmin();
   if (!admin) return res.status(503).json({ error: 'sin_almacen' });
-  const c = await leerCertificado(admin, String(req.params.codigo).toUpperCase()).catch(() => null);
+  let c: Certificado | null;
+  try {
+    c = await leerCertificado(admin, String(req.params.codigo).toUpperCase());
+  } catch (err) {
+    // Una falla del almacenamiento no es «certificado falso»: se pide reintentar.
+    console.error('[academia] no se pudo verificar:', (err as Error).message);
+    captureException(err, { area: 'academia', accion: 'verificar' });
+    return res.status(503).json({ error: 'no_disponible' });
+  }
   if (!c) return res.status(404).json({ error: 'no_existe' });
   res.json(c);
 });

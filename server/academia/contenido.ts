@@ -1431,10 +1431,10 @@ export const EXAMEN_CASOS: Pregunta[] = [
   { id: 'cs4', texto: '¿Qué hizo Natural Sant para subir el valor de cada compra?', opciones: ['Combos de shampoo, tratamiento y sérum', 'Subir el flete', 'Quitar las tallas', 'No responder mensajes'], correcta: 0 },
   { id: 'cs5', texto: '¿Cómo muestra Halara su ropa en los videos?', opciones: ['Doblada en una caja', 'En movimiento, puesta y en uso', 'Solo en fotos', 'No la muestra'], correcta: 1 },
   { id: 'cs6', texto: 'Las cifras de ventas de otras marcas que ves en internet son…', opciones: ['Datos oficiales garantizados', 'Estimaciones para usar como referencia', 'Siempre falsas', 'Secretos de la aduana'], correcta: 1 },
-  { id: 'cs7', texto: '¿Dónde nació Halara?', opciones: ['En Hong Kong', 'En Medellín', 'En Ciudad de México', 'En Miami'], correcta: 0 },
-  { id: 'cs8', texto: '¿Qué tipo de producto lanzó Goli en 2019?', opciones: ['Fajas', 'Gomitas de vinagre de manzana', 'Shampoo', 'Ropa deportiva'], correcta: 1 },
-  { id: 'cs9', texto: '¿Qué ingredientes destaca Natural Sant en su shampoo?', opciones: ['Cebolla, romero y biotina', 'Café y cacao', 'Solo agua', 'Ninguno'], correcta: 0 },
-  { id: 'cs10', texto: '¿Cuál de estos es un patrón común de las cinco marcas?', opciones: ['Vender en un solo canal', 'Mostrar el resultado en video, no contarlo', 'No usar datos', 'Muchos productos sin estrella'], correcta: 1 },
+  { id: 'cs7', texto: 'Si en tu país todavía no hay TikTok Shop, ¿cómo mides cuánto vendes gracias a TikTok?', opciones: ['No se puede medir', 'Con un código de descuento que solo publicas en TikTok', 'Contando los seguidores', 'Preguntándole a TikTok'], correcta: 1 },
+  { id: 'cs8', texto: '¿Qué hace Starbucks con los mejores videos de sus baristas?', opciones: ['Los borra', 'Los puede convertir en anuncios pagados', 'Los vende en TikTok Shop', 'Nada'], correcta: 1 },
+  { id: 'cs9', texto: '¿Qué orden siguió Vodafone en España?', opciones: ['Primero que la conozcan y después campañas de conversión', 'Solo campañas de conversión desde el primer día', 'Solo publicaciones sin pagar', 'Primero bajar precios'], correcta: 0 },
+  { id: 'cs10', texto: '¿Cuál de estos es un patrón común de las marcas del módulo?', opciones: ['Vender en un solo canal', 'Mostrar el resultado en video, no contarlo', 'No usar datos', 'Muchos productos sin estrella'], correcta: 1 },
 ];
 
 /** La evaluación del módulo de creadores. */
