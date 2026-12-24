@@ -139,7 +139,7 @@
    "nombre": "Bebidas",
    "nombreEn": "Beverages",
    "nodo": 16310231,
-   "productos": 207
+   "productos": 208
   },
   {
    "id": "abarrotes",
@@ -167,14 +167,14 @@
    "nombre": "Deportes y aire libre",
    "nombreEn": "Sports & outdoors",
    "nodo": 3375251,
-   "productos": 250
+   "productos": 300
   },
   {
    "id": "manualidades",
    "nombre": "Manualidades y costura",
    "nombreEn": "Arts, crafts & sewing",
    "nodo": 2617941011,
-   "productos": 100
+   "productos": 200
   },
   {
    "id": "hecho-a-mano",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 6997,
- "actualizado": "2026-12-23",
+ "productos": 7148,
+ "actualizado": "2026-12-24",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
