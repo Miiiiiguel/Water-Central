@@ -170,10 +170,23 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
   'cs-halara': [
     { tipo: 'pregunta', pregunta: '¿Cómo muestra Halara sus prendas?', opciones: ['Dobladas en una caja', 'Puestas y en movimiento', 'Solo en fotos de catálogo'], correcta: 1, explicacion: 'La ropa se vende mostrándola en uso.' },
   ],
+  'cs-region': [
+    { tipo: 'pregunta', pregunta: '¿Cómo midió Oral-B en Perú cuánto vendía gracias a TikTok?', opciones: ['Con códigos de descuento que solo salían en TikTok', 'Preguntando en la caja', 'No se puede medir'], correcta: 0, explicacion: 'Un código exclusivo para TikTok te dice qué ventas vienen de ahí, aunque la compra termine en otra parte.' },
+    vf('¿Verdadero o falso?',
+      ['Sin TikTok Shop en tu país no se puede vender con TikTok.', false, 'De Prati, Nacha o Canillita venden llevando la gente a su tienda.'],
+      ['Para vender en TikTok Shop de EE. UU. o México normalmente se necesita empresa y cuenta bancaria allá.', true, 'Registrarse con datos de otro país va contra las reglas.']),
+  ],
   'cs-patrones': [
     { tipo: 'ordenar', consigna: 'Ordena el camino que siguieron estas marcas.', items: ['Elegir un producto estrella', 'Validar con datos', 'Sumar creadores con comisión', 'Crecer en más de un canal'], explicacion: 'Primero el producto y los datos; después, escalar.' },
   ],
   // ── TikTok para marcas ──
+  'tt-social': [
+    { tipo: 'pregunta', pregunta: '¿Qué es el comercio social?', opciones: ['Vender dentro de las redes: descubrir, preguntar y comprar ahí mismo', 'Repartir volantes en la calle', 'Vender solo en tiendas físicas'], correcta: 0, explicacion: 'El video es la vitrina, el vendedor y la caja.' },
+    vf('¿Verdadero o falso?',
+      ['En el comercio social la gente suele descubrir el producto sin estar buscándolo.', true, 'Se lo encuentra en un video, no en un buscador.'],
+      ['Si en tu país no hay TikTok Shop, el comercio social no sirve.', false, 'El video puede llevar a tu tienda en línea, a tu catálogo o a un chat.'],
+      ['Un video que parece anuncio vende más que uno que resuelve una duda.', false, 'Primero entretener o enseñar; después vender.']),
+  ],
   'tt-basicos': [
     { tipo: 'ordenar', consigna: 'Ordena la estructura de una cuenta de publicidad, de arriba hacia abajo.', items: ['Campaña', 'Grupo de anuncios', 'Anuncio'], explicacion: 'La campaña lleva el objetivo; el grupo de anuncios, a quién, cuánto y cuándo; el anuncio, el video y el texto.' },
     { tipo: 'pregunta', pregunta: '¿Dónde defines a quién le muestras el anuncio y cuánto vas a gastar?', opciones: ['En la campaña', 'En el grupo de anuncios', 'En el anuncio'], correcta: 1, explicacion: 'La segmentación, el presupuesto y la puja se definen en el grupo de anuncios.' },

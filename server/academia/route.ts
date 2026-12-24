@@ -4,8 +4,9 @@ import type { User } from '@supabase/supabase-js';
 import { esCuentaMaestra } from '../maestros';
 import { getSupabaseAdmin, getUserFromRequest } from '../supabaseAdmin';
 import { requireUser } from '../auth';
+import { JSON_BODY_LIMIT } from '../security';
 import { APROBAR_CON, MODULOS, corregir, examenDe, leccionDe, moduloDe, type Modulo } from './contenido';
-import { guardarAudio, guardarCertificado, guardarProgreso, leerAudio, leerCertificado, leerProgreso, nuevoCodigo, type Certificado, type Progreso } from './almacen';
+import { guardarAudio, guardarCertificado, guardarProgreso, enCola, leerAudio, leerCertificado, leerProgreso, nuevoCodigo, type Certificado, type Progreso } from './almacen';
 import { escenasDe, narraciones } from './escenas';
 
 // La Academia Easycomex. El módulo gratis se lee sin cuenta; el avance se
@@ -93,9 +94,13 @@ academiaRouter.get('/academia', async (req, res) => {
   });
 });
 
+// Sin esto el cuerpo llegaba vacío y ningún avance se guardaba
+// (marcar, terminar el video, el repaso ni la evaluación).
+const leerCuerpo = express.json({ limit: JSON_BODY_LIMIT });
+
 const leccionSchema = z.object({ modulo: z.string().max(40), leccion: z.string().max(40), hecha: z.boolean(), puntos: z.number().int().min(0).max(200).optional() });
 
-academiaRouter.post('/academia/leccion', requireUser(), async (req, res) => {
+academiaRouter.post('/academia/leccion', requireUser(), leerCuerpo, async (req, res) => {
   const parsed = leccionSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'datos_invalidos' });
   const m = moduloDe(parsed.data.modulo);
@@ -104,6 +109,7 @@ academiaRouter.post('/academia/leccion', requireUser(), async (req, res) => {
   if (!m.gratis && !(await desbloqueada(user))) return res.status(402).json({ error: 'bloqueado' });
   const admin = getSupabaseAdmin();
   if (!admin) return res.status(503).json({ error: 'sin_almacen' });
+  await enCola(user.id, async () => {
   try {
     const p = await leerProgreso(admin, user.id);
     const sin = p.hechas.filter((id) => id !== parsed.data.leccion);
@@ -118,7 +124,7 @@ academiaRouter.post('/academia/leccion', requireUser(), async (req, res) => {
   } catch (err) {
     console.error('[academia] no se pudo guardar el avance:', (err as Error).message);
     res.status(503).json({ error: 'no_guardado' });
-  }
+  }  });
 });
 
 const resumen = (p: Progreso) => ({
@@ -131,13 +137,14 @@ const resumen = (p: Progreso) => ({
 // Repaso rápido: preguntas de las lecciones ya vistas. Suma hasta 50
 // puntos al día y cuenta para la racha.
 const repasoSchema = z.object({ aciertos: z.number().int().min(0).max(20), total: z.number().int().min(1).max(20) });
-academiaRouter.post('/academia/repaso', requireUser(), async (req, res) => {
+academiaRouter.post('/academia/repaso', requireUser(), leerCuerpo, async (req, res) => {
   const parsed = repasoSchema.safeParse(req.body);
   if (!parsed.success || parsed.data.aciertos > parsed.data.total) return res.status(400).json({ error: 'datos_invalidos' });
   const admin = getSupabaseAdmin();
   if (!admin) return res.status(503).json({ error: 'sin_almacen' });
+  const user = res.locals.auth!.user;
+  await enCola(user.id, async () => {
   try {
-    const user = res.locals.auth!.user;
     const p = await leerProgreso(admin, user.id);
     const clave = `repaso-${hoy()}`;
     p.puntos[clave] = Math.min(50, Math.max(p.puntos[clave] ?? 0, parsed.data.aciertos * 10));
@@ -147,7 +154,7 @@ academiaRouter.post('/academia/repaso', requireUser(), async (req, res) => {
   } catch (err) {
     console.error('[academia] no se pudo guardar el repaso:', (err as Error).message);
     res.status(503).json({ error: 'no_guardado' });
-  }
+  }  });
 });
 
 const examenSchema = z.object({
@@ -156,7 +163,7 @@ const examenSchema = z.object({
   nombre: z.string().trim().min(3).max(80),
 });
 
-academiaRouter.post('/academia/examen', requireUser(), async (req, res) => {
+academiaRouter.post('/academia/examen', requireUser(), leerCuerpo, async (req, res) => {
   const parsed = examenSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'datos_invalidos', message: 'Escribe tu nombre completo como quieres que salga en el certificado.' });
   const modulo = moduloDe(parsed.data.modulo);
@@ -166,6 +173,7 @@ academiaRouter.post('/academia/examen', requireUser(), async (req, res) => {
   const admin = getSupabaseAdmin();
   if (!admin) return res.status(503).json({ error: 'sin_almacen' });
   const examen = examenDe(modulo.id);
+  await enCola(user.id, async () => {
   try {
     const p = await leerProgreso(admin, user.id);
     if (!completo(modulo, p)) return res.status(409).json({ error: 'faltan_lecciones', message: 'Termina todas las lecciones del módulo antes de la evaluación.' });
@@ -189,7 +197,7 @@ academiaRouter.post('/academia/examen', requireUser(), async (req, res) => {
   } catch (err) {
     console.error('[academia] no se pudo corregir la evaluación:', (err as Error).message);
     res.status(503).json({ error: 'no_guardado' });
-  }
+  }  });
 });
 
 /** Verificación pública: cualquiera con el código ve a quién se le entregó. */

@@ -575,8 +575,8 @@ export default function Academia() {
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">
             {es
-              ? 'El programa completo de TikTok para marcas, gratis y en español: los mismos temas de la academia oficial de TikTok, para vender en cualquier país. Y seis módulos prácticos: creadores de contenido, comercio internacional fácil (partida, aranceles y acuerdos), detectar oportunidades con Easycomex, qué vender con datos, Amazon en el mundo y casos de éxito. Cada módulo trae su certificado de Easycomex.'
-              : 'The complete TikTok for brands program, free: the same topics as TikTok’s official academy, to sell in any country. Plus six hands-on modules: content creators, easy international trade (tariff codes, duties and trade agreements), spotting opportunities with Easycomex, what to sell with data, Amazon worldwide and success stories. Each module comes with an Easycomex certificate.'}
+              ? 'El programa completo de TikTok para marcas, gratis y en español: empieza por el comercio social (vender dentro de las redes) y sigue con los mismos temas de la academia oficial de TikTok, para vender en cualquier país. Y seis módulos prácticos: creadores de contenido, comercio internacional fácil (partida, aranceles y acuerdos), detectar oportunidades con Easycomex, qué vender con datos, Amazon en el mundo y casos de éxito (también de Ecuador, Perú, Argentina y Chile). Cada módulo trae su certificado de Easycomex.'
+              : 'The complete TikTok for brands program, free: it starts with social commerce (selling inside social networks), then the same topics as TikTok’s official academy, to sell in any country. Plus six hands-on modules: content creators, easy international trade (tariff codes, duties and trade agreements), spotting opportunities with Easycomex, what to sell with data, Amazon worldwide and success stories. Each module comes with an Easycomex certificate.'}
           </p>
           {user && datos?.progreso && (
             <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -700,7 +700,7 @@ export default function Academia() {
                   )}
                   {m.gratis && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-gray-50 px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
-                      <PlayCircle size={11} /> {es ? '18 lecciones · temario oficial de TikTok' : '18 lessons · official TikTok syllabus'}
+                      <PlayCircle size={11} /> {es ? 'Comercio social + 18 lecciones del temario oficial de TikTok' : 'Social commerce + 18 lessons of the official TikTok syllabus'}
                     </span>
                   )}
                 </div>

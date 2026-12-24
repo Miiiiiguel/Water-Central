@@ -39,7 +39,10 @@ async function conBucket(admin: SupabaseClient) {
 
 async function leerJson(admin: SupabaseClient, ruta: string): Promise<unknown> {
   await conBucket(admin);
-  const { data, error } = await admin.storage.from(BUCKET).download(ruta);
+  // El almacenamiento pone los archivos detrás de una caché: sin un valor
+  // distinto en cada lectura, devolvía el progreso viejo y, al guardar
+  // encima, se perdía lo que la persona había avanzado.
+  const { data, error } = await admin.storage.from(BUCKET).download(ruta, { cacheNonce: `${Date.now()}-${randomBytes(4).toString('hex')}` });
   if (error || !data) return null;
   try {
     return JSON.parse(await data.text());
@@ -50,13 +53,20 @@ async function leerJson(admin: SupabaseClient, ruta: string): Promise<unknown> {
 
 async function escribirJson(admin: SupabaseClient, ruta: string, x: unknown) {
   await conBucket(admin);
-  const { error } = await admin.storage.from(BUCKET).upload(ruta, Buffer.from(JSON.stringify(x)), { upsert: true, contentType: 'application/json' });
+  const { error } = await admin.storage.from(BUCKET).upload(ruta, Buffer.from(JSON.stringify(x)), { upsert: true, contentType: 'application/json', cacheControl: '0' });
   if (error) throw new Error(`No se pudo guardar: ${error.message}`);
 }
 
 const vacio = (): Progreso => ({ hechas: [], intentos: [], certificados: {}, puntos: {}, dias: [] });
 
+// Lo último que se guardó de cada persona, en memoria: aunque la caché del
+// almacenamiento tarde en enterarse, la siguiente lectura parte de ahí.
+const recientes = new Map<string, { p: Progreso; hasta: number }>();
+const copia = (p: Progreso): Progreso => JSON.parse(JSON.stringify(p)) as Progreso;
+
 export async function leerProgreso(admin: SupabaseClient, userId: string): Promise<Progreso> {
+  const r = recientes.get(userId);
+  if (r && r.hasta > Date.now()) return copia(r.p);
   const j = (await leerJson(admin, `progreso/${userId}.json`)) as (Partial<Progreso> & { certificado?: unknown }) | null;
   if (!j) return vacio();
   const certificados: Record<string, string> = {};
@@ -76,7 +86,26 @@ export async function leerProgreso(admin: SupabaseClient, userId: string): Promi
   };
 }
 
-export const guardarProgreso = (admin: SupabaseClient, userId: string, p: Progreso) => escribirJson(admin, `progreso/${userId}.json`, p);
+export async function guardarProgreso(admin: SupabaseClient, userId: string, p: Progreso) {
+  await escribirJson(admin, `progreso/${userId}.json`, p);
+  if (recientes.size > 2000) recientes.delete(recientes.keys().next().value as string);
+  recientes.set(userId, { p: copia(p), hasta: Date.now() + 6 * 3600_000 });
+}
+
+// Dos avances de la misma persona a la vez (terminar el video y marcar la
+// lección) no deben pisarse: se hacen uno detrás del otro.
+const colas = new Map<string, Promise<unknown>>();
+export function enCola<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  const antes = colas.get(userId) ?? Promise.resolve();
+  const ahora = antes.catch(() => undefined).then(fn);
+  colas.set(userId, ahora);
+  void ahora
+    .catch(() => undefined)
+    .finally(() => {
+      if (colas.get(userId) === ahora) colas.delete(userId);
+    });
+  return ahora;
+}
 
 // Sin letras que se confunden al copiarlo a mano (0/O, 1/I/L).
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

@@ -76,6 +76,29 @@ export const MODULOS: Modulo[] = [
     },
     lecciones: [
       {
+        id: 'tt-social',
+        titulo: '0. Antes de empezar: qué es el comercio social',
+        minutos: 7,
+        bloques: [
+          { t: 'p', texto: 'El comercio social (en inglés, social commerce) es vender dentro de las redes sociales: la persona descubre el producto en un video, un en vivo o una publicación, pregunta en los comentarios y compra casi sin salir de la red. Ya no es «ver en redes y comprar en otro lado»: el video es la vitrina, el vendedor y la caja.' },
+          { t: 'p', texto: 'Se diferencia del comercio electrónico de siempre en tres cosas:' },
+          { t: 'lista', items: [
+            'Descubrir en vez de buscar: la gente no estaba buscando tu producto; se lo encontró en un video.',
+            'Confianza de persona a persona: compra porque alguien real lo mostró, no por un anuncio frío.',
+            'Comprar en el momento: la venta pasa mientras el video o el en vivo todavía está en pantalla.',
+          ] },
+          { t: 'p', texto: 'Hay tres formas de vender con comercio social, según el país:' },
+          { t: 'lista', items: [
+            'Tienda dentro de la red: TikTok Shop, en los países donde está abierta (por ejemplo EE. UU., México, España o Reino Unido). El pago, el envío y las comisiones de los creadores pasan ahí mismo.',
+            'Video que lleva a tu tienda: en países donde todavía no hay TikTok Shop, el video o el anuncio manda a tu tienda en línea, a tu catálogo o a un chat para cerrar la venta.',
+            'En vivo: una persona muestra, responde dudas y vende en tiempo real. Es la forma más rápida de convertir a quien está dudando.',
+          ] },
+          { t: 'tip', texto: 'La regla del comercio social: primero entretener o enseñar, después vender. Un video que parece anuncio se salta; uno que resuelve una duda vende solo.' },
+          { t: 'p', texto: 'Todo lo que sigue en este programa (publicidad, creatividad, creadores y TikTok Shop) es la caja de herramientas del comercio social.' },
+          { t: 'accion', texto: 'Ver los videos que venden', href: '/virales' },
+        ],
+      },
+      {
         id: 'tt-basicos',
         titulo: '1. Lo básico de TikTok y de su publicidad',
         minutos: 15,
@@ -1165,7 +1188,7 @@ export const MODULOS: Modulo[] = [
   {
     id: 'casos',
     titulo: 'Casos de éxito: marcas que crecieron vendiendo afuera',
-    descripcion: 'Cinco marcas que crecieron en TikTok Shop, Amazon y el comercio exterior, contadas por Easycomex: qué hicieron, qué les funcionó y qué puedes copiar para tu marca. Con evaluación y certificado de Easycomex.',
+    descripcion: 'Marcas que crecieron en TikTok Shop, Amazon y el comercio exterior, y casos de Ecuador, Perú, Argentina y Chile que ya venden con TikTok, contados por Easycomex: qué hicieron, qué les funcionó y qué puedes copiar para tu marca. Con evaluación y certificado de Easycomex.',
     gratis: false,
     certifica: true,
     certificado: 'Casos de éxito: marcas que crecieron vendiendo afuera',
@@ -1254,8 +1277,31 @@ export const MODULOS: Modulo[] = [
         ],
       },
       {
+        id: 'cs-region',
+        titulo: '6. Ecuador, Perú, Argentina y Chile: vender con TikTok',
+        minutos: 9,
+        bloques: [
+          { t: 'p', texto: 'A diciembre de 2026, TikTok Shop todavía no está abierto en Ecuador, Perú, Argentina ni Chile. Aun así, marcas de esos países ya venden con TikTok: el video atrae y la venta se cierra en la tienda física, en la tienda en línea o por chat. Estos casos son públicos y las cifras son las que reportaron las marcas y TikTok.' },
+          { t: 'lista', items: [
+            'Ecuador, De Prati: la tienda de moda midió cuántas compras en sus tiendas físicas venían de sus campañas en TikTok y llegó a unas 45 mil ventas atribuidas, su mejor resultado en ese tipo de campaña.',
+            'Perú, Oral-B: en su campaña para Perú trabajó con creadores y códigos de descuento que solo se publicaron en TikTok. Así pudo medir la venta, que llegó a unas siete veces lo que tenía planeado.',
+            'Argentina, Nacha: un local de burritos en Olivos reportó un aumento de ventas cercano al 900 % después de una campaña en TikTok.',
+            'Argentina, Canillita: las cafeterías en antiguos puestos de diarios empezaron sin presupuesto de publicidad; su fundador cuenta que cerca del 30 % de sus ventas llegan por TikTok.',
+            'Chile, Sioux: la marca de calzado apuesta por videos de clientes reales y microcreadores para construir comunidad mientras llega TikTok Shop al país.',
+          ] },
+          { t: 'tip', texto: 'Lo que puedes copiar: usa un código de descuento solo para TikTok. Es la forma más simple de saber cuánto vendes por ahí, aunque la compra termine en tu tienda.' },
+          { t: 'p', texto: 'Y para vender en TikTok Shop de otro país:' },
+          { t: 'lista', items: [
+            'Hoy se vende en TikTok Shop de EE. UU. o México con una empresa y una cuenta bancaria de ese país; abrirla con datos de otro país va contra las reglas y pueden cerrar la tienda.',
+            'Mientras tanto, prepara lo que sí sirve en cualquier país: videos que venden, creadores aliados y números claros.',
+            'Cuando TikTok Shop abra en tu país, la marca que ya tenga contenido y comunidad arranca con ventaja.',
+          ] },
+          { t: 'accion', texto: 'Buscar qué se vende en cada país', href: '/#inteligencia' },
+        ],
+      },
+      {
         id: 'cs-patrones',
-        titulo: '6. Lo que tienen en común',
+        titulo: '7. Lo que tienen en común',
         minutos: 6,
         bloques: [
           { t: 'p', texto: 'Cinco marcas distintas, de países distintos, con los mismos patrones:' },
