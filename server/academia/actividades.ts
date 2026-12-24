@@ -176,6 +176,14 @@ export const ACTIVIDADES: Record<string, Actividad[]> = {
       ['Sin TikTok Shop en tu país no se puede vender con TikTok.', false, 'De Prati, Nacha o Canillita venden llevando la gente a su tienda.'],
       ['Para vender en TikTok Shop de EE. UU. o México normalmente se necesita empresa y cuenta bancaria allá.', true, 'Registrarse con datos de otro país va contra las reglas.']),
   ],
+  'cs-starbucks': [
+    { tipo: 'pregunta', pregunta: '¿Qué hace Starbucks con los mejores videos de sus baristas?', opciones: ['Los puede convertir en anuncios pagados', 'Los borra', 'Los vende en TikTok Shop'], correcta: 0, explicacion: 'Una publicación auténtica impulsada como anuncio suele funcionar mejor que un anuncio frío.' },
+  ],
+  'cs-vodafone': [
+    { tipo: 'ordenar', consigna: 'Ordena lo que hizo Vodafone en España.', items: ['Anuncios para que la gente conozca la marca', 'Campañas de conversión', 'Medir los contratos firmados'], explicacion: 'Primero que te conozcan; después, pedir la venta y medirla.' },
+    vf('¿Verdadero o falso?',
+      ['Si usas un vocero hecho con IA, conviene decirlo.', true, 'TikTok pide etiquetar el contenido hecho con IA.']),
+  ],
   'cs-patrones': [
     { tipo: 'ordenar', consigna: 'Ordena el camino que siguieron estas marcas.', items: ['Elegir un producto estrella', 'Validar con datos', 'Sumar creadores con comisión', 'Crecer en más de un canal'], explicacion: 'Primero el producto y los datos; después, escalar.' },
   ],

@@ -1188,7 +1188,7 @@ export const MODULOS: Modulo[] = [
   {
     id: 'casos',
     titulo: 'Casos de éxito: marcas que crecieron vendiendo afuera',
-    descripcion: 'Marcas que crecieron en TikTok Shop, Amazon y el comercio exterior, y casos de Ecuador, Perú, Argentina y Chile que ya venden con TikTok, contados por Easycomex: qué hicieron, qué les funcionó y qué puedes copiar para tu marca. Con evaluación y certificado de Easycomex.',
+    descripcion: 'Marcas que crecieron en TikTok Shop, Amazon y el comercio exterior, casos de Ecuador, Perú, Argentina y Chile que ya venden con TikTok, Starbucks y Vodafone, contados por Easycomex: qué hicieron, qué les funcionó y qué puedes copiar para tu marca. Con evaluación y certificado de Easycomex.',
     gratis: false,
     certifica: true,
     certificado: 'Casos de éxito: marcas que crecieron vendiendo afuera',
@@ -1290,7 +1290,8 @@ export const MODULOS: Modulo[] = [
             'Chile, Sioux: la marca de calzado apuesta por videos de clientes reales y microcreadores para construir comunidad mientras llega TikTok Shop al país.',
           ] },
           { t: 'tip', texto: 'Lo que puedes copiar: usa un código de descuento solo para TikTok. Es la forma más simple de saber cuánto vendes por ahí, aunque la compra termine en tu tienda.' },
-          { t: 'p', texto: 'Y para vender en TikTok Shop de otro país:' },
+          { t: 'p', texto: 'Y en TikTok Shop de EE. UU. ya hay productos de la región: en la tienda se venden maca peruana y suéteres de alpaca, y la yerba mate argentina Cósmico, que vende más de un millón de paquetes al año en su país, negocia su entrada a TikTok Shop y a Walmart.com. El origen es un argumento de venta.' },
+          { t: 'p', texto: 'Para vender en TikTok Shop de otro país:' },
           { t: 'lista', items: [
             'Hoy se vende en TikTok Shop de EE. UU. o México con una empresa y una cuenta bancaria de ese país; abrirla con datos de otro país va contra las reglas y pueden cerrar la tienda.',
             'Mientras tanto, prepara lo que sí sirve en cualquier país: videos que venden, creadores aliados y números claros.',
@@ -1300,8 +1301,40 @@ export const MODULOS: Modulo[] = [
         ],
       },
       {
+        id: 'cs-starbucks',
+        titulo: '7. Starbucks: sus baristas, creadores pagados',
+        minutos: 7,
+        bloques: [
+          { t: 'p', texto: 'A mediados de 2026, Starbucks anunció en EE. UU. un plan piloto para pagarles a sus baristas por hacer videos de TikTok. No es TikTok Shop: es la marca convirtiendo a su propia gente en creadores.' },
+          { t: 'p', texto: 'Cómo funciona:' },
+          { t: 'lista', items: [
+            'Participan los baristas de su programa interno de creadores (Green Apron Creators).',
+            'La empresa les manda ideas de contenido y ellos graban con su estilo.',
+            'Si un video le gusta a la marca, lo puede convertir en anuncio pagado.',
+            'El pago depende del rendimiento: el video que más funciona, más paga.',
+          ] },
+          { t: 'tip', texto: 'Lo que puedes copiar: tu equipo conoce el producto mejor que nadie y se ve auténtico. En TikTok, una publicación normal de alguien de tu equipo o de un creador se puede impulsar como anuncio con su permiso (Spark Ads). En TikTok Shop, la versión de esto es la comisión de afiliados.' },
+          { t: 'p', texto: 'También hubo críticas: el sindicato de trabajadores dijo que la empresa debería mejorar salarios antes de pedir videos. Si lo haces, que sea voluntario, pagado y con reglas claras.' },
+        ],
+      },
+      {
+        id: 'cs-vodafone',
+        titulo: '8. Vodafone: crecer en Europa con TikTok',
+        minutos: 8,
+        bloques: [
+          { t: 'p', texto: 'Vodafone, la empresa de telefonía, usa TikTok en varios países de Europa con un plan distinto en cada uno. Las cifras son las que publicaron TikTok y las agencias de la marca.' },
+          { t: 'lista', items: [
+            'España: primero calentó a la audiencia con anuncios en el feed que buscaban visitas; después pasó a campañas de conversión. Reportó un retorno de 18 veces lo invertido en contratos firmados y un 14 % de conversión.',
+            'Italia: para un plan dirigido a menores de 25 años combinó el anuncio que sale al abrir la app (TopView) con creadores. Superó los 13 millones de reproducciones.',
+            'Alemania: hizo videos con una vocera creada con IA para vender internet en casa; superaron los dos millones de vistas y luego la marca confirmó que no era una persona real.',
+          ] },
+          { t: 'tip', texto: 'Lo que puedes copiar: primero que te conozcan, después pide la venta. Y si usas IA para un vocero, dilo: TikTok pide etiquetar el contenido hecho con IA, y esconderlo te puede costar la confianza.' },
+          { t: 'accion', texto: 'Ver los videos que venden', href: '/virales' },
+        ],
+      },
+      {
         id: 'cs-patrones',
-        titulo: '7. Lo que tienen en común',
+        titulo: '9. Lo que tienen en común',
         minutos: 6,
         bloques: [
           { t: 'p', texto: 'Cinco marcas distintas, de países distintos, con los mismos patrones:' },
