@@ -139,14 +139,14 @@
    "nombre": "Bebidas",
    "nombreEn": "Beverages",
    "nodo": 16310231,
-   "productos": 208
+   "productos": 215
   },
   {
    "id": "abarrotes",
    "nombre": "Alimentos y abarrotes",
    "nombreEn": "Grocery & gourmet food",
    "nodo": 16310101,
-   "productos": 133
+   "productos": 134
   },
   {
    "id": "salud",
@@ -160,7 +160,7 @@
    "nombre": "Belleza y cuidado personal",
    "nombreEn": "Beauty & personal care",
    "nodo": 3760911,
-   "productos": 107
+   "productos": 113
   },
   {
    "id": "deportes",
@@ -174,14 +174,14 @@
    "nombre": "Manualidades y costura",
    "nombreEn": "Arts, crafts & sewing",
    "nodo": 2617941011,
-   "productos": 200
+   "productos": 300
   },
   {
    "id": "hecho-a-mano",
    "nombre": "Hecho a mano",
    "nombreEn": "Handmade",
    "nodo": 11260432011,
-   "productos": 100
+   "productos": 135
   },
   {
    "id": "jardin",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 7148,
+ "productos": 7297,
  "actualizado": "2026-12-24",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
