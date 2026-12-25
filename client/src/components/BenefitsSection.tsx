@@ -1,4 +1,4 @@
-import { Compass, Share2, Rocket, LineChart, Gauge, Eye, ShoppingCart, Play } from 'lucide-react';
+import { Compass, Share2, LineChart, Gauge, Eye, ShoppingCart, Play } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -182,7 +182,7 @@ export default function BenefitsSection() {
   const benefits: Array<{ icon: typeof Compass; title: string; description: string; visual: ReactNode }> = [
     { icon: Compass, title: t('benefits.benefit1'), description: t('benefits.benefit1_desc'), visual: <Grafica es={es} /> },
     { icon: Share2, title: t('benefits.benefit2'), description: t('benefits.benefit2_desc'), visual: <Canales /> },
-    { icon: Rocket, title: t('benefits.benefit3'), description: t('benefits.benefit3_desc'), visual: <Banderas es={es} /> },
+    // «Crece fuera de tu país» con las banderas va sólo arriba, en el banner.
     { icon: LineChart, title: t('benefits.benefit4'), description: t('benefits.benefit4_desc'), visual: <VideoConVentas es={es} /> },
     { icon: Gauge, title: t('benefits.benefit5'), description: t('benefits.benefit5_desc'), visual: <ResultadoRoi es={es} /> },
   ];
@@ -248,7 +248,7 @@ export default function BenefitsSection() {
                 transition={{ duration: 0.6, delay: (index + 1) * 0.08 }}
                 whileHover={{ y: -6 }}
                 {...spotlight}
-                className="card-spotlight group relative flex flex-col rounded-3xl bg-white border border-gray-100 app-shadow hover:shadow-premium-lg transition-shadow duration-300 p-6"
+                className={`card-spotlight group relative flex flex-col rounded-3xl bg-white border border-gray-100 app-shadow hover:shadow-premium-lg transition-shadow duration-300 p-6 ${rest.length % 3 === 0 && index === rest.length - 1 ? 'md:col-span-2' : ''}`}
               >
                 <div className="flex items-start gap-3">
                   <div className="w-11 h-11 flex-none rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center shadow-glow">

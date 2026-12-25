@@ -1,7 +1,7 @@
 import { Rocket } from 'lucide-react';
 import { Banderas } from './BenefitsSection';
 
-/** «Crece fuera de tu país» con las banderas. Va arriba, en el banner, y aquí. */
+/** «Crece fuera de tu país» con las banderas. Va sólo arriba, en el banner (una vez por pantalla). */
 export function TarjetaCrece({ es, compacta = false }: { es: boolean; compacta?: boolean }) {
   return (
     <div className={`mx-auto w-full rounded-3xl bg-white shadow-2xl ${compacta ? 'max-w-[17rem] p-4 text-left' : 'max-w-xl p-6 sm:p-8'}`}>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useRoute } from 'wouter';
-import { ArrowLeft, ArrowRight, Award, BadgeCheck, Camera, Check, ChevronDown, Clock, Expand, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, ShieldCheck, Sparkles, X, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, BadgeCheck, Camera, Check, ChevronDown, Clock, Expand, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, RotateCcw, ShieldCheck, Sparkles, X, XCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { escenarioPara, urlFoto, visualesDe, type IdEscenario } from '@/components/academia/escenarios';
@@ -468,14 +468,23 @@ export default function Academia() {
 
   const token = getAccessToken();
 
+  const [guardada, setGuardada] = useState(false);
   const cargar = useCallback(() => {
+    setError(null);
     cargarAcademia(token)
-      .then((d) => {
+      .then(({ guardada: g, ...d }) => {
         setDatos(d);
-        setError(null);
+        setGuardada(Boolean(g));
       })
       .catch((e: Error) => setError(e.message));
   }, [token]);
+
+  // Mostrando la versión guardada: se vuelve a intentar sola cada minuto.
+  useEffect(() => {
+    if (!guardada) return;
+    const t = setInterval(cargar, 60_000);
+    return () => clearInterval(t);
+  }, [guardada, cargar]);
 
   useEffect(() => {
     if (params?.codigo || cargandoSesion) return;
@@ -751,7 +760,22 @@ export default function Academia() {
             {es ? `Subiendo ${pendientes.length === 1 ? '1 lección guardada' : `${pendientes.length} lecciones guardadas`} en este teléfono…` : 'Uploading progress saved on this device…'}
           </p>
         )}
-        {error && <p className="my-4 rounded-xl bg-red-50 p-3 text-center text-sm text-red-700">{error}</p>}
+        {guardada && !error && (
+          <p role="status" className="my-4 flex flex-wrap items-center justify-center gap-2 rounded-xl bg-amber-50 p-3 text-center text-sm text-amber-800">
+            {es ? 'Sin conexión con Easycomex: te mostramos la academia guardada en este teléfono. Tu avance se guarda y se sube solo.' : 'No connection: showing the academy saved on this device.'}
+            <button type="button" onClick={cargar} className="cursor-pointer font-bold underline">
+              {es ? 'Reintentar' : 'Retry'}
+            </button>
+          </p>
+        )}
+        {error && (
+          <div className="my-4 rounded-xl bg-red-50 p-3 text-center text-sm text-red-700">
+            <p>{error}</p>
+            <button type="button" onClick={cargar} className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700">
+              <RotateCcw size={13} /> {es ? 'Reintentar' : 'Retry'}
+            </button>
+          </div>
+        )}
         {!datos && !error && (
           <p className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
             <Loader2 className="animate-spin" size={18} /> {es ? 'Cargando…' : 'Loading…'}

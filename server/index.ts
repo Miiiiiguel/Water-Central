@@ -29,7 +29,7 @@ import { vivoRouter } from "./comercio/vivo/route";
 import { viralesRouter } from "./virales/route";
 import { revisarConexion, videoIARouter } from "./videoIA/route";
 import { revisarVoz } from "./videoIA/voz";
-import { securityHeaders, permissionsPolicy, corsPolicy, methodAllowlist, apiRateLimiter } from "./security";
+import { securityHeaders, permissionsPolicy, corsPolicy, methodAllowlist, apiRateLimiter, academiaRateLimiter } from "./security";
 import compression from "compression";
 import { validateEnv } from "./env";
 import { initMonitoring, attachErrorMonitoring, captureException } from "./monitoring";
@@ -57,6 +57,7 @@ async function startServer() {
   // API routes — must be registered before the SPA catch-all below.
   app.use("/api", corsPolicy);
   app.use("/api", apiRateLimiter);
+  app.use("/api/academia", academiaRateLimiter);
   app.use("/api", stripeRouter);
   app.use("/api", checkoutRouter);
   app.use("/api", chatRouter);

@@ -201,6 +201,7 @@ export default function HeroSectionVideo() {
             </div>
           </div>
         ) : (
+          <>
           <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 lg:grid-cols-[1.25fr_0.75fr] lg:gap-12">
           <div className="text-center lg:text-left">
             <motion.div
@@ -310,6 +311,11 @@ export default function HeroSectionVideo() {
             </div>
           </motion.div>
           </div>
+          {/* Sin videos, las banderas van debajo, a lo ancho. */}
+          <div className="mx-auto mt-12 max-w-xl">
+            <TarjetaCrece es={es} />
+          </div>
+          </>
         )}
       </div>
     </section>

@@ -174,13 +174,17 @@ export function makeLimiter(
 // calculadora dejaba de responder ("el buscador no respondió"). Los avisos
 // de las tiendas (/inventario/webhooks/*) y la API de integraciones (/v1/*)
 // también traen el suyo.
-const CON_LIMITE_PROPIO = ['/hts/', '/roi/', '/destinos/', '/inventario/webhooks/', '/v1/'];
-export const apiRateLimiter = makeLimiter(
-  'api',
-  100,
-  15 * 60 * 1000,
-  (req) => req.path === '/health' || CON_LIMITE_PROPIO.some((p) => req.path.startsWith(p))
-);
+// La academia también: cada escena de un video pide su audio y sus tiempos
+// (dos peticiones), así que con el general quien veía un par de lecciones
+// gastaba los 100, quedaba bloqueado 15 minutos y la academia mostraba «No se
+// pudo cargar». Los audios salen del caché y sólo existen los de las
+// lecciones, así que un techo más amplio no abre ningún gasto.
+const CON_LIMITE_PROPIO = ['/hts/', '/roi/', '/destinos/', '/inventario/webhooks/', '/v1/', '/academia/'];
+/** Rutas que no cuentan para el techo general (tienen el suyo, o son /health). */
+export const fueraDelLimiteGeneral = (ruta: string) =>
+  ruta === '/health' || ruta === '/academia' || CON_LIMITE_PROPIO.some((p) => ruta.startsWith(p));
+export const apiRateLimiter = makeLimiter('api', 100, 15 * 60 * 1000, (req) => fueraDelLimiteGeneral(req.path));
+export const academiaRateLimiter = makeLimiter('academia', 600); // ~10 lecciones en video cada 15 min
 export const chatRateLimiter = makeLimiter('chat', 30);       // paid LLM API
 export const checkoutRateLimiter = makeLimiter('checkout', 20);
 export const ttsRateLimiter = makeLimiter('tts', 40);         // paid voice API

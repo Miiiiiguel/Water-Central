@@ -185,10 +185,69 @@ export interface ResultadoExamen {
 
 const auth = (token: string | null): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
 
-export async function cargarAcademia(token: string | null): Promise<Academia> {
-  const r = await fetch('/api/academia', { headers: auth(token) });
-  if (!r.ok) throw new Error('No se pudo cargar la academia.');
-  return r.json();
+// ── Última academia que cargó bien ──
+// Si un día el servidor no responde (sin señal, un reinicio, demasiadas
+// peticiones), se muestra la última versión guardada en este teléfono en vez
+// de una pantalla vacía. Se guarda por persona, para que otra cuenta en el
+// mismo teléfono no vea un avance ajeno.
+const CLAVE_GUARDADA = 'easycomex-academia-guardada';
+
+/** Quién es la sesión (el `sub` del token), sin validar nada: sólo para separar lo guardado. */
+export function personaDe(token: string | null): string {
+  if (!token) return 'sin-cuenta';
+  try {
+    const parte = token.split('.')[1] ?? '';
+    const json = JSON.parse(atob(parte.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: unknown };
+    return typeof json.sub === 'string' && json.sub ? json.sub : 'con-cuenta';
+  } catch {
+    return 'con-cuenta';
+  }
+}
+
+function guardarAcademia(token: string | null, datos: Academia) {
+  try {
+    localStorage.setItem(CLAVE_GUARDADA, JSON.stringify({ persona: personaDe(token), datos }));
+  } catch {
+    /* sin espacio o modo privado: no pasa nada */
+  }
+}
+
+export function academiaGuardada(token: string | null): Academia | null {
+  try {
+    const j = JSON.parse(localStorage.getItem(CLAVE_GUARDADA) ?? 'null') as { persona?: string; datos?: Academia } | null;
+    return j?.persona === personaDe(token) && Array.isArray(j.datos?.modulos) ? j.datos : null;
+  } catch {
+    return null;
+  }
+}
+
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Carga la academia. Si el servidor falla o no hay conexión, reintenta dos
+ * veces; si sigue sin responder, devuelve la última versión guardada en el
+ * teléfono con `guardada: true`. Sólo falla si nunca cargó en este teléfono.
+ */
+export async function cargarAcademia(token: string | null, f: typeof fetch = fetch, pausa = 900): Promise<Academia & { guardada?: boolean }> {
+  for (let intento = 0; intento < 3; intento++) {
+    try {
+      const r = await f('/api/academia', { headers: auth(token) });
+      if (r.ok) {
+        const datos = (await r.json()) as Academia;
+        guardarAcademia(token, datos);
+        return datos;
+      }
+      // Reintentar sirve con un servidor caído o reiniciando; con «demasiadas
+      // peticiones» o un error del pedido, no.
+      if (r.status < 500) break;
+    } catch {
+      /* sin conexión: se reintenta */
+    }
+    if (intento < 2) await esperar(pausa * (intento + 1) * (intento + 1));
+  }
+  const guardada = academiaGuardada(token);
+  if (guardada) return { ...guardada, guardada: true };
+  throw new Error('No se pudo cargar la academia. Revisa tu conexión y toca Reintentar.');
 }
 
 export type Resumen = { hechas: string[]; puntos: number; racha: number; hoy: boolean };

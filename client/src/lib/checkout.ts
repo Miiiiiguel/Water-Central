@@ -57,16 +57,36 @@ export interface CatalogItem {
   payable: boolean;
 }
 
-/** Qué se puede cobrar hoy. Para no mostrar un botón que no puede cobrar. */
-export async function fetchCatalog(): Promise<CatalogItem[]> {
+// El catálogo casi no cambia y lo piden varias pantallas (planes, tokens,
+// academia, la calculadora): se pide una vez y se reusa 5 minutos. Antes cada
+// pantalla lo pedía al montarse, y esas peticiones se comían el límite
+// general del servidor.
+let catalogoEnCurso: { cuando: number; items: Promise<CatalogItem[]> } | null = null;
+const VIGENCIA_CATALOGO = 5 * 60 * 1000;
+
+async function pedirCatalogo(): Promise<CatalogItem[] | null> {
   try {
     const res = await fetch('/api/checkout/catalog');
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const data = await res.json();
     return Array.isArray(data.items) ? (data.items as CatalogItem[]) : [];
   } catch {
-    return [];
+    return null;
   }
+}
+
+/** Qué se puede cobrar hoy. Para no mostrar un botón que no puede cobrar. */
+export function fetchCatalog(): Promise<CatalogItem[]> {
+  if (catalogoEnCurso && Date.now() - catalogoEnCurso.cuando < VIGENCIA_CATALOGO) return catalogoEnCurso.items;
+  const cuando = Date.now();
+  const items = pedirCatalogo().then((lista) => {
+    if (lista) return lista;
+    // Un fallo no se guarda: la próxima pantalla lo vuelve a pedir.
+    if (catalogoEnCurso?.cuando === cuando) catalogoEnCurso = null;
+    return [];
+  });
+  catalogoEnCurso = { cuando, items };
+  return items;
 }
 
 export async function startCheckout(plan: CheckoutPlan, token: string | null): Promise<CheckoutOutcome> {
