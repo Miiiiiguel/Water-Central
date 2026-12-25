@@ -1202,6 +1202,7 @@ export const MODULOS: Modulo[] = [
         bloques: [
           { t: 'p', texto: 'Goli es una marca de EE. UU. que en 2019 lanzó unas gomitas de vinagre de manzana: tomaban algo que mucha gente ya hacía, un trago de vinagre en la mañana, y lo volvían fácil y rico.' },
           { t: 'captura', src: '/casos/goli-tiktokshop.webp', pie: 'Así se ve la tienda oficial de Goli en TikTok Shop de EE. UU.: 5,9 millones de unidades vendidas y casi 600 mil seguidores.', fuente: 'TikTok Shop EE. UU.', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/perfil-goli.webp', pie: 'La cuenta oficial de Goli en TikTok, verificada, con casi 597 mil seguidores.', fuente: 'TikTok (perfil público)', fecha: '25 dic 2026' },
           { t: 'p', texto: 'Lo que hicieron:' },
           { t: 'lista', items: [
             'Un producto héroe: todo el esfuerzo en una sola gomita fácil de explicar.',
@@ -1245,6 +1246,7 @@ export const MODULOS: Modulo[] = [
             'Alianzas con marcas conocidas, como una colección de fajas con una marca grande de lencería de EE. UU.',
           ] },
           { t: 'captura', src: '/casos/leonisa-tienda.webp', pie: 'Hoy Leonisa tiene su propia tienda en línea para EE. UU., con envío gratis desde 75 dólares y sus fajas entre lo más vendido.', fuente: 'leonisa.com', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/perfil-leonisa.webp', pie: 'Leonisa USA también tiene su cuenta en TikTok, con 57,6 mil seguidores, que lleva a su tienda en línea.', fuente: 'TikTok (perfil público)', fecha: '25 dic 2026' },
           { t: 'tip', texto: 'Lo que puedes copiar: equivocarse en el primer intento es normal. Lo caro es no aprender. Valida con datos el precio y el canal antes de entrar.' },
         ],
       },
@@ -1255,6 +1257,7 @@ export const MODULOS: Modulo[] = [
         bloques: [
           { t: 'p', texto: 'Natural Sant es una marca de cuidado del cabello fabricada en Colombia que vende en TikTok Shop de EE. UU. con su tienda Natural Sant USA. Su tienda muestra cerca de un millón de unidades vendidas, con el shampoo de cebolla, romero y biotina como uno de sus productos fuertes.' },
           { t: 'captura', src: '/casos/naturalsant-tiktokshop.webp', pie: 'El shampoo de cebolla, romero y biotina en TikTok Shop de EE. UU., vendido por Natural Sant USA: casi 660 mil unidades vendidas y más de 61 mil calificaciones.', fuente: 'TikTok Shop EE. UU.', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/perfil-naturalsant.webp', pie: 'La cuenta Natural Sant USA en TikTok: 129 mil seguidores y 444 mil me gusta. Se presenta como un negocio familiar de productos con extractos naturales.', fuente: 'TikTok (perfil público)', fecha: '25 dic 2026' },
           { t: 'p', texto: 'Lo que hicieron:' },
           { t: 'lista', items: [
             'Ingredientes que la gente ya busca: cebolla, romero y biotina.',
@@ -1273,6 +1276,7 @@ export const MODULOS: Modulo[] = [
         bloques: [
           { t: 'p', texto: 'Halara es una marca de ropa deportiva para mujer fundada en 2020 en Hong Kong. Sus propios directivos dicen que TikTok es su historia de origen: abrió su TikTok Shop en Reino Unido en 2021 y en EE. UU. en 2023.' },
           { t: 'captura', src: '/casos/halara-tiktokshop.webp', pie: 'La tienda Halara US en TikTok Shop: 8,2 millones de unidades vendidas y más de 530 mil seguidores.', fuente: 'TikTok Shop EE. UU.', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/perfil-halara.webp', pie: 'La cuenta oficial de Halara en TikTok, verificada: más de 756 mil seguidores y 2,1 millones de me gusta.', fuente: 'TikTok (perfil público)', fecha: '25 dic 2026' },
           { t: 'p', texto: 'Lo que hicieron:' },
           { t: 'lista', items: [
             'Videos de prendas en movimiento: cómo se ven al caminar, al hacer ejercicio, al sentarse.',
@@ -1287,28 +1291,32 @@ export const MODULOS: Modulo[] = [
       {
         id: 'cs-region',
         titulo: '6. Ecuador, Perú, Argentina y Chile: vender con TikTok',
-        minutos: 9,
+        minutos: 12,
         bloques: [
           { t: 'p', texto: 'A diciembre de 2026, TikTok Shop todavía no está abierto en Ecuador, Perú, Argentina ni Chile. Aun así, marcas de esos países ya venden con TikTok: el video atrae y la venta se cierra en la tienda física, en la tienda en línea o por chat. Estos casos son públicos y las cifras son las que reportaron las marcas y TikTok.' },
-          { t: 'lista', items: [
-            'Ecuador, De Prati: la tienda de moda midió cuántas compras en sus tiendas físicas venían de sus campañas en TikTok y llegó a unas 45 mil ventas atribuidas, su mejor resultado en ese tipo de campaña.',
-            'Perú, Oral-B: en su campaña para Perú trabajó con creadores y códigos de descuento que solo se publicaron en TikTok. Así pudo medir la venta, que llegó a unas siete veces lo que tenía planeado.',
-            'Argentina, Nacha: un local de burritos en Olivos reportó un aumento de ventas cercano al 900 % después de una campaña en TikTok.',
-            'Argentina, Canillita: las cafeterías en antiguos puestos de diarios empezaron sin presupuesto de publicidad; su fundador cuenta que cerca del 30 % de sus ventas llegan por TikTok.',
-            'Chile, Sioux: la marca de calzado apuesta por videos de clientes reales y microcreadores para construir comunidad mientras llega TikTok Shop al país.',
-          ] },
+          { t: 'p', texto: 'Ecuador, De Prati: la tienda de moda midió cuántas compras en sus tiendas físicas venían de sus campañas en TikTok y llegó a unas 45 mil ventas atribuidas, su mejor resultado en ese tipo de campaña.' },
           { t: 'captura', src: '/casos/deprati.webp', pie: 'La página oficial del caso De Prati en TikTok para empresas: 45 mil compras en tiendas físicas atribuidas a TikTok, 87 % más retorno y 49 % menos costo por compra.', fuente: 'TikTok for Business, caso De Prati (Ecuador)', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/perfil-deprati.webp', pie: 'La cuenta de De Prati en TikTok: más de 224 mil seguidores y 2 millones de me gusta.', fuente: 'TikTok (perfil público)', fecha: '25 dic 2026' },
+          { t: 'p', texto: 'Perú, Oral-B: en su campaña para Perú trabajó con creadores y códigos de descuento que solo se publicaron en TikTok. Así pudo medir la venta, que llegó a unas siete veces lo que tenía planeado.' },
           { t: 'captura', src: '/casos/oralb.webp', pie: 'La página oficial del caso Oral-B en Perú: ventas siete veces mayores a lo planeado y 13 puntos más de recordación de marca.', fuente: 'TikTok for Business, caso Oral-B (Perú)', fecha: '25 dic 2026' },
+          { t: 'p', texto: 'Argentina, Nacha: un local de burritos en la zona norte de Buenos Aires reportó un aumento de ventas cercano al 900 % después de una campaña en TikTok.' },
           { t: 'captura', src: '/casos/nacha-prensa.webp', pie: 'La nota de La Nación de septiembre de 2024 que cuenta el caso de Nacha: sus ventas crecieron 900 % después de una campaña en TikTok.', fuente: 'La Nación (Argentina)', fecha: '25 dic 2026' },
+          { t: 'p', texto: 'Argentina, Canillita: tres amigos convirtieron viejos puestos de diarios en cafeterías. Crecieron sin pagar publicidad, con unos 2 millones de visualizaciones al mes, y la prensa cuenta que TikTok fue el combustible de la marca. Hoy entre el 20 y el 30 % de su facturación viene de campañas con otras marcas.' },
+          { t: 'captura', src: '/casos/canillita-prensa.webp', pie: 'La nota de iProfesional: Canillita llegó a 2 millones de visualizaciones al mes sin pagar publicidad, y TikTok fue el combustible de la marca.', fuente: 'iProfesional (Argentina)', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/canillita-forbes.webp', pie: 'Y en Forbes Argentina: las campañas con otras marcas ya son entre el 20 y el 30 % de su facturación.', fuente: 'Forbes Argentina', fecha: '25 dic 2026' },
+          { t: 'p', texto: 'Chile, Sioux: la marca chilena de moda urbana muestra su producto en la vida diaria, con clientes reales y microcreadores en lugar de grandes producciones, mientras TikTok Shop llega al país.' },
+          { t: 'captura', src: '/casos/sioux-prensa.webp', pie: 'La nota sobre cómo TikTok cambia las compras en Chile: Sioux muestra su producto en la vida diaria, con gente real y sin grandes producciones.', fuente: 'Cyber.cl (Chile)', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/perfil-sioux.webp', pie: 'La cuenta de Sioux en TikTok: 8.520 seguidores y más de 112 mil me gusta. No hace falta una cuenta gigante para vender con videos.', fuente: 'TikTok (perfil público)', fecha: '25 dic 2026' },
           { t: 'tip', texto: 'Lo que puedes copiar: usa un código de descuento solo para TikTok. Es la forma más simple de saber cuánto vendes por ahí, aunque la compra termine en tu tienda.' },
           { t: 'p', texto: 'Y en TikTok Shop de EE. UU. ya hay productos de la región: en la tienda se venden maca peruana y suéteres de alpaca, y la yerba mate argentina Cósmico, que vende más de un millón de paquetes al año en su país, negocia su entrada a TikTok Shop y a Walmart.com. El origen es un argumento de venta.' },
           { t: 'captura', src: '/casos/cosmico-prensa.webp', pie: 'La nota sobre Cósmico: vende un paquete cada 30 segundos y negocia su entrada a Walmart.com y a TikTok Shop.', fuente: 'Agroempresario (Argentina)', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/perfil-cosmico.webp', pie: 'La cuenta de Cósmico en TikTok, con más de 42 mil seguidores: la marca nació con un lanzamiento en redes.', fuente: 'TikTok (perfil público)', fecha: '25 dic 2026' },
           { t: 'captura', src: '/casos/maca-tiktokshop.webp', pie: 'Búsqueda de «maca peruana» en TikTok Shop de EE. UU.: ya hay tiendas verificadas vendiendo maca.', fuente: 'TikTok Shop EE. UU.', fecha: '25 dic 2026' },
           { t: 'p', texto: 'Para vender en TikTok Shop de otro país:' },
           { t: 'lista', items: [
-            'Hoy se vende en TikTok Shop de EE. UU. o México con una empresa y una cuenta bancaria de ese país; abrirla con datos de otro país va contra las reglas y pueden cerrar la tienda.',
-            'Mientras tanto, prepara lo que sí sirve en cualquier país: videos que venden, creadores aliados y números claros.',
-            'Cuando TikTok Shop abra en tu país, la marca que ya tenga contenido y comunidad arranca con ventaja.',
+            'Empresa y banco del país: hoy se vende en TikTok Shop de EE. UU. o México con una empresa y una cuenta bancaria de ese país; abrirla con datos de otro país va contra las reglas y pueden cerrar la tienda.',
+            'Prepárate ya: mientras tanto, arma lo que sirve en cualquier país: videos que venden, creadores aliados y números claros.',
+            'Ventaja al abrir: cuando TikTok Shop abra en tu país, la marca que ya tenga contenido y comunidad arranca con ventaja.',
           ] },
           { t: 'accion', texto: 'Buscar qué se vende en cada país', href: '/#inteligencia' },
         ],
@@ -1320,6 +1328,7 @@ export const MODULOS: Modulo[] = [
         bloques: [
           { t: 'p', texto: 'A mediados de 2026, Starbucks anunció en EE. UU. un plan piloto para pagarles a sus baristas por hacer videos de TikTok. No es TikTok Shop: es la marca convirtiendo a su propia gente en creadores.' },
           { t: 'captura', src: '/casos/starbucks-prensa.webp', pie: 'La noticia en la prensa de EE. UU., en julio de 2026: Starbucks dice que les pagará a sus baristas por hacer TikToks.', fuente: 'The Spokesman-Review (EE. UU.)', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/perfil-starbucks.webp', pie: 'La cuenta oficial de Starbucks en TikTok, verificada, con 3,7 millones de seguidores.', fuente: 'TikTok (perfil público)', fecha: '25 dic 2026' },
           { t: 'p', texto: 'Cómo funciona:' },
           { t: 'lista', items: [
             'Participan los baristas de su programa interno de creadores (Green Apron Creators).',
@@ -1334,15 +1343,19 @@ export const MODULOS: Modulo[] = [
       {
         id: 'cs-vodafone',
         titulo: '8. Vodafone: crecer en Europa con TikTok',
-        minutos: 8,
+        minutos: 9,
         bloques: [
-          { t: 'p', texto: 'Vodafone, la empresa de telefonía, usa TikTok en varios países de Europa con un plan distinto en cada uno. Las cifras son las que publicaron TikTok y las agencias de la marca.' },
+          { t: 'p', texto: 'Vodafone, la empresa de telefonía, usa TikTok en varios países de Europa y en Turquía, con un plan distinto en cada uno. Las cifras son las que publicaron TikTok y las agencias de la marca.' },
           { t: 'lista', items: [
             'España: primero calentó a la audiencia con anuncios en el feed que buscaban visitas; después pasó a campañas de conversión. Reportó un retorno de 18 veces lo invertido en contratos firmados y un 14 % de conversión.',
             'Italia: para un plan dirigido a menores de 25 años combinó el anuncio que sale al abrir la app (TopView) con creadores. Superó los 13 millones de reproducciones.',
-            'Alemania: hizo videos con una vocera creada con IA para vender internet en casa; superaron los dos millones de vistas y luego la marca confirmó que no era una persona real.',
+            'Alemania: hizo videos con una vocera creada con IA para vender internet en casa; sus tres videos sumaron más de dos millones de vistas y, cuando la gente lo notó, la marca confirmó que era IA.',
+            'Turquía: fue la primera empresa del país en usar en sus campañas los avatares digitales de TikTok, presentadores hechos con IA. Reportó un costo por contacto interesado 45 % menor que con los anuncios hechos para otros canales.',
           ] },
           { t: 'captura', src: '/casos/vodafone.webp', pie: 'La página oficial del caso Vodafone España en TikTok para empresas: retorno de 18 veces lo invertido y 14 % de conversión.', fuente: 'TikTok for Business, caso Vodafone España', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/perfil-vodafone-es.webp', pie: 'La cuenta oficial de Vodafone España en TikTok, verificada: casi 150 mil seguidores y 2,8 millones de me gusta.', fuente: 'TikTok (perfil público)', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/vodafone-alemania.webp', pie: 'La prensa sobre el caso en Alemania: la vocera era IA y la campaña pasó los dos millones de vistas en tres videos. Después los videos se borraron.', fuente: 'Influencer Marketing Hub', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/vodafone-turquia.webp', pie: 'La página oficial del caso Vodafone Turquía en TikTok para empresas: avatares hechos con IA y un costo por contacto 45 % menor.', fuente: 'TikTok for Business, caso Vodafone Turquía', fecha: '25 dic 2026' },
           { t: 'tip', texto: 'Lo que puedes copiar: primero que te conozcan, después pide la venta. Y si usas IA para un vocero, dilo: TikTok pide etiquetar el contenido hecho con IA, y esconderlo te puede costar la confianza.' },
           { t: 'accion', texto: 'Ver los videos que venden', href: '/virales' },
         ],
