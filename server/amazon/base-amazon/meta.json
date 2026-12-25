@@ -181,14 +181,14 @@
    "nombre": "Hecho a mano",
    "nombreEn": "Handmade",
    "nodo": 11260432011,
-   "productos": 285
+   "productos": 300
   },
   {
    "id": "jardin",
    "nombre": "Jardín y exteriores",
    "nombreEn": "Patio, lawn & garden",
    "nodo": 2972638011,
-   "productos": 100
+   "productos": 230
   },
   {
    "id": "herramientas",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 7453,
- "actualizado": "2026-12-24",
+ "productos": 7598,
+ "actualizado": "2026-12-25",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
