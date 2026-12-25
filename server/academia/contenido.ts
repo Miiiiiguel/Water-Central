@@ -19,7 +19,9 @@ export type Bloque =
   | { t: 'lista'; items: string[] }
   | { t: 'tip'; texto: string }
   /** Un botón a una herramienta de la app (ruta interna). */
-  | { t: 'accion'; texto: string; href: string };
+  | { t: 'accion'; texto: string; href: string }
+  /** Una captura real de una página pública, con su fuente y el día en que se tomó. */
+  | { t: 'captura'; src: string; pie: string; fuente: string; fecha: string };
 
 export interface Leccion {
   id: string;
@@ -1188,7 +1190,7 @@ export const MODULOS: Modulo[] = [
   {
     id: 'casos',
     titulo: 'Casos de éxito: marcas que crecieron vendiendo afuera',
-    descripcion: 'Marcas que crecieron en TikTok Shop, Amazon y el comercio exterior, casos de Ecuador, Perú, Argentina y Chile que ya venden con TikTok, Starbucks y Vodafone, contados por Easycomex: qué hicieron, qué les funcionó y qué puedes copiar para tu marca. Con evaluación y certificado de Easycomex.',
+    descripcion: 'Marcas que crecieron en TikTok Shop, Amazon y el comercio exterior, casos de Ecuador, Perú, Argentina y Chile que ya venden con TikTok, Starbucks y Vodafone, contados por Easycomex con capturas reales de sus tiendas y de las fuentes: qué hicieron, qué les funcionó y qué puedes copiar para tu marca. Con evaluación y certificado de Easycomex.',
     gratis: false,
     certifica: true,
     certificado: 'Casos de éxito: marcas que crecieron vendiendo afuera',
@@ -1199,6 +1201,7 @@ export const MODULOS: Modulo[] = [
         minutos: 8,
         bloques: [
           { t: 'p', texto: 'Goli es una marca de EE. UU. que en 2019 lanzó unas gomitas de vinagre de manzana: tomaban algo que mucha gente ya hacía, un trago de vinagre en la mañana, y lo volvían fácil y rico.' },
+          { t: 'captura', src: '/casos/goli-tiktokshop.webp', pie: 'Así se ve la tienda oficial de Goli en TikTok Shop de EE. UU.: 5,9 millones de unidades vendidas y casi 600 mil seguidores.', fuente: 'TikTok Shop EE. UU.', fecha: '25 dic 2026' },
           { t: 'p', texto: 'Lo que hicieron:' },
           { t: 'lista', items: [
             'Un producto héroe: todo el esfuerzo en una sola gomita fácil de explicar.',
@@ -1206,6 +1209,7 @@ export const MODULOS: Modulo[] = [
             'Amazon como prueba social: cientos de miles de reseñas que convencen al que duda.',
             'TikTok Shop: con un programa de creadores pagados por resultados, llegó a estar entre las marcas de suplementos que más venden en la tienda.',
           ] },
+          { t: 'captura', src: '/casos/goli-amazon.webp', pie: 'Y en Amazon sus gomitas de vinagre de manzana suman unas 368 mil calificaciones y más de 10 mil compras en el último mes.', fuente: 'Amazon.com', fecha: '25 dic 2026' },
           { t: 'tip', texto: 'Lo que puedes copiar: un producto estrella que se entienda en tres segundos y un ejército de creadores que lo prueban de verdad. Ojo: los suplementos tienen reglas estrictas sobre lo que se puede prometer.' },
           { t: 'accion', texto: 'Ver los videos que venden', href: '/virales' },
         ],
@@ -1223,6 +1227,7 @@ export const MODULOS: Modulo[] = [
             'Comisión atractiva para afiliados, para que muchas creadoras quisieran venderla.',
             'Precio claro y varias tallas, con demanda estable en lugar de un pico de moda.',
           ] },
+          { t: 'captura', src: '/casos/yianna-tiktokshop.webp', pie: 'Búsqueda de «yianna fajas» en TikTok Shop de EE. UU.: una de sus fajas colombianas pasa de 7.400 unidades vendidas.', fuente: 'TikTok Shop EE. UU.', fecha: '25 dic 2026' },
           { t: 'tip', texto: 'Lo que puedes copiar: si tu país es famoso por algo, ponlo en el centro. El origen vende.' },
           { t: 'accion', texto: 'Buscar fajas en marketplaces', href: '/#inteligencia' },
         ],
@@ -1239,6 +1244,7 @@ export const MODULOS: Modulo[] = [
             'Varios canales a la vez: tiendas propias, venta en línea, venta directa y grandes almacenes.',
             'Alianzas con marcas conocidas, como una colección de fajas con una marca grande de lencería de EE. UU.',
           ] },
+          { t: 'captura', src: '/casos/leonisa-tienda.webp', pie: 'Hoy Leonisa tiene su propia tienda en línea para EE. UU., con envío gratis desde 75 dólares y sus fajas entre lo más vendido.', fuente: 'leonisa.com', fecha: '25 dic 2026' },
           { t: 'tip', texto: 'Lo que puedes copiar: equivocarse en el primer intento es normal. Lo caro es no aprender. Valida con datos el precio y el canal antes de entrar.' },
         ],
       },
@@ -1248,6 +1254,7 @@ export const MODULOS: Modulo[] = [
         minutos: 8,
         bloques: [
           { t: 'p', texto: 'Natural Sant es una marca de cuidado del cabello fabricada en Colombia que vende en TikTok Shop de EE. UU. con su tienda Natural Sant USA. Su tienda muestra cerca de un millón de unidades vendidas, con el shampoo de cebolla, romero y biotina como uno de sus productos fuertes.' },
+          { t: 'captura', src: '/casos/naturalsant-tiktokshop.webp', pie: 'El shampoo de cebolla, romero y biotina en TikTok Shop de EE. UU., vendido por Natural Sant USA: casi 660 mil unidades vendidas y más de 61 mil calificaciones.', fuente: 'TikTok Shop EE. UU.', fecha: '25 dic 2026' },
           { t: 'p', texto: 'Lo que hicieron:' },
           { t: 'lista', items: [
             'Ingredientes que la gente ya busca: cebolla, romero y biotina.',
@@ -1265,6 +1272,7 @@ export const MODULOS: Modulo[] = [
         minutos: 8,
         bloques: [
           { t: 'p', texto: 'Halara es una marca de ropa deportiva para mujer fundada en 2020 en Hong Kong. Sus propios directivos dicen que TikTok es su historia de origen: abrió su TikTok Shop en Reino Unido en 2021 y en EE. UU. en 2023.' },
+          { t: 'captura', src: '/casos/halara-tiktokshop.webp', pie: 'La tienda Halara US en TikTok Shop: 8,2 millones de unidades vendidas y más de 530 mil seguidores.', fuente: 'TikTok Shop EE. UU.', fecha: '25 dic 2026' },
           { t: 'p', texto: 'Lo que hicieron:' },
           { t: 'lista', items: [
             'Videos de prendas en movimiento: cómo se ven al caminar, al hacer ejercicio, al sentarse.',
@@ -1289,8 +1297,13 @@ export const MODULOS: Modulo[] = [
             'Argentina, Canillita: las cafeterías en antiguos puestos de diarios empezaron sin presupuesto de publicidad; su fundador cuenta que cerca del 30 % de sus ventas llegan por TikTok.',
             'Chile, Sioux: la marca de calzado apuesta por videos de clientes reales y microcreadores para construir comunidad mientras llega TikTok Shop al país.',
           ] },
+          { t: 'captura', src: '/casos/deprati.webp', pie: 'La página oficial del caso De Prati en TikTok para empresas: 45 mil compras en tiendas físicas atribuidas a TikTok, 87 % más retorno y 49 % menos costo por compra.', fuente: 'TikTok for Business, caso De Prati (Ecuador)', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/oralb.webp', pie: 'La página oficial del caso Oral-B en Perú: ventas siete veces mayores a lo planeado y 13 puntos más de recordación de marca.', fuente: 'TikTok for Business, caso Oral-B (Perú)', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/nacha-prensa.webp', pie: 'La nota de La Nación de septiembre de 2024 que cuenta el caso de Nacha: sus ventas crecieron 900 % después de una campaña en TikTok.', fuente: 'La Nación (Argentina)', fecha: '25 dic 2026' },
           { t: 'tip', texto: 'Lo que puedes copiar: usa un código de descuento solo para TikTok. Es la forma más simple de saber cuánto vendes por ahí, aunque la compra termine en tu tienda.' },
           { t: 'p', texto: 'Y en TikTok Shop de EE. UU. ya hay productos de la región: en la tienda se venden maca peruana y suéteres de alpaca, y la yerba mate argentina Cósmico, que vende más de un millón de paquetes al año en su país, negocia su entrada a TikTok Shop y a Walmart.com. El origen es un argumento de venta.' },
+          { t: 'captura', src: '/casos/cosmico-prensa.webp', pie: 'La nota sobre Cósmico: vende un paquete cada 30 segundos y negocia su entrada a Walmart.com y a TikTok Shop.', fuente: 'Agroempresario (Argentina)', fecha: '25 dic 2026' },
+          { t: 'captura', src: '/casos/maca-tiktokshop.webp', pie: 'Búsqueda de «maca peruana» en TikTok Shop de EE. UU.: ya hay tiendas verificadas vendiendo maca.', fuente: 'TikTok Shop EE. UU.', fecha: '25 dic 2026' },
           { t: 'p', texto: 'Para vender en TikTok Shop de otro país:' },
           { t: 'lista', items: [
             'Hoy se vende en TikTok Shop de EE. UU. o México con una empresa y una cuenta bancaria de ese país; abrirla con datos de otro país va contra las reglas y pueden cerrar la tienda.',
@@ -1306,6 +1319,7 @@ export const MODULOS: Modulo[] = [
         minutos: 7,
         bloques: [
           { t: 'p', texto: 'A mediados de 2026, Starbucks anunció en EE. UU. un plan piloto para pagarles a sus baristas por hacer videos de TikTok. No es TikTok Shop: es la marca convirtiendo a su propia gente en creadores.' },
+          { t: 'captura', src: '/casos/starbucks-prensa.webp', pie: 'La noticia en la prensa de EE. UU., en julio de 2026: Starbucks dice que les pagará a sus baristas por hacer TikToks.', fuente: 'The Spokesman-Review (EE. UU.)', fecha: '25 dic 2026' },
           { t: 'p', texto: 'Cómo funciona:' },
           { t: 'lista', items: [
             'Participan los baristas de su programa interno de creadores (Green Apron Creators).',
@@ -1328,6 +1342,7 @@ export const MODULOS: Modulo[] = [
             'Italia: para un plan dirigido a menores de 25 años combinó el anuncio que sale al abrir la app (TopView) con creadores. Superó los 13 millones de reproducciones.',
             'Alemania: hizo videos con una vocera creada con IA para vender internet en casa; superaron los dos millones de vistas y luego la marca confirmó que no era una persona real.',
           ] },
+          { t: 'captura', src: '/casos/vodafone.webp', pie: 'La página oficial del caso Vodafone España en TikTok para empresas: retorno de 18 veces lo invertido y 14 % de conversión.', fuente: 'TikTok for Business, caso Vodafone España', fecha: '25 dic 2026' },
           { t: 'tip', texto: 'Lo que puedes copiar: primero que te conozcan, después pide la venta. Y si usas IA para un vocero, dilo: TikTok pide etiquetar el contenido hecho con IA, y esconderlo te puede costar la confianza.' },
           { t: 'accion', texto: 'Ver los videos que venden', href: '/virales' },
         ],
@@ -1345,7 +1360,7 @@ export const MODULOS: Modulo[] = [
             'Más de un canal: TikTok Shop, Amazon, su página o tiendas.',
             'Datos antes de entrar: precio, competencia, arancel y números.',
           ] },
-          { t: 'tip', texto: 'Las cifras de ventas de otras marcas son estimaciones públicas, no datos oficiales. Úsalas como referencia, no como promesa.' },
+          { t: 'tip', texto: 'Las cifras de ventas de otras marcas son estimaciones públicas o datos que ellas mismas reportan, no auditados. Las capturas muestran lo que se veía en cada página el día en que se tomaron; los números cambian con el tiempo. Úsalas como referencia, no como promesa.' },
           { t: 'accion', texto: 'Hacer mi plan con Easycomex', href: '/roi' },
         ],
       },

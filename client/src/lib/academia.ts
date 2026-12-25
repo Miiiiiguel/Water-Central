@@ -6,7 +6,8 @@ export type Bloque =
   | { t: 'p'; texto: string }
   | { t: 'lista'; items: string[] }
   | { t: 'tip'; texto: string }
-  | { t: 'accion'; texto: string; href: string };
+  | { t: 'accion'; texto: string; href: string }
+  | { t: 'captura'; src: string; pie: string; fuente: string; fecha: string };
 
 /** Un producto real de Amazon EE. UU. (retos con datos de verdad). */
 export interface ProductoMini {
@@ -89,13 +90,14 @@ export type EscenaVoz = (
   | { tipo: 'idea'; texto: string; maqueta?: Maqueta }
   | { tipo: 'lista'; titulo: string | null; items: string[]; maquetas?: (Maqueta | null)[] }
   | { tipo: 'tip'; texto: string }
+  | { tipo: 'captura'; src: string; pie: string; fuente: string; fecha: string }
   | { tipo: 'cierre'; puntos: string[]; accion: { texto: string; href: string } | null }
 ) & { voz: string; audio: string };
 
 /** Una escena del «video» interactivo de la lección. */
 export type Escena = EscenaVoz | (Actividad & { voz?: string; audio?: string });
 
-const TIPOS_VOZ = new Set(['portada', 'idea', 'lista', 'tip', 'cierre']);
+const TIPOS_VOZ = new Set(['portada', 'idea', 'lista', 'tip', 'captura', 'cierre']);
 export const esActividad = (e: Escena): e is Actividad & { voz?: string; audio?: string } => !TIPOS_VOZ.has(e.tipo);
 
 // Dónde quedó cada video, en este dispositivo: para «seguir viendo».

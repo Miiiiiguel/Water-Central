@@ -12,12 +12,13 @@ export type EscenaVoz =
   | { tipo: 'idea'; texto: string; maqueta?: Maqueta }
   | { tipo: 'lista'; titulo: string | null; items: string[]; maquetas?: (Maqueta | null)[] }
   | { tipo: 'tip'; texto: string }
+  | { tipo: 'captura'; src: string; pie: string; fuente: string; fecha: string }
   | { tipo: 'cierre'; puntos: string[]; accion: { texto: string; href: string } | null };
 
 /** `voz`: lo que se narra; `audio`: su clave para pedir el audio. */
 export type Escena = (EscenaVoz & { voz: string; audio: string }) | (Actividad & { voz?: string; audio?: string });
 
-export const TIPOS_VOZ = new Set(['portada', 'idea', 'lista', 'tip', 'cierre']);
+export const TIPOS_VOZ = new Set(['portada', 'idea', 'lista', 'tip', 'captura', 'cierre']);
 export const esReto = (e: Escena) => !TIPOS_VOZ.has(e.tipo);
 
 /** La voz también lee la consigna de cada reto (no las respuestas). */
@@ -122,6 +123,9 @@ export function escenasDe(l: Leccion): Escena[] {
       contenido.push(conVoz({ tipo: 'tip', texto: b.texto }, `Un consejo: ${b.texto}`));
     } else if (b.t === 'accion') {
       accion = { texto: b.texto, href: b.href };
+    } else if (b.t === 'captura') {
+      // La captura real se muestra mientras la voz lee su pie.
+      contenido.push(conVoz({ tipo: 'captura', src: b.src, pie: b.pie, fuente: b.fuente, fecha: b.fecha }, b.pie));
     }
   }
   if (ultimaFrase) contenido.push(conVoz({ tipo: 'idea', texto: ultimaFrase }, ultimaFrase));

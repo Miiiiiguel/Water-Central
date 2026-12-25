@@ -71,7 +71,53 @@ function Mas({ n }: { n: number }) {
 
 // ── Escenas narradas ──
 
+/** Una captura real: la pantalla baja despacio mientras la voz lee el pie. */
+function VistaCaptura({ e, avance }: { e: Extract<EscenaVoz, { tipo: 'captura' }>; avance: number }) {
+  const marco = useRef<HTMLDivElement>(null);
+  const [sobra, setSobra] = useState(0);
+  const medir = useCallback((im: HTMLImageElement) => {
+    const alto = marco.current?.clientHeight ?? 0;
+    setSobra(Math.max(0, im.clientHeight - alto));
+  }, []);
+  const recorrido = Math.min(1, Math.max(0, (avance - 0.08) / 0.8));
+  const ps = palabras(e.pie);
+  const vistas = Math.ceil(Math.min(1, avance * 1.08) * ps.length);
+  return (
+    <div className="flex min-h-full flex-col justify-center gap-3 px-6 pb-16 pt-3">
+      <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-xs font-black uppercase tracking-[0.3em] text-orange-300">
+        📸 Captura real
+        <span className="mt-1 block text-[10px] font-semibold normal-case tracking-normal text-white/60">
+          {e.fuente} · {e.fecha}
+        </span>
+      </motion.p>
+      <motion.div
+        ref={marco}
+        initial={{ opacity: 0, scale: 0.94, rotate: -2 }}
+        animate={{ opacity: 1, scale: 1, rotate: 0 }}
+        transition={{ type: 'spring', stiffness: 160, damping: 18 }}
+        className="relative mx-auto h-[42vh] max-h-[380px] w-full max-w-[290px] overflow-hidden rounded-[22px] bg-white shadow-2xl ring-4 ring-white/20"
+      >
+        <img
+          src={e.src}
+          alt={e.pie}
+          className="block w-full"
+          style={{ transform: `translateY(-${Math.round(sobra * recorrido)}px)`, transition: 'transform 0.4s linear' }}
+          onLoad={(ev) => medir(ev.currentTarget)}
+        />
+      </motion.div>
+      <p className="text-[17px] font-black leading-snug tracking-tight">
+        {ps.map((p, i) => (
+          <span key={i} className={`transition-colors duration-200 ${i < vistas ? (/\d|%/.test(p) ? 'text-orange-300' : 'text-white') : 'text-white/25'}`}>
+            {p}{' '}
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
 function VistaVoz({ e, avance, numero, visual, pausado = false }: { e: EscenaVoz; avance: number; numero: number; visual: Visual; pausado?: boolean }) {
+  if (e.tipo === 'captura') return <VistaCaptura e={e} avance={avance} />;
   const imagen = visual.foto !== null ? <Foto n={visual.foto} id={visual.id} avance={avance} /> : <Escenario id={visual.id} avance={avance} />;
   if (e.tipo === 'portada') {
     return (

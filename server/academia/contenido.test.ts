@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APROBAR_CON, EXAMEN, EXAMEN_AMAZON, EXAMEN_TIKTOK, MODULOS, corregir, examenDe } from './contenido';
 import { codigoValido, nuevoCodigo } from './almacen';
@@ -22,6 +24,21 @@ describe('academia', () => {
     // Lo único que sale es el paso siguiente: la certificación oficial de TikTok.
     expect(JSON.stringify(MODULOS.map((m) => m.lecciones))).not.toMatch(/https?:\/\//);
     expect(MODULOS.find((m) => m.id === 'ruta-tiktok')!.siguiente!.href).toMatch(/^https:\/\/www\.tiktokacademy\.com\//);
+  });
+
+  it('cada caso de éxito trae una captura real con su fuente, y la imagen existe', () => {
+    const casos = MODULOS.find((m) => m.id === 'casos')!;
+    for (const l of casos.lecciones.filter((x) => x.id !== 'cs-patrones')) {
+      expect(l.bloques.some((b) => b.t === 'captura'), l.id).toBe(true);
+    }
+    const capturas = MODULOS.flatMap((m) => m.lecciones.flatMap((l) => l.bloques)).flatMap((b) => (b.t === 'captura' ? [b] : []));
+    for (const c of capturas) {
+      expect(c.src).toMatch(/^\/casos\/[a-z0-9-]+\.webp$/);
+      expect(existsSync(join(process.cwd(), 'client/public', c.src)), c.src).toBe(true);
+      expect(c.fuente.length).toBeGreaterThan(3);
+      expect(c.fecha).toMatch(/\d{4}/);
+      expect(c.pie.length).toBeGreaterThan(20);
+    }
   });
 
   it('corrige: aprueba con el mínimo y no con uno menos', () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useRoute } from 'wouter';
-import { ArrowLeft, ArrowRight, Award, BadgeCheck, Check, ChevronDown, Clock, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, ShieldCheck, Sparkles, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, BadgeCheck, Camera, Check, ChevronDown, Clock, Expand, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, ShieldCheck, Sparkles, X, XCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { escenarioPara, urlFoto, visualesDe, type IdEscenario } from '@/components/academia/escenarios';
@@ -36,6 +36,73 @@ function Encabezado({ es }: { es: boolean }) {
   );
 }
 
+type BloqueCaptura = Extract<Bloque, { t: 'captura' }>;
+
+/** Una captura real con su fuente. Si es larga, se ve el comienzo y se abre completa al tocarla. */
+function Captura({ b }: { b: BloqueCaptura }) {
+  const [abierta, setAbierta] = useState(false);
+  const [larga, setLarga] = useState(false);
+  useEffect(() => {
+    if (!abierta) return;
+    const cerrar = (ev: KeyboardEvent) => ev.key === 'Escape' && setAbierta(false);
+    window.addEventListener('keydown', cerrar);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', cerrar);
+      document.body.style.overflow = '';
+    };
+  }, [abierta]);
+  return (
+    <figure className="mx-auto max-w-sm">
+      <button
+        type="button"
+        onClick={() => setAbierta(true)}
+        className="relative block w-full overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+        aria-label={`Ver captura completa: ${b.pie}`}
+      >
+        <img
+          src={b.src}
+          alt={b.pie}
+          loading="lazy"
+          className="block max-h-[440px] w-full object-cover object-top"
+          onLoad={(ev) => {
+            const im = ev.currentTarget;
+            setLarga(im.naturalHeight / im.naturalWidth > 440 / Math.max(1, im.clientWidth));
+          }}
+        />
+        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-bold text-white">
+          <Camera size={12} /> Captura real
+        </span>
+        {larga && (
+          <span className="absolute inset-x-0 bottom-0 flex items-end justify-center bg-gradient-to-t from-white via-white/90 to-transparent pb-2.5 pt-12 text-xs font-bold text-primary">
+            <Expand size={13} className="mr-1" /> Toca para verla completa
+          </span>
+        )}
+      </button>
+      <figcaption className="mt-2 text-sm leading-snug text-foreground/90">
+        {b.pie}
+        <span className="mt-1 block text-xs text-muted-foreground">
+          Fuente: {b.fuente} · captura del {b.fecha}
+        </span>
+      </figcaption>
+      {abierta && (
+        <div role="dialog" aria-modal="true" aria-label={b.pie} className="fixed inset-0 z-[60] overflow-y-auto bg-black/90 px-3 pb-10 pt-[max(56px,env(safe-area-inset-top))]" onClick={() => setAbierta(false)}>
+          <button type="button" aria-label="Cerrar" className="fixed right-3 top-[max(12px,env(safe-area-inset-top))] rounded-full bg-white p-2 text-primary shadow-lg">
+            <X size={20} />
+          </button>
+          <img src={b.src} alt={b.pie} className="mx-auto block w-full max-w-md rounded-xl bg-white" />
+          <p className="mx-auto mt-3 max-w-md text-sm text-white/90">
+            {b.pie}
+            <span className="mt-1 block text-xs text-white/60">
+              Fuente: {b.fuente} · captura del {b.fecha}
+            </span>
+          </p>
+        </div>
+      )}
+    </figure>
+  );
+}
+
 function Contenido({ bloques }: { bloques: Bloque[] }) {
   return (
     <div className="space-y-3 text-[15px] leading-relaxed text-foreground/90">
@@ -59,6 +126,7 @@ function Contenido({ bloques }: { bloques: Bloque[] }) {
               <span>{b.texto}</span>
             </p>
           );
+        if (b.t === 'captura') return <Captura key={i} b={b} />;
         const cls = 'tap-scale-sm inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-white';
         return (
           <Link key={i} href={b.href} className={cls}>
@@ -146,6 +214,9 @@ function FilaLeccion({
           className={`tap-scale-sm relative flex h-[58px] w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br text-white shadow-md ${PORTADAS[escenarioPara(l.titulo)][1]}`}
         >
           {(() => {
+            // Los casos de éxito usan su captura real como miniatura.
+            const real = l.bloques?.find((b): b is BloqueCaptura => b.t === 'captura')?.src;
+            if (real) return <img src={real} alt="" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-cover object-top opacity-90" />;
             const f = visualesDe([l.titulo])[0]?.foto;
             return f != null ? <img src={urlFoto(f)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-80" /> : null;
           })()}
