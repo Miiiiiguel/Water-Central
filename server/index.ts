@@ -35,6 +35,7 @@ import { validateEnv } from "./env";
 import { initMonitoring, attachErrorMonitoring, captureException } from "./monitoring";
 import { logSecurityEvent } from "./log";
 import { caidaDemo, montarDemo } from "./caidaPrueba";
+import { modoSplash } from "./splash";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -56,6 +57,12 @@ async function startServer() {
   // para que parezca que el servidor no está.
   app.use(caidaDemo());
   montarDemo(app);
+
+  // Modo pantalla de código (MODO_SPLASH): muestra código de ciberseguridad
+  // en lugar del sitio. Va antes de las cabeceras de seguridad porque la
+  // pantalla es autosuficiente y usa script en línea; las rutas /api (pagos,
+  // avisos, salud) no se tocan y siguen funcionando.
+  app.use(modoSplash());
 
   app.use(methodAllowlist);
   app.use(securityHeaders);
