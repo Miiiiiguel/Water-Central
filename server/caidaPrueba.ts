@@ -22,7 +22,7 @@ export const GRACIA_MS = 30_000; // respiro tras recuperarse, para mirar antes d
 // Rutas que SIEMPRE responden (la home y lo público), para que la página
 // principal cargue normal y la caída no se dispare en ella. El pago de la
 // academia (checkout) también sigue vivo.
-const PUBLICAS = ['/api/checkout', '/api/leads', '/api/csp-report', '/api/stripe-webhook', '/api/inventario/webhooks/'];
+const PUBLICAS = ['/api/caida/', '/api/checkout', '/api/leads', '/api/csp-report', '/api/stripe-webhook', '/api/inventario/webhooks/'];
 
 export const esPublica = (ruta: string) => PUBLICAS.some((p) => ruta.startsWith(p));
 /** Una sección interna de Easycomex (lo que se "cae" en la demo). */
@@ -99,9 +99,14 @@ export function caidaDemo(encendida = demoEncendida(), ahora: () => number = Dat
   };
 }
 
-/** Rutas para apagar o volver a activar la caída en el propio navegador. */
+/** Rutas de la caída: estado (para el navegador) y apagar/activar por navegador. */
 export function montarDemo(app: { get: (ruta: string, fn: (req: Request, res: Response) => void) => void }, encendida = demoEncendida()) {
   if (!encendida) return;
+  // El navegador pregunta si el modo caída está activo para él. Nunca cae.
+  app.get('/api/caida/estado', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ activa: leerCookie(req.headers.cookie) !== 'off' });
+  });
   app.get('/caida-demo/off', (_req, res) => {
     res.cookie(COOKIE, 'off', OPC_COOKIE); // este navegador deja de caer
     res.redirect('/');

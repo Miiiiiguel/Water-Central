@@ -5,6 +5,7 @@ import { captureReferralCode } from "./lib/referral";
 import { initNative, isNative } from "./lib/native";
 import { baseDelServidor, instalarServidor } from "./lib/apiBase";
 import { instalarVigiaConexion } from "./lib/conexion";
+import { instalarModoCaida } from "./lib/modoCaida";
 import "./index.css";
 
 // Webfonts: the <link> in index.html is a preload so it never blocks first
@@ -20,6 +21,8 @@ if (webfonts) {
 instalarServidor(baseDelServidor(isNative, import.meta.env.VITE_API_URL as string | undefined));
 // Después: si el servidor no responde, avisa y recarga la página cuando vuelve.
 instalarVigiaConexion();
+// Caída de prueba (sólo si CAIDA_DEMO está encendido): cualquier clic la cae.
+if (!isNative) void instalarModoCaida();
 
 initAnalytics();
 captureReferralCode();
