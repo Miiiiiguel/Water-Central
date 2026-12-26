@@ -11,6 +11,8 @@ describe('caídas de prueba', () => {
     expect(leerPlanCaida('mañana cada=480')).toBeNull();
     expect(leerPlanCaida('2026-12-26T16:40:00Z cada=30 dura=40')).toBeNull(); // dura más de lo que espera
     expect(leerPlanCaida('2026-12-26T16:40:00Z dura=600 cada=900')!.dura).toBe(120_000); // tope de 2 min
+    expect(leerPlanCaida('2026-12-26T16:40:00Z veces=93')!.veces).toBe(93); // todo el día
+    expect(leerPlanCaida('2026-12-26T16:40:00Z veces=5000')!.veces).toBe(200);
   });
 
   it('cae 40 s cada 8 min, 4 veces, y después nunca más', () => {

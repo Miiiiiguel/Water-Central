@@ -7,7 +7,8 @@ import type { NextFunction, Request, Response } from 'express';
 //   CAIDA_PRUEBA="2026-12-26T16:40:00Z cada=480 dura=40 veces=4"
 //
 // = desde esa hora, cada 480 s (8 min) el servidor deja de responder 40 s,
-// 4 veces. Después de la última no pasa nada más aunque la variable siga.
+// 4 veces (tope: 200). Después de la última no pasa nada más aunque la
+// variable siga.
 //
 // Mientras dura, todo responde 503, como cuando el servidor no está, salvo:
 //  - los webhooks de pagos y de tiendas (Stripe, Shopify, WooCommerce): una
@@ -34,7 +35,7 @@ export function leerPlanCaida(valor?: string): PlanCaida | null {
   };
   const cada = num('cada', 480) * 1000;
   const dura = Math.min(num('dura', 40), 120) * 1000; // nunca más de 2 min seguidos
-  const veces = Math.min(Math.round(num('veces', 4)), 20);
+  const veces = Math.min(Math.round(num('veces', 4)), 200); // un día entero cada 8 min son 180
   if (dura >= cada) return null;
   return { inicio, cada, dura, veces };
 }
