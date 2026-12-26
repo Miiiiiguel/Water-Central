@@ -139,7 +139,7 @@
    "nombre": "Bebidas",
    "nombreEn": "Beverages",
    "nodo": 16310231,
-   "productos": 230
+   "productos": 235
   },
   {
    "id": "abarrotes",
@@ -160,7 +160,7 @@
    "nombre": "Belleza y cuidado personal",
    "nombreEn": "Beauty & personal care",
    "nodo": 3760911,
-   "productos": 138
+   "productos": 146
   },
   {
    "id": "deportes",
@@ -202,7 +202,7 @@
    "nombre": "Oficina y papelería",
    "nombreEn": "Office products",
    "nodo": 1064954,
-   "productos": 105
+   "productos": 265
   },
   {
    "id": "equipaje",
@@ -212,7 +212,7 @@
    "productos": 100
   }
  ],
- "productos": 7909,
+ "productos": 8082,
  "actualizado": "2026-12-26",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
