@@ -1,6 +1,7 @@
 import type { Request, RequestHandler, Response } from 'express';
 import { authenticate, type AuthContext, type AuthFailure } from './supabaseAdmin';
 import { logSecurityEvent } from './log';
+import { esCuentaMaestra } from './maestros';
 
 // Server-side authorization. The browser hiding a button is not
 // security; these middlewares are. They verify the caller's JWT with
@@ -92,3 +93,39 @@ export function requireRole(role: 'vendedor' | 'cliente', opts: { mfa?: boolean 
     next();
   };
 }
+
+/**
+ * ¿Hay que exigir 2FA a las cuentas maestras para administrar?
+ *
+ * Interruptor EXIGIR_2FA_MAESTRAS en Render (apagado por defecto). Se deja
+ * apagado hasta que los dueños activen su verificación en dos pasos en la
+ * app; así encenderlo no deja a nadie afuera. Con él encendido, administrar
+ * exige haber pasado el segundo factor en esta sesión (aal2), no sólo tener
+ * la contraseña.
+ */
+export const exigir2faMaestras = (env: NodeJS.ProcessEnv = process.env) =>
+  /^(on|1|true|si|sí)$/i.test((env.EXIGIR_2FA_MAESTRAS || '').trim());
+
+/**
+ * Sólo cuentas maestras (los dueños). Va DESPUÉS de requireUser(), que ya
+ * verificó la sesión y dejó el perfil en res.locals.auth. Con el interruptor
+ * encendido, además exige 2FA: cerrar este hueco es lo importante, porque la
+ * pantalla de ingreso puede pedir 2FA pero una llamada directa a la API con
+ * sólo la contraseña (sesión aal1) no debería poder administrar.
+ */
+export const soloMaestras: RequestHandler = (req, res, next) => {
+  const ctx = res.locals.auth;
+  if (!esCuentaMaestra(ctx?.user)) {
+    logSecurityEvent('forbidden', req, { need: 'cuenta_maestra' });
+    return res.status(403).json({ error: 'solo_maestras', message: 'Esto sólo lo pueden hacer las cuentas maestras.' });
+  }
+  if (exigir2faMaestras() && ctx!.aal !== 'aal2') {
+    logSecurityEvent('forbidden', req, { userId: ctx!.user.id, reason: 'mfa_maestra_required' });
+    return res.status(403).json({
+      error: 'mfa_required',
+      code: 'mfa_required',
+      message: 'Para administrar necesitás activar y confirmar la verificación en dos pasos.',
+    });
+  }
+  next();
+};

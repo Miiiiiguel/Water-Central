@@ -1,8 +1,7 @@
 import express from 'express';
-import { requireUser } from '../../auth';
+import { requireUser, soloMaestras } from '../../auth';
 import { appUrl } from '../../email';
 import { logSecurityEvent } from '../../log';
-import { esCuentaMaestra } from '../../maestros';
 import { makeLimiter } from '../../security';
 import { getSupabaseAdmin } from '../../supabaseAdmin';
 import { cifradoDisponible, completarConexion, desconectar, leerGuardado, leerState, soloEnMemoria, urlParaConectar, type Entorno } from './conexion';
@@ -18,14 +17,6 @@ const VOLVER_A = '/admin/revendedores';
 export function crearVivoRouter(e: Entorno = entornoReal) {
   const router = express.Router();
   const lim = makeLimiter('comercio_vivo', 30);
-
-  const soloMaestras: express.RequestHandler = (req, res, next) => {
-    if (!esCuentaMaestra(res.locals.auth?.user)) {
-      logSecurityEvent('forbidden', req, { need: 'cuenta_maestra' });
-      return res.status(403).json({ error: 'solo_maestras' });
-    }
-    next();
-  };
 
   const urlVuelta = (req: express.Request) => `${appUrl(req.get('host') ?? undefined)}/api/comercio/vivo/vuelta`;
 

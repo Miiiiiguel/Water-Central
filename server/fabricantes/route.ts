@@ -2,7 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { makeLimiter, JSON_BODY_LIMIT } from '../security';
-import { requireUser } from '../auth';
+import { requireUser, soloMaestras } from '../auth';
 import { getSupabaseAdmin, getUserFromRequest } from '../supabaseAdmin';
 import { logSecurityEvent } from '../log';
 import { esCuentaMaestra } from '../maestros';
@@ -226,14 +226,6 @@ fabricantesRouter.post('/fabricantes/solicitud', contactoLimiter, express.json({
 // ---------------------------------------------------------------------
 // Administración (sólo cuentas maestras)
 // ---------------------------------------------------------------------
-
-const soloMaestras: express.RequestHandler = (req, res, next) => {
-  if (!esCuentaMaestra(res.locals.auth?.user)) {
-    logSecurityEvent('forbidden', req, { need: 'cuenta_maestra' });
-    return res.status(403).json({ error: 'solo_maestras', message: 'Esto sólo lo pueden hacer las cuentas maestras.' });
-  }
-  next();
-};
 
 const conAdmin = (res: express.Response): SupabaseClient | null => {
   const admin = getSupabaseAdmin();
