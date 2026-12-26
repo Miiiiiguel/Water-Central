@@ -46,35 +46,35 @@ describe('demo de caída (sólo el navegador que la activa)', () => {
   const req = (path: string, cookie?: string) => ({ path, headers: cookie ? { cookie } : {} }) as never;
   const T = 1_000_000;
 
-  it('apagada, o sin cookie, no toca nada', () => {
+  it('apagada no toca nada; y /caida-demo/off exime a ese navegador', () => {
     const apagada = caidaDemo(false, () => T);
     const n1 = vi.fn();
-    apagada(req('/api/academia', 'ecx_demo=on'), resp(), n1);
+    apagada(req('/api/academia'), resp(), n1);
     expect(n1).toHaveBeenCalledTimes(1);
 
-    const encendida = caidaDemo(true, () => T);
+    const mw = caidaDemo(true, () => T);
     const n2 = vi.fn();
-    encendida(req('/api/academia'), resp(), n2); // cliente sin la cookie
+    mw(req('/api/academia', 'ecx_demo=off'), resp(), n2); // se salió
     expect(n2).toHaveBeenCalledTimes(1);
   });
 
-  it('la home y el pago cargan aunque la demo esté activa', () => {
+  it('la home y el pago cargan aunque la caída esté activa', () => {
     const mw = caidaDemo(true, () => T);
     for (const ruta of ['/', '/academia', '/api/checkout/catalog']) {
       const next = vi.fn();
-      mw(req(ruta, 'ecx_demo=on'), resp(), next);
+      mw(req(ruta), resp(), next); // sin cookie: visitante normal
       expect(next).toHaveBeenCalledTimes(1);
     }
   });
 
-  it('abrir una sección la cae 2 min, luego se recupera y da 30 s de respiro', () => {
+  it('cualquier visitante: abrir una sección la cae 2 min, se recupera y da 30 s de respiro', () => {
     let t = T;
     const mw = caidaDemo(true, () => t);
     const next = vi.fn();
 
-    // 1) Primer clic: empieza la caída.
+    // 1) Primer clic (sin cookie): empieza la caída.
     const r1 = resp();
-    mw(req('/api/academia', 'ecx_demo=on'), r1, next);
+    mw(req('/api/academia'), r1, next);
     expect(r1.statusCode).toBe(503);
     expect(r1.headers['Retry-After']).toBe('120');
     expect(r1.cookies[0]).toBe(`ecx_demo=d:${T + CAIDA_MS}`);

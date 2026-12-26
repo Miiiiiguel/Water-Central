@@ -1,18 +1,19 @@
 import type { NextFunction, Request, Response } from 'express';
 
-// Demostración de recuperación ("caída de prueba"), sólo para el navegador
-// que la activa. Sirve para mostrar/comprobar que, si Easycomex se cae, la
-// página se recarga sola cuando vuelve — sin afectar a ningún cliente.
+// Caída de prueba en el sitio real: muestra/comprueba que, si Easycomex se
+// cae, la página se recarga sola cuando vuelve.
 //
-// Se enciende con CAIDA_DEMO=on en Render. Entonces:
+// Se enciende con CAIDA_DEMO=on en Render. Entonces, para cualquier visitante:
 //   - La página principal y todo lo público cargan común y corriente.
-//   - Abre /caida-demo en TU teléfono para activarla (guarda una cookie en
-//     ese navegador). Abre /caida-demo/off para apagarla.
-//   - Con la demo activa, al abrir cualquier sección de Easycomex el
-//     servidor deja de responderle A ESE navegador durante 2 minutos: la
-//     página espera en silencio y, al pasar los 2 minutos, se recarga sola.
-//     Tras 30 s de respiro puedes volver a provocarla abriendo otra sección.
-//   - Ningún otro visitante se ve afectado: no tiene la cookie.
+//   - Al abrir cualquier sección de Easycomex, el servidor deja de
+//     responderle a ese navegador durante 2 minutos: la página espera en
+//     silencio y, al pasar los 2 minutos, se recarga sola. Tras 30 s de
+//     respiro, abrir otra sección vuelve a provocarla.
+//   - El pago de la academia nunca se corta, para no perder ventas.
+//   - Cada navegador lleva su propia cuenta de 2 minutos (en una cookie), así
+//     que a uno no le afecta lo que haga otro.
+//   - Para apagarla sólo en TU teléfono: abre /caida-demo/off. Para volver a
+//     activarla: /caida-demo. Para apagarla para todos: quita CAIDA_DEMO.
 
 const COOKIE = 'ecx_demo';
 export const CAIDA_MS = 120_000; // 2 minutos sin responder
@@ -63,8 +64,9 @@ const OPC_COOKIE = { path: '/', maxAge: 86_400_000, sameSite: 'lax' as const };
 export function caidaDemo(encendida = demoEncendida(), ahora: () => number = Date.now) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!encendida) return next();
-    const estado = parsearEstado(leerCookie(req.headers.cookie));
-    if (!estado) return next(); // navegador sin la demo: todo normal
+    const valor = leerCookie(req.headers.cookie);
+    if (valor === 'off') return next(); // este navegador se salió (/caida-demo/off)
+    const estado = parsearEstado(valor) ?? { modo: 'on' }; // por defecto, activa para todos
 
     const t = ahora();
     const guardar = (e: Estado) => res.cookie?.(COOKIE, serializar(e), OPC_COOKIE);
@@ -97,15 +99,15 @@ export function caidaDemo(encendida = demoEncendida(), ahora: () => number = Dat
   };
 }
 
-/** Rutas para activar y apagar la demo en el propio navegador. */
+/** Rutas para apagar o volver a activar la caída en el propio navegador. */
 export function montarDemo(app: { get: (ruta: string, fn: (req: Request, res: Response) => void) => void }, encendida = demoEncendida()) {
   if (!encendida) return;
-  app.get('/caida-demo', (_req, res) => {
-    res.cookie(COOKIE, 'on', OPC_COOKIE);
+  app.get('/caida-demo/off', (_req, res) => {
+    res.cookie(COOKIE, 'off', OPC_COOKIE); // este navegador deja de caer
     res.redirect('/');
   });
-  app.get('/caida-demo/off', (_req, res) => {
-    res.clearCookie(COOKIE, { path: '/' });
+  app.get('/caida-demo', (_req, res) => {
+    res.clearCookie(COOKIE, { path: '/' }); // vuelve al comportamiento normal (activa)
     res.redirect('/');
   });
 }
