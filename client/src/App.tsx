@@ -5,7 +5,7 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch, useLocation } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import ErrorBoundary from "./components/ErrorBoundary";
-import AvisoConexion from "./components/AvisoConexion";
+import RecargaSilenciosa from "./components/RecargaSilenciosa";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { LanguageProvider } from "./contexts/LanguageContext";
 import { AuthProvider } from "./contexts/AuthContext";
@@ -247,7 +247,7 @@ function App() {
           <AuthProvider>
             <TooltipProvider>
               <Toaster />
-              <AvisoConexion />
+              <RecargaSilenciosa />
               <ScrollProgress />
               <div className="grain" aria-hidden="true" />
               <Router />

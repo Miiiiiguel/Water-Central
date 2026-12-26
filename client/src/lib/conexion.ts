@@ -1,14 +1,14 @@
 // Vigía de la conexión con el servidor.
 //
 // Si Easycomex se cae (un reinicio, el servidor suspendido, sin señal), la
-// página no se queda rota esperando a que alguien la recargue a mano: avisa
-// «Reconectando…», pregunta cada pocos segundos si el servidor volvió y, en
-// cuanto responde, se recarga sola.
+// página no se queda rota esperando a que alguien la recargue a mano:
+// pregunta cada pocos segundos si el servidor volvió y, en cuanto responde,
+// se recarga sola, sin mostrar ningún aviso (ver RecargaSilenciosa).
 //
 // Una respuesta 502/503/504 o un pedido que no llega no bastan para decir
 // «caído»: algunas rutas devuelven 503 a propósito (un proveedor sin
 // configurar). Por eso primero se le pregunta a /api/health; sólo si eso
-// tampoco responde se avisa.
+// tampoco responde se cuenta como caído.
 
 export type EstadoConexion = 'ok' | 'caido' | 'volvio';
 
@@ -110,8 +110,6 @@ export function escucharConexion(fn: Oyente): () => void {
   oyentes.add(fn);
   return () => oyentes.delete(fn);
 }
-
-export const descartarRecarga = () => vigia?.descartar();
 
 /**
  * Envuelve fetch para notar cuando la API no responde. Se instala una vez al

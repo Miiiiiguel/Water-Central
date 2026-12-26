@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useRoute } from 'wouter';
-import { ArrowLeft, ArrowRight, Award, BadgeCheck, Camera, Check, ChevronDown, Clock, Expand, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, RotateCcw, ShieldCheck, Sparkles, X, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, BadgeCheck, Camera, Check, ChevronDown, Clock, Expand, Flame, GraduationCap, Lightbulb, Lock, Loader2, Play, PlayCircle, ShieldCheck, Sparkles, X, XCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { escenarioPara, urlFoto, visualesDe, type IdEscenario } from '@/components/academia/escenarios';
@@ -459,7 +459,6 @@ export default function Academia() {
   const [viendo, setViendo] = useState<{ m: Modulo; l: Leccion } | null>(null);
   const [logroNuevo, setLogroNuevo] = useState<Logro | null>(null);
   const [pendientes, setPendientes] = useState<Pendiente[]>(() => leerPendientes());
-  const [aviso, setAviso] = useState<string | null>(null);
   useEffect(() => {
     if (!logroNuevo || viendo) return;
     const t = setTimeout(() => setLogroNuevo(null), 5000);
@@ -468,23 +467,26 @@ export default function Academia() {
 
   const token = getAccessToken();
 
+  // Si el servidor no responde no se muestra ningún aviso: se ve la versión
+  // guardada en el teléfono (o «Cargando…») y se vuelve a intentar en
+  // silencio, cada minuto o cada 10 segundos si no hay nada que mostrar.
   const [guardada, setGuardada] = useState(false);
+  const [falloCarga, setFalloCarga] = useState(false);
   const cargar = useCallback(() => {
-    setError(null);
     cargarAcademia(token)
       .then(({ guardada: g, ...d }) => {
         setDatos(d);
         setGuardada(Boolean(g));
+        setFalloCarga(false);
       })
-      .catch((e: Error) => setError(e.message));
+      .catch(() => setFalloCarga(true));
   }, [token]);
 
-  // Mostrando la versión guardada: se vuelve a intentar sola cada minuto.
   useEffect(() => {
-    if (!guardada) return;
-    const t = setInterval(cargar, 60_000);
+    if (!guardada && !falloCarga) return;
+    const t = setInterval(cargar, datos ? 60_000 : 10_000);
     return () => clearInterval(t);
-  }, [guardada, cargar]);
+  }, [guardada, falloCarga, datos, cargar]);
 
   useEffect(() => {
     if (params?.codigo || cargandoSesion) return;
@@ -521,11 +523,6 @@ export default function Academia() {
       document.removeEventListener('visibilitychange', alVolver);
     };
   }, [sincronizar]);
-  useEffect(() => {
-    if (!aviso) return;
-    const t = setTimeout(() => setAviso(null), 6000);
-    return () => clearTimeout(t);
-  }, [aviso]);
 
   if (params?.codigo) {
     return (
@@ -552,8 +549,8 @@ export default function Academia() {
       if (pendientes.some((x) => x.leccion === l.id)) setPendientes(quitarPendiente(l.id));
     } catch (e) {
       if (e instanceof ErrorGuardado && e.reintentable) {
+        // Queda guardado en el teléfono y se sube solo, sin avisar.
         local();
-        setAviso(e.message);
       } else {
         setError((e as Error).message);
       }
@@ -749,34 +746,8 @@ export default function Academia() {
         </section>
 
 
-        {aviso && (
-          <p role="status" className="my-4 rounded-xl bg-amber-50 p-3 text-center text-sm font-semibold text-amber-800">
-            {aviso}
-          </p>
-        )}
-        {token && pendientes.length > 0 && !aviso && (
-          <p role="status" className="my-4 flex items-center justify-center gap-2 rounded-xl bg-gray-50 p-3 text-center text-sm text-muted-foreground">
-            <Loader2 size={14} className="animate-spin" />
-            {es ? `Subiendo ${pendientes.length === 1 ? '1 lección guardada' : `${pendientes.length} lecciones guardadas`} en este teléfono…` : 'Uploading progress saved on this device…'}
-          </p>
-        )}
-        {guardada && !error && (
-          <p role="status" className="my-4 flex flex-wrap items-center justify-center gap-2 rounded-xl bg-amber-50 p-3 text-center text-sm text-amber-800">
-            {es ? 'Sin conexión con Easycomex: te mostramos la academia guardada en este teléfono. Tu avance se guarda y se sube solo.' : 'No connection: showing the academy saved on this device.'}
-            <button type="button" onClick={cargar} className="cursor-pointer font-bold underline">
-              {es ? 'Reintentar' : 'Retry'}
-            </button>
-          </p>
-        )}
-        {error && (
-          <div className="my-4 rounded-xl bg-red-50 p-3 text-center text-sm text-red-700">
-            <p>{error}</p>
-            <button type="button" onClick={cargar} className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700">
-              <RotateCcw size={13} /> {es ? 'Reintentar' : 'Retry'}
-            </button>
-          </div>
-        )}
-        {!datos && !error && (
+        {error && <p className="my-4 rounded-xl bg-red-50 p-3 text-center text-sm text-red-700">{error}</p>}
+        {!datos && (
           <p className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
             <Loader2 className="animate-spin" size={18} /> {es ? 'Cargando…' : 'Loading…'}
           </p>
