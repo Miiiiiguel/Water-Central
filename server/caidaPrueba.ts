@@ -1,87 +1,111 @@
 import type { NextFunction, Request, Response } from 'express';
 
-// Caídas de prueba programadas, para revisar cómo se recupera la página
-// (que se recargue sola cuando el servidor vuelve). Se encienden con la
-// variable CAIDA_PRUEBA en Render, por ejemplo:
+// Demostración de recuperación ("caída de prueba"), sólo para el navegador
+// que la activa. Sirve para mostrar/comprobar que, si Easycomex se cae, la
+// página se recarga sola cuando vuelve — sin afectar a ningún cliente.
 //
-//   CAIDA_PRUEBA="2026-12-26T16:40:00Z cada=480 dura=40 veces=4"
-//
-// = desde esa hora, cada 480 s (8 min) el servidor deja de responder 40 s,
-// 4 veces (tope: 200). Después de la última no pasa nada más aunque la
-// variable siga.
-//
-// Mientras dura, todo responde 503, como cuando el servidor no está, salvo:
-//  - los webhooks de pagos y de tiendas (Stripe, Shopify, WooCommerce): una
-//    venta no se pierde por una prueba;
-//  - el chequeo de salud interno de Render, que llega directo sin pasar por
-//    su proxy: si fallara, Render reiniciaría el servidor.
+// Se enciende con CAIDA_DEMO=on en Render. Entonces:
+//   - La página principal y todo lo público cargan común y corriente.
+//   - Abre /caida-demo en TU teléfono para activarla (guarda una cookie en
+//     ese navegador). Abre /caida-demo/off para apagarla.
+//   - Con la demo activa, al abrir cualquier sección de Easycomex el
+//     servidor deja de responderle A ESE navegador durante 2 minutos: la
+//     página espera en silencio y, al pasar los 2 minutos, se recarga sola.
+//     Tras 30 s de respiro puedes volver a provocarla abriendo otra sección.
+//   - Ningún otro visitante se ve afectado: no tiene la cookie.
 
-export interface PlanCaida {
-  inicio: number;
-  cada: number;
-  dura: number;
-  veces: number;
-}
+const COOKIE = 'ecx_demo';
+export const CAIDA_MS = 120_000; // 2 minutos sin responder
+export const GRACIA_MS = 30_000; // respiro tras recuperarse, para mirar antes de la próxima
 
-export function leerPlanCaida(valor?: string): PlanCaida | null {
-  if (!valor || !valor.trim()) return null;
-  const [fecha, ...resto] = valor.trim().split(/\s+/);
-  const inicio = Date.parse(fecha);
-  if (!Number.isFinite(inicio)) return null;
-  const num = (clave: string, def: number) => {
-    const par = resto.find((x) => x.startsWith(`${clave}=`));
-    const n = par ? Number(par.slice(clave.length + 1)) : def;
-    return Number.isFinite(n) && n > 0 ? n : def;
-  };
-  const cada = num('cada', 480) * 1000;
-  const dura = Math.min(num('dura', 40), 120) * 1000; // nunca más de 2 min seguidos
-  const veces = Math.min(Math.round(num('veces', 4)), 200); // un día entero cada 8 min son 180
-  if (dura >= cada) return null;
-  return { inicio, cada, dura, veces };
-}
+// Rutas que SIEMPRE responden (la home y lo público), para que la página
+// principal cargue normal y la caída no se dispare en ella. El pago de la
+// academia (checkout) también sigue vivo.
+const PUBLICAS = ['/api/checkout', '/api/leads', '/api/csp-report', '/api/stripe-webhook', '/api/inventario/webhooks/'];
 
-/** Milisegundos que faltan para que termine la caída en curso (0 = no hay caída). */
-export function restanteCaida(plan: PlanCaida | null, ahora: number): number {
-  if (!plan || ahora < plan.inicio) return 0;
-  const pasado = ahora - plan.inicio;
-  if (Math.floor(pasado / plan.cada) >= plan.veces) return 0;
-  const dentro = pasado % plan.cada;
-  return dentro < plan.dura ? plan.dura - dentro : 0;
-}
+export const esPublica = (ruta: string) => PUBLICAS.some((p) => ruta.startsWith(p));
+/** Una sección interna de Easycomex (lo que se "cae" en la demo). */
+export const esApiInterna = (ruta: string) => ruta.startsWith('/api/') && ruta !== '/api/health' && !esPublica(ruta);
 
-const EXENTAS = ['/api/stripe-webhook', '/api/inventario/webhooks/'];
-
-export function exentaDeCaida(req: Pick<Request, 'path' | 'headers'>): boolean {
-  if (EXENTAS.some((p) => req.path.startsWith(p))) return true;
-  if (req.path === '/api/health') {
-    const ua = String(req.headers['user-agent'] || '');
-    if (!req.headers['x-forwarded-for'] || /^Render/i.test(ua)) return true;
+export function leerCookie(cabecera: string | undefined, nombre = COOKIE): string | null {
+  if (!cabecera) return null;
+  for (const parte of cabecera.split(';')) {
+    const i = parte.indexOf('=');
+    if (i > -1 && parte.slice(0, i).trim() === nombre) return decodeURIComponent(parte.slice(i + 1).trim());
   }
-  return false;
+  return null;
 }
 
-/** Página en blanco que se recarga sola cada 10 s, sin ningún aviso. */
-const PAGINA = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="refresh" content="10"><meta name="viewport" content="width=device-width"><title>Easycomex</title></head><body></body></html>';
+export type Estado = { modo: 'on' } | { modo: 'caida'; hasta: number } | { modo: 'gracia'; hasta: number };
 
-export function caidaDePrueba(plan = leerPlanCaida(process.env.CAIDA_PRUEBA), reloj: () => number = Date.now) {
-  if (plan) {
-    console.log(`[caida-prueba] programadas ${plan.veces} caídas de ${plan.dura / 1000} s cada ${plan.cada / 1000} s desde ${new Date(plan.inicio).toISOString()}`);
-    // Deja constancia en el log de cuándo empieza y termina cada una.
-    let antes = false;
-    const t = setInterval(() => {
-      const ahora = restanteCaida(plan, reloj()) > 0;
-      if (ahora !== antes) console.log(`[caida-prueba] ${ahora ? 'empieza' : 'termina'} una caída`);
-      antes = ahora;
-      if (reloj() > plan.inicio + plan.cada * plan.veces) clearInterval(t);
-    }, 1000);
-    t.unref?.();
-  }
+export function parsearEstado(valor: string | null): Estado | null {
+  if (!valor) return null;
+  if (valor === 'on') return { modo: 'on' };
+  const [m, n] = valor.split(':');
+  const hasta = Number(n);
+  if (!Number.isFinite(hasta)) return null;
+  if (m === 'd') return { modo: 'caida', hasta };
+  if (m === 'g') return { modo: 'gracia', hasta };
+  return null;
+}
+
+export const serializar = (e: Estado) => (e.modo === 'on' ? 'on' : `${e.modo === 'caida' ? 'd' : 'g'}:${e.hasta}`);
+
+export const demoEncendida = (valor = process.env.CAIDA_DEMO) => /^(on|1|true|si|sí)$/i.test((valor || '').trim());
+
+const OPC_COOKIE = { path: '/', maxAge: 86_400_000, sameSite: 'lax' as const };
+
+/**
+ * Middleware de la demo. No hace nada si la demo está apagada o si el
+ * navegador no tiene la cookie (un cliente cualquiera). Para el navegador
+ * que la activó, hace caer las secciones internas 2 minutos cada vez.
+ */
+export function caidaDemo(encendida = demoEncendida(), ahora: () => number = Date.now) {
   return (req: Request, res: Response, next: NextFunction) => {
-    const resta = restanteCaida(plan, reloj());
-    if (!resta || exentaDeCaida(req)) return next();
-    res.set('Retry-After', String(Math.ceil(resta / 1000)));
-    res.set('Cache-Control', 'no-store');
-    if (req.path.startsWith('/api/')) return res.status(503).json({ error: 'Servicio no disponible' });
-    return res.status(503).type('html').send(PAGINA);
+    if (!encendida) return next();
+    const estado = parsearEstado(leerCookie(req.headers.cookie));
+    if (!estado) return next(); // navegador sin la demo: todo normal
+
+    const t = ahora();
+    const guardar = (e: Estado) => res.cookie?.(COOKIE, serializar(e), OPC_COOKIE);
+    const caer = (cuerpo: unknown) => {
+      res.set('Cache-Control', 'no-store');
+      res.set('Retry-After', String(CAIDA_MS / 1000));
+      return res.status(503).json(cuerpo);
+    };
+
+    // /api/health refleja la caída (para que la página note que el servidor
+    // "volvió" y se recargue), pero nunca la inicia por sí solo.
+    if (req.path === '/api/health') {
+      if (estado.modo === 'caida' && t < estado.hasta) return caer({ ok: false });
+      return next();
+    }
+
+    // La home, los estáticos y lo público siempre cargan.
+    if (!esApiInterna(req.path)) return next();
+
+    if (estado.modo === 'caida') {
+      if (t < estado.hasta) return caer({ error: 'Servicio no disponible' });
+      guardar({ modo: 'gracia', hasta: t + GRACIA_MS }); // se recuperó
+      return next();
+    }
+    if (estado.modo === 'gracia' && t < estado.hasta) return next(); // respiro: funciona
+
+    // 'on' o respiro vencido: abrir una sección provoca una caída de 2 min.
+    guardar({ modo: 'caida', hasta: t + CAIDA_MS });
+    return caer({ error: 'Servicio no disponible' });
   };
+}
+
+/** Rutas para activar y apagar la demo en el propio navegador. */
+export function montarDemo(app: { get: (ruta: string, fn: (req: Request, res: Response) => void) => void }, encendida = demoEncendida()) {
+  if (!encendida) return;
+  app.get('/caida-demo', (_req, res) => {
+    res.cookie(COOKIE, 'on', OPC_COOKIE);
+    res.redirect('/');
+  });
+  app.get('/caida-demo/off', (_req, res) => {
+    res.clearCookie(COOKIE, { path: '/' });
+    res.redirect('/');
+  });
 }

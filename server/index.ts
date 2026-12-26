@@ -34,7 +34,7 @@ import compression from "compression";
 import { validateEnv } from "./env";
 import { initMonitoring, attachErrorMonitoring, captureException } from "./monitoring";
 import { logSecurityEvent } from "./log";
-import { caidaDePrueba } from "./caidaPrueba";
+import { caidaDemo, montarDemo } from "./caidaPrueba";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,9 +51,11 @@ async function startServer() {
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
 
-  // Caídas de prueba programadas con CAIDA_PRUEBA (apagado si no está). Va
-  // primero: tiene que parecer que el servidor no está.
-  app.use(caidaDePrueba());
+  // Demo de recuperación (CAIDA_DEMO): sólo cae para el navegador que la
+  // activa en /caida-demo; los clientes no se ven afectados. Va primero,
+  // para que parezca que el servidor no está.
+  app.use(caidaDemo());
+  montarDemo(app);
 
   app.use(methodAllowlist);
   app.use(securityHeaders);

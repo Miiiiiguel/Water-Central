@@ -1,71 +1,115 @@
 import { describe, expect, it, vi } from 'vitest';
-import { caidaDePrueba, exentaDeCaida, leerPlanCaida, restanteCaida } from './caidaPrueba';
+import { CAIDA_MS, GRACIA_MS, caidaDemo, demoEncendida, esApiInterna, esPublica, leerCookie, parsearEstado, serializar } from './caidaPrueba';
 
-const T0 = Date.parse('2026-12-26T16:40:00Z');
-
-describe('caídas de prueba', () => {
-  it('lee el plan y rechaza valores que no sirven', () => {
-    expect(leerPlanCaida('2026-12-26T16:40:00Z cada=480 dura=40 veces=4')).toEqual({ inicio: T0, cada: 480_000, dura: 40_000, veces: 4 });
-    expect(leerPlanCaida('')).toBeNull();
-    expect(leerPlanCaida(undefined)).toBeNull();
-    expect(leerPlanCaida('mañana cada=480')).toBeNull();
-    expect(leerPlanCaida('2026-12-26T16:40:00Z cada=30 dura=40')).toBeNull(); // dura más de lo que espera
-    expect(leerPlanCaida('2026-12-26T16:40:00Z dura=600 cada=900')!.dura).toBe(120_000); // tope de 2 min
-    expect(leerPlanCaida('2026-12-26T16:40:00Z veces=93')!.veces).toBe(93); // todo el día
-    expect(leerPlanCaida('2026-12-26T16:40:00Z veces=5000')!.veces).toBe(200);
+describe('demo de caída (sólo el navegador que la activa)', () => {
+  it('distingue la home y lo público de las secciones internas', () => {
+    expect(esApiInterna('/api/academia')).toBe(true);
+    expect(esApiInterna('/api/roi/proyeccion')).toBe(true);
+    expect(esApiInterna('/api/hts/buscar')).toBe(true);
+    expect(esApiInterna('/api/checkout/catalog')).toBe(false); // la home y el pago siguen vivos
+    expect(esApiInterna('/api/health')).toBe(false);
+    expect(esApiInterna('/api/stripe-webhook')).toBe(false);
+    expect(esApiInterna('/')).toBe(false);
+    expect(esPublica('/api/checkout')).toBe(true);
+    expect(esPublica('/api/inventario/webhooks/shopify/1')).toBe(true);
   });
 
-  it('cae 40 s cada 8 min, 4 veces, y después nunca más', () => {
-    const plan = leerPlanCaida('2026-12-26T16:40:00Z cada=480 dura=40 veces=4');
-    expect(restanteCaida(plan, T0 - 1)).toBe(0);
-    expect(restanteCaida(plan, T0)).toBe(40_000);
-    expect(restanteCaida(plan, T0 + 39_999)).toBe(1);
-    expect(restanteCaida(plan, T0 + 40_000)).toBe(0);
-    expect(restanteCaida(plan, T0 + 480_000 + 10_000)).toBe(30_000); // 2.ª
-    expect(restanteCaida(plan, T0 + 3 * 480_000 + 5_000)).toBe(35_000); // 4.ª
-    expect(restanteCaida(plan, T0 + 4 * 480_000 + 5_000)).toBe(0); // no hay 5.ª
-    expect(restanteCaida(null, T0)).toBe(0);
+  it('lee la cookie y entiende los estados', () => {
+    expect(leerCookie('a=1; ecx_demo=on; b=2')).toBe('on');
+    expect(leerCookie('ecx_demo=d%3A123')).toBe('d:123');
+    expect(leerCookie('otra=1')).toBeNull();
+    expect(leerCookie(undefined)).toBeNull();
+    expect(parsearEstado('on')).toEqual({ modo: 'on' });
+    expect(parsearEstado('d:500')).toEqual({ modo: 'caida', hasta: 500 });
+    expect(parsearEstado('g:900')).toEqual({ modo: 'gracia', hasta: 900 });
+    expect(parsearEstado('cualquiercosa')).toBeNull();
+    expect(serializar({ modo: 'caida', hasta: 500 })).toBe('d:500');
   });
 
-  it('no corta los webhooks de pagos ni el chequeo interno de Render', () => {
-    const r = (path: string, headers: Record<string, string> = { 'x-forwarded-for': '1.2.3.4', 'user-agent': 'Mozilla/5.0' }) => exentaDeCaida({ path, headers } as never);
-    expect(r('/api/stripe-webhook')).toBe(true);
-    expect(r('/api/inventario/webhooks/shopify/9')).toBe(true);
-    expect(r('/api/health', {})).toBe(true); // directo, sin proxy
-    expect(r('/api/health', { 'x-forwarded-for': '1.2.3.4', 'user-agent': 'Render/1.0' })).toBe(true);
-    expect(r('/api/health')).toBe(false); // el navegador sí ve la caída
-    expect(r('/api/academia')).toBe(false);
-    expect(r('/')).toBe(false);
+  it('lee el interruptor CAIDA_DEMO', () => {
+    expect(demoEncendida('on')).toBe(true);
+    expect(demoEncendida('sí')).toBe(true);
+    expect(demoEncendida('')).toBe(false);
+    expect(demoEncendida(undefined)).toBe(false);
+    expect(demoEncendida('off')).toBe(false);
   });
 
-  it('durante la caída contesta 503 (JSON en la API, página en blanco que se recarga en las demás)', () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const plan = leerPlanCaida('2026-12-26T16:40:00Z cada=480 dura=40 veces=4');
-    let ahora = T0 + 5_000;
-    const mw = caidaDePrueba(plan, () => ahora);
-    const respuesta = () => {
-      const res: any = { headers: {} as Record<string, string> };
-      res.set = (k: string, v: string) => ((res.headers[k] = v), res);
-      res.status = (s: number) => ((res.statusCode = s), res);
-      res.type = () => res;
-      res.json = (b: unknown) => ((res.body = b), res);
-      res.send = (b: unknown) => ((res.body = b), res);
-      return res;
-    };
-    const req = (path: string) => ({ path, headers: { 'x-forwarded-for': '1.2.3.4' } }) as never;
+  // Respuesta de mentira para el middleware.
+  const resp = () => {
+    const res: any = { headers: {} as Record<string, string>, cookies: [] as string[] };
+    res.set = (k: string, v: string) => ((res.headers[k] = v), res);
+    res.status = (s: number) => ((res.statusCode = s), res);
+    res.json = (b: unknown) => ((res.body = b), res);
+    res.cookie = (k: string, v: string) => (res.cookies.push(`${k}=${v}`), res);
+    return res;
+  };
+  const req = (path: string, cookie?: string) => ({ path, headers: cookie ? { cookie } : {} }) as never;
+  const T = 1_000_000;
+
+  it('apagada, o sin cookie, no toca nada', () => {
+    const apagada = caidaDemo(false, () => T);
+    const n1 = vi.fn();
+    apagada(req('/api/academia', 'ecx_demo=on'), resp(), n1);
+    expect(n1).toHaveBeenCalledTimes(1);
+
+    const encendida = caidaDemo(true, () => T);
+    const n2 = vi.fn();
+    encendida(req('/api/academia'), resp(), n2); // cliente sin la cookie
+    expect(n2).toHaveBeenCalledTimes(1);
+  });
+
+  it('la home y el pago cargan aunque la demo esté activa', () => {
+    const mw = caidaDemo(true, () => T);
+    for (const ruta of ['/', '/academia', '/api/checkout/catalog']) {
+      const next = vi.fn();
+      mw(req(ruta, 'ecx_demo=on'), resp(), next);
+      expect(next).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('abrir una sección la cae 2 min, luego se recupera y da 30 s de respiro', () => {
+    let t = T;
+    const mw = caidaDemo(true, () => t);
     const next = vi.fn();
-    const api = respuesta();
-    mw(req('/api/academia'), api, next);
-    expect(api.statusCode).toBe(503);
-    expect(api.headers['Retry-After']).toBe('35');
-    const pagina = respuesta();
-    mw(req('/academia'), pagina, next);
-    expect(pagina.statusCode).toBe(503);
-    expect(pagina.body).toContain('http-equiv="refresh"');
-    expect(pagina.body).not.toMatch(/<body>[^<]/); // sin texto, sin avisos
+
+    // 1) Primer clic: empieza la caída.
+    const r1 = resp();
+    mw(req('/api/academia', 'ecx_demo=on'), r1, next);
+    expect(r1.statusCode).toBe(503);
+    expect(r1.headers['Retry-After']).toBe('120');
+    expect(r1.cookies[0]).toBe(`ecx_demo=d:${T + CAIDA_MS}`);
     expect(next).not.toHaveBeenCalled();
-    ahora = T0 + 41_000;
-    mw(req('/api/academia'), respuesta(), next);
-    expect(next).toHaveBeenCalledTimes(1);
+
+    // 2) Durante los 2 min, health también cae (para que note que volvió).
+    t = T + 60_000;
+    const rh = resp();
+    mw(req('/api/health', `ecx_demo=d:${T + CAIDA_MS}`), rh, next);
+    expect(rh.statusCode).toBe(503);
+
+    // 3) Pasados los 2 min, health responde: el servidor "volvió".
+    t = T + CAIDA_MS + 1;
+    const rh2 = resp();
+    const nHealth = vi.fn();
+    mw(req('/api/health', `ecx_demo=d:${T + CAIDA_MS}`), rh2, nHealth);
+    expect(nHealth).toHaveBeenCalledTimes(1);
+
+    // 4) La recarga vuelve a pedir la sección: ya carga, y abre el respiro.
+    const rrec = resp();
+    const nRec = vi.fn();
+    mw(req('/api/academia', `ecx_demo=d:${T + CAIDA_MS}`), rrec, nRec);
+    expect(nRec).toHaveBeenCalledTimes(1);
+    expect(rrec.cookies[0]).toBe(`ecx_demo=g:${t + GRACIA_MS}`);
+
+    // 5) Dentro del respiro, todo funciona.
+    const rg = resp();
+    const nG = vi.fn();
+    mw(req('/api/roi', `ecx_demo=g:${t + GRACIA_MS}`), rg, nG);
+    expect(nG).toHaveBeenCalledTimes(1);
+
+    // 6) Pasado el respiro, otro clic vuelve a caer.
+    t = t + GRACIA_MS + 1;
+    const r6 = resp();
+    mw(req('/api/roi', `ecx_demo=g:${T + CAIDA_MS + 1 + GRACIA_MS}`), r6, vi.fn());
+    expect(r6.statusCode).toBe(503);
   });
 });
