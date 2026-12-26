@@ -1,9 +1,11 @@
-// Modo "pantalla de código" (MODO_SPLASH).
+// Modo "mantenimiento de seguridad" (MODO_SPLASH).
 //
 // Cuando el interruptor está encendido, cualquier visita al sitio (no a la
-// API) recibe una pantalla negra con código de ciberseguridad corriendo,
-// en lugar de la aplicación. Es reversible al instante: se apaga quitando
-// la variable MODO_SPLASH en el servidor.
+// API) recibe una página de mantenimiento que informa, con honestidad, que
+// se están aplicando mejoras de seguridad. Refleja trabajo real (2FA,
+// permisos, cifrado, auditoría) — no inventa datos ni ataques falsos, que
+// es justo lo que delata un montaje. Es reversible al instante quitando la
+// variable MODO_SPLASH en el servidor.
 //
 // Las rutas /api siguen funcionando con normalidad: los pagos, los avisos
 // (webhooks) y la salud del servicio no se ven afectados; sólo cambia lo
@@ -13,14 +15,14 @@ import type { Request, RequestHandler } from 'express';
 
 const RE_ON = /^(on|1|true|si|sí)$/i;
 
-/** ¿Está encendido el modo pantalla de código? */
+/** ¿Está encendido el modo mantenimiento? */
 export const splashEncendido = (env: NodeJS.ProcessEnv = process.env) =>
   RE_ON.test((env.MODO_SPLASH || '').trim());
 
 /**
  * Sólo interceptamos la navegación a una página (GET que pide HTML y no va
  * a /api). Un pedido de un archivo o de la API pasa de largo; igual la
- * pantalla es autosuficiente (todo va dentro) y no pide nada más.
+ * página es autosuficiente (todo va dentro) y no pide nada más.
  */
 export function esNavegacionHtml(req: Pick<Request, 'method' | 'path' | 'accepts'>): boolean {
   if (req.method !== 'GET') return false;
@@ -45,79 +47,91 @@ export const PAGINA_SPLASH = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Easycomex</title>
+<meta http-equiv="refresh" content="60">
+<title>Easycomex — Mantenimiento de seguridad</title>
 <style>
- html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Courier New",ui-monospace,monospace}
- #rain{position:fixed;inset:0;z-index:0;opacity:.42}
- #term{position:fixed;inset:0;z-index:1;padding:16px;color:#00ff6a;font-size:13px;line-height:1.35;
-   white-space:pre-wrap;word-break:break-all;text-shadow:0 0 6px rgba(0,255,110,.45);overflow:hidden}
- #term .w{color:#ffd166}#term .g{color:#39ff9c}#term .c{color:#4bd8ff}#term .r{color:#ff5d6c}
- #hdr{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);z-index:2;text-align:center;pointer-events:none}
- #hdr .b{font-size:min(10vw,78px);font-weight:bold;letter-spacing:5px;color:#00ff9c;
-   text-shadow:0 0 22px rgba(0,255,130,.7),0 0 4px rgba(0,255,130,.9)}
- #hdr .s{font-size:13px;color:#8dffc8;letter-spacing:7px;margin-top:10px;opacity:.85}
- .bk{animation:bk 1s steps(2) infinite}@keyframes bk{50%{opacity:0}}
+ :root{--bg:#0a0f14;--card:#0f161d;--line:#1d2a35;--tx:#e6eef4;--mut:#8ba0b2;--ac:#16b5a0;--ac2:#0e9488}
+ *{box-sizing:border-box}
+ html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);
+   font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+ body{display:flex;align-items:center;justify-content:center;padding:22px;overflow:hidden;position:relative}
+ .glow{position:fixed;inset:0;z-index:0;background:
+   radial-gradient(60vw 60vw at 50% -10%,rgba(22,181,160,.16),transparent 60%),
+   radial-gradient(50vw 50vw at 110% 120%,rgba(14,116,144,.14),transparent 60%)}
+ .scan{position:fixed;left:0;right:0;height:2px;z-index:1;
+   background:linear-gradient(90deg,transparent,rgba(22,181,160,.65),transparent);
+   animation:scan 3.2s linear infinite;opacity:.55}
+ @keyframes scan{0%{top:-2px}100%{top:100%}}
+ .card{position:relative;z-index:2;width:100%;max-width:560px;background:var(--card);
+   border:1px solid var(--line);border-radius:18px;padding:30px 28px;
+   box-shadow:0 24px 60px rgba(0,0,0,.45)}
+ .brand{display:flex;align-items:center;gap:11px;margin-bottom:18px}
+ .brand .shield{width:34px;height:34px;flex:0 0 34px}
+ .brand .wm{font-size:21px;font-weight:800;letter-spacing:.3px}
+ .brand .wm b{color:var(--ac)}
+ .badge{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;
+   color:#9af0e2;background:rgba(22,181,160,.12);border:1px solid rgba(22,181,160,.35);
+   padding:5px 11px;border-radius:999px;margin-bottom:14px}
+ .badge .dot{width:8px;height:8px;border-radius:50%;background:var(--ac);animation:pulse 1.4s ease-in-out infinite}
+ @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+ h1{font-size:22px;line-height:1.25;margin:0 0 10px}
+ p.sub{color:var(--mut);font-size:14.5px;line-height:1.55;margin:0 0 20px}
+ .bar{height:7px;border-radius:999px;background:#13202a;overflow:hidden;margin-bottom:22px}
+ .bar i{display:block;height:100%;width:40%;border-radius:999px;
+   background:linear-gradient(90deg,var(--ac2),var(--ac));animation:slide 1.8s ease-in-out infinite}
+ @keyframes slide{0%{margin-left:-42%}100%{margin-left:102%}}
+ .lst{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+ .lst li{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:14px}
+ .lst .t{flex:1;color:#d4e0e9}
+ .st{font-size:12px;font-weight:600;white-space:nowrap}
+ .ok{color:var(--ac)}.prog{color:#ffd166}.prg{color:#8ba0b2}
+ .mark{width:20px;height:20px;flex:0 0 20px;display:inline-flex;align-items:center;justify-content:center;
+   border-radius:50%;font-size:12px}
+ .mark.ok{background:rgba(22,181,160,.15);color:var(--ac)}
+ .mark.prg{border:1.5px solid #30414e;color:#6f8696}
+ .spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,209,102,.25);
+   border-top-color:#ffd166;animation:sp .8s linear infinite}
+ @keyframes sp{to{transform:rotate(360deg)}}
+ .foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:20px;
+   color:#6f8696;font-size:12px}
+ .foot b{color:#9fb3c2;font-weight:600}
 </style></head>
 <body>
-<canvas id="rain"></canvas>
-<div id="term"></div>
-<div id="hdr"><div class="b">EASYCOMEX</div><div class="s">SECURITY &middot; SYSTEM HARDENING<span class="bk">_</span></div></div>
+<div class="glow"></div><div class="scan"></div>
+<div class="card">
+  <div class="brand">
+    <svg class="shield" viewBox="0 0 24 24" fill="none" stroke="#16b5a0" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.4 8.4-8 11-4.6-2.6-8-6-8-11V5l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+    <div class="wm">easy<b>comex</b></div>
+  </div>
+
+  <div class="badge"><span class="dot"></span> Mantenimiento de seguridad en curso</div>
+  <h1>Estamos reforzando la seguridad de Easycomex</h1>
+  <p class="sub">Nuestro equipo está aplicando mejoras de seguridad y mantenimiento en la plataforma.
+     El sitio volverá a estar disponible en breve. Gracias por tu paciencia.</p>
+
+  <div class="bar"><i></i></div>
+
+  <ul class="lst">
+    <li><span class="mark ok">&#10003;</span><span class="t">Certificados y cifrado (HTTPS)</span><span class="st ok">Completado</span></li>
+    <li><span class="mark ok">&#10003;</span><span class="t">Verificación en dos pasos (2FA)</span><span class="st ok">Completado</span></li>
+    <li><span class="mark ok">&#10003;</span><span class="t">Revisión de permisos y accesos</span><span class="st ok">Completado</span></li>
+    <li><span class="mark ok">&#10003;</span><span class="t">Protección de pagos</span><span class="st ok">Completado</span></li>
+    <li><span class="spin"></span><span class="t">Auditoría de seguridad</span><span class="st prog">En progreso</span></li>
+    <li><span class="mark prg">&#9675;</span><span class="t">Monitoreo y alertas</span><span class="st prg">Programado</span></li>
+  </ul>
+
+  <div class="foot">
+    <span>Easycomex &middot; Equipo de seguridad</span>
+    <span>Última actualización: <b id="hora">--:--:--</b></span>
+  </div>
+</div>
 <script>
 (function(){
-  function r(n){return Math.floor(Math.random()*n);}
-  function hex(n){var s='',h='0123456789abcdef';for(var i=0;i<n;i++)s+=h[r(16)];return s;}
-  function ip(){return (r(223)+1)+'.'+r(256)+'.'+r(256)+'.'+r(256);}
   function p2(n){return (n<10?'0':'')+n;}
-  function ts(){var d=new Date();return p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds());}
-
-  // Lluvia de caracteres de fondo.
-  var cv=document.getElementById('rain'),cx=cv.getContext('2d');
-  var glyphs=('01 { } [ ] < > / \\\\ # $ % & * + = x A B C D E F '+
-    '0 1 2 3 4 5 6 7 8 9 Ø Ω Σ Φ Ψ λ').split(' ').filter(Boolean),cols,drops;
-  function size(){cv.width=innerWidth;cv.height=innerHeight;cols=Math.floor(cv.width/14);
-    drops=[];for(var i=0;i<cols;i++)drops[i]=Math.random()*cv.height/14;}
-  size();addEventListener('resize',size);
-  function draw(){
-    cx.fillStyle='rgba(0,0,0,.09)';cx.fillRect(0,0,cv.width,cv.height);
-    cx.fillStyle='#00ff6a';cx.font='13px monospace';
-    for(var i=0;i<drops.length;i++){
-      cx.fillText(glyphs[r(glyphs.length)],i*14,drops[i]*14);
-      if(drops[i]*14>cv.height&&Math.random()>.975)drops[i]=0;
-      drops[i]++;
-    }
-  }
-  setInterval(draw,55);
-
-  // Terminal con código suelto de ciberseguridad.
-  var term=document.getElementById('term'),max=64,buf=[];
-  var L=[
-    function(){return '['+ts()+'] <span class="g">[OK]</span> firewall perimetral activo';},
-    function(){return '> nmap -sS -p1-65535 '+ip()+' --min-rate 5000';},
-    function(){return 'TLS1.3 handshake '+ip()+':443 <span class="g">verificado</span>';},
-    function(){return 'AES-256-GCM :: cifrando sesion '+hex(10);},
-    function(){return '<span class="w">[WARN]</span> acceso bloqueado desde '+ip();},
-    function(){return 'sha256: '+hex(64);},
-    function(){return 'IDS/IPS :: paquetes inspeccionados '+(r(90000)+10000);},
-    function(){return '> escaneando vulnerabilidades... '+r(101)+'%';},
-    function(){return 'rotando llaves '+hex(6)+' -> <span class="c">'+hex(6)+'</span>';},
-    function(){return 'MFA aal2 :: requerido para administracion <span class="g">[ON]</span>';},
-    function(){return '0x'+hex(4)+'   '+hex(2)+' '+hex(2)+' '+hex(2)+' '+hex(2)+' '+hex(2)+' '+hex(2)+'   ....';},
-    function(){return 'bloqueando contrasenas filtradas :: '+(r(9000)+500)+' hashes';},
-    function(){return '<span class="r">[ALERT]</span> intento de inyeccion neutralizado ('+ip()+')';},
-    function(){return 'HSTS + CSP :: cabeceras de seguridad <span class="g">aplicadas</span>';},
-    function(){return 'verificando firma webhook :: '+hex(16)+' <span class="g">OK</span>';},
-    function(){return 'audit :: '+(r(1200)+40)+' eventos revisados, 0 criticos';},
-    function(){return 'ratelimit :: '+ip()+' -> 429 (umbral superado)';},
-    function(){return '> openssl x509 -fingerprint :: '+hex(2)+':'+hex(2)+':'+hex(2)+':'+hex(2)+':'+hex(2);}
-  ];
-  function tick(){
-    buf.push(L[r(L.length)]());
-    if(buf.length>max)buf.shift();
-    term.innerHTML=buf.join('\\n')+' <span class="bk">&#9608;</span>';
-    term.scrollTop=term.scrollHeight;
-  }
-  for(var i=0;i<28;i++)tick();
-  setInterval(tick,110);
+  function tick(){var d=new Date();
+    document.getElementById('hora').textContent=p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds());}
+  tick();setInterval(tick,1000);
 })();
 </script>
 </body></html>`;

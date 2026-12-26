@@ -48,7 +48,8 @@ describe('modo pantalla de código', () => {
     mw(navHtml, res as never, () => { paso = true; });
     expect(paso).toBe(false);
     expect(res.statusCode).toBe(200);
-    expect(String(res.body)).toContain('EASYCOMEX');
+    expect(String(res.body)).toContain('Easycomex');
+    expect(String(res.body)).toMatch(/Mantenimiento de seguridad/i);
     expect(res.headers['Cache-Control']).toBe('no-store');
   });
 
