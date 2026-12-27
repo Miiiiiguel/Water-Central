@@ -139,7 +139,7 @@
    "nombre": "Bebidas",
    "nombreEn": "Beverages",
    "nodo": 16310231,
-   "productos": 237
+   "productos": 241
   },
   {
    "id": "abarrotes",
@@ -212,7 +212,7 @@
    "productos": 300
   }
  ],
- "productos": 8352,
+ "productos": 8356,
  "actualizado": "2026-12-27",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
