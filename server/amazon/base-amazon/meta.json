@@ -160,7 +160,7 @@
    "nombre": "Belleza y cuidado personal",
    "nombreEn": "Beauty & personal care",
    "nodo": 3760911,
-   "productos": 219
+   "productos": 224
   },
   {
    "id": "deportes",
@@ -212,7 +212,7 @@
    "productos": 300
   }
  ],
- "productos": 8399,
- "actualizado": "2026-12-28",
+ "productos": 8404,
+ "actualizado": "2026-12-29",
  "nota": "Los más vendidos de cada categoría. \"ventasMes\" es lo que Amazon muestra como compras del último mes; precio, ranking y calificación son los del día en que se leyó cada producto (\"actualizado\")."
 }
